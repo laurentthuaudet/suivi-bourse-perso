@@ -142,7 +142,10 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
 
 - PHP 8.5 (NTS) installé via winget, Composer dans `%LOCALAPPDATA%\ComposerBin`, tous deux dans le PATH utilisateur (rouvrir le terminal après installation).
 - Pas de CLI Symfony : serveur de dev avec `php -S 127.0.0.1:8000 -t public`, commandes avec `php bin/console`.
-- PostgreSQL attendu (`DATABASE_URL` dans `.env`) : les identifiants réels vont dans `.env.local` (non versionné).
+- PostgreSQL 18 local (service Windows `postgresql-x64-18`, port 5432), client : `C:\Program Files\PostgreSQL\18\bin\psql.exe`.
+- Bases : `app` (dev) et `app_test` (test, suffixe ajouté automatiquement par `config/packages/doctrine.yaml`). Rôle `app` avec droit `CREATEDB`.
+- Identifiants réels uniquement dans des fichiers non versionnés : `.env.local` (dev) **et** `.env.test.local` (l'environnement de test ne lit pas `.env.local`). Ne jamais afficher ni commiter leur contenu.
+- Après un `git pull` ou un changement de branche : `php bin/console doctrine:migrations:migrate -n` puis la même commande avec `--env=test`.
 
 ## Conventions Symfony
 
