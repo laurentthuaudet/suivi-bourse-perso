@@ -2,6 +2,8 @@
 
 **Statut : VALIDÉE le 01/12/2026**
 
+_Révision du 01/12/2026 après validation (écarts fonctionnels E1 à E8) : revalidée par le donneur d'ordre le 01/12/2026._
+
 ## Why
 
 Le donneur d'ordre, seul utilisateur, veut une vision globale de la performance de chacune de ses lignes (une ligne = une action détenue) et l'historique de ces investissements, à partir des exports Excel de son courtier. Aujourd'hui l'application ne fait rien : ce changement crée le socle (import des opérations, cours en ligne, calcul de la performance annualisée en XIRR, affichage).
@@ -65,15 +67,23 @@ Import (01-import-operations)
 - RG-02 — Fichier qui n'est pas un .xlsx (ex. .csv, .pdf) refusé.
 - RG-02 — Fichier .xlsx dont les en-têtes ne correspondent à aucun des deux exports refusé.
 - RG-02 — Fichier .xlsx vide (en-têtes seuls) : accepté, « 0 opération(s) importée(s), 0 déjà présente(s) ignorée(s). ».
-- RG-02 — Aucun fichier choisi : refusé.
 - RG-03 — Type « Achat/Vente » inconnu (autre que « Acheter », « Vendre », « Transfert entrant ») : fichier entier refusé.
 - RG-03 — Événement inconnu (autre que « Dividende en espèces », « Division d'actions ») : fichier entier refusé.
 - RG-03 — Code ISIN vide, date vide ou illisible, quantité non numérique : fichier entier refusé.
-- RG-03 — Achat ou vente sans montant en euros (« - » ou vide) : fichier entier refusé.
+- RG-03 — Achat, vente ou dividende sans montant en euros (« - » ou vide) : fichier entier refusé.
 - RG-03 — Cours illisible sur un transfert entrant : fichier entier refusé.
 - RG-03 — Opération invalide en dernière ligne du fichier : aucune des opérations précédentes n'est importée.
 - RG-03 — Numéro de ligne cité : numéro affiché dans Excel, en-tête compris (première opération = ligne 2).
 - RG-03 — Opération invalide sur la première opération du fichier : message « Import refusé : ligne 2 du fichier, … ».
+- RG-03 — Plusieurs opérations invalides : seule la première (plus petit numéro de ligne) est citée.
+- RG-21 — Code ISIN vide : motif « code ISIN manquant ».
+- RG-21 — Date vide ou texte non reconnu comme date : motif « date manquante ou illisible ».
+- RG-21 — Quantité « abc » : motif « quantité « abc » illisible ».
+- RG-21 — Achat, vente ou dividende dont le montant est « - » ou vide : motif « montant en euros manquant ».
+- RG-21 — Transfert entrant au cours « abc » : motif « cours « abc » illisible ».
+- RG-21 — Type « Coupon » : motif « type d'opération « Coupon » inconnu » ; événement « Coupon » : motif « événement « Coupon » inconnu ».
+- RG-21 — Division d'actions sans montant : acceptée (une division n'est pas un flux).
+- RG-22 — Aucun fichier choisi : « Choisissez un fichier à importer. », aucune opération importée.
 - RG-04 — Ré-import du même fichier « Opérations » : toutes les opérations ignorées comme déjà présentes.
 - RG-04 — Fichier « Opérations » couvrant une période plus longue : seules les opérations d'ID inconnu sont ajoutées.
 - RG-04 — Ré-import du même fichier « Opérations sur titres » : opérations reconnues par date, ISIN, événement et montant, ignorées.
@@ -90,23 +100,30 @@ Import (01-import-operations)
 - RG-07 — Transfert entrant hors euro un samedi, un dimanche ou un jour férié sans taux publié : dernier taux publié avant cette date.
 - RG-07 — Transfert entrant hors euro daté du jour de l'import, avant la publication du taux du jour : dernier taux publié avant cette date.
 - RG-07 — Transfert entrant hors euro pour lequel aucun taux de change publié à sa date ou avant ne peut être obtenu (source injoignable) : fichier entier refusé, « Import refusé : ligne <n> du fichier, taux de change USD du 02/03/2026 indisponible. Aucune opération n'a été importée. ».
-- RG-20 — Fichier de 5 Mo exactement : accepté ; de plus de 5 Mo : refusé avec « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. ».
+- RG-20 — Fichier de 5 242 880 octets exactement : accepté ; de 5 242 881 octets : refusé avec « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. ».
 - RG-20 — Fichier de 10 000 lignes exactement (en-tête compris) : accepté ; de 10 001 lignes : refusé avec le même message.
 - RG-20 — Fichier trop volumineux : refusé avant toute vérification de son contenu, aucune opération importée.
 
 Performance (02-performance-lignes)
 
 - RG-08 — Aucune opération importée : message « Aucune ligne. Importez un export de votre courtier. ».
-- RG-08 — Lignes à « — » placées en fin de liste.
+- RG-26 — Lignes à « — » placées en fin de liste.
+- RG-26 — Deux lignes de même performance : ordre alphabétique du nom d'instrument.
+- RG-26 — Plusieurs lignes à « — » : ordre alphabétique du nom d'instrument.
+- RG-23 — « Total investi » : achats et transferts entrants, frais inclus, affiché en positif.
+- RG-23 — « Total perçu » : ventes et dividendes ; ligne sans vente ni dividende : 0,00 €.
+- RG-23 — Ligne n'ayant que des dividendes : « Total investi » 0,00 €.
+- RG-23 — Division d'actions : n'entre dans aucun total.
 - RG-09 — Achat et vente le même jour : quantité détenue correcte quel que soit l'ordre dans le fichier.
 - RG-09 — Division : quantité détenue avant la date de division multipliée par le ratio saisi (ex. 5 actions, ratio 10 → 50).
-- RG-09 — Division sans ratio saisi : quantité affichée suivie de « (division à renseigner) » et performance « — ».
+- RG-09 — Division sans ratio saisi : division ignorée dans le calcul, quantité suivie de « (division à renseigner) » (ex. « 5 (division à renseigner) »), valeur actuelle vide et performance « — ».
 - RG-09 — Achat après une division : la quantité achetée n'est pas multipliée par le ratio.
 - RG-09 — Achat ou vente le jour même d'une division : quantité non multipliée par le ratio.
 - RG-09 — Deux divisions sur une même ligne : chacune a son propre ratio ; tant que l'un manque, « (division à renseigner) ».
 - RG-10 — Quantité détenue nulle : statut « Soldée » ; strictement positive : « Détenue ».
 - RG-11 — Ligne soldée : pas de valeur actuelle, colonne « Cours du » vide, même si un cours avait été récupéré auparavant.
 - RG-11 — Ligne détenue sans aucun cours récupéré : « Valeur actuelle » et « Cours du » vides.
+- RG-11 — Ligne détenue avec une division sans ratio et un cours récupéré : « Valeur actuelle » vide, « Cours du » affiché.
 - RG-11 — Cours daté d'avant le dernier flux (ex. cours de clôture de la veille, achat du jour) : valeur actuelle datée du dernier flux ; « Cours du » affiche la date du cours.
 - RG-11 — Cours daté du même jour que le dernier flux : valeur actuelle datée de ce jour.
 - RG-12 — Plusieurs flux le même jour : additionnés.
@@ -125,8 +142,20 @@ Performance (02-performance-lignes)
 - RG-13 — Calcul sans solution : « — ».
 - RG-14 — Historique : flux triés par date croissante, à date égale dans l'ordre du fichier.
 - RG-14 — Historique d'une ligne détenue valorisée : la valeur actuelle apparaît en dernière position, libellée « Valeur actuelle ».
+- RG-24 — Ratio « abc » ou négatif : « Le ratio doit être un nombre strictement positif. », ratio précédent conservé.
+- RG-24 — Ratio décimal saisi avec une virgule (« 1,5 ») ou un point (« 1.5 ») : accepté.
+- RG-24 — Ratio égal à 1 : accepté (la quantité ne change pas).
+- RG-24 — Champ vidé puis « Enregistrer » : ratio effacé, la ligne repasse à « (division à renseigner) » et sa performance à « — ».
+- RG-24 — Ratio modifié : quantité détenue, valeur actuelle et performances recalculées à l'affichage suivant.
+- RG-25 — Libellés : « Acheter » → « Achat », « Vendre » → « Vente », « Dividende en espèces » → « Dividende ».
+- RG-25 — Division sans ratio : « Division d'actions (ratio à renseigner) ».
+- RG-25 — Ratio décimal : affiché avec la virgule (ex. « Division d'actions (ratio 0,5) »).
+- RG-25 — Dividende : quantité et cours vides, montant affiché.
+- RG-25 — Division : quantité, cours et montant vides.
 - RG-15 — Performance globale « — » si au moins une ligne détenue n'a pas de valeur actuelle.
-- RG-15 — Performance globale « — » si une ligne détenue a une division d'actions sans ratio, même valorisée.
+- RG-15 — Performance globale « — » si une ligne détenue a une division d'actions sans ratio.
+- RG-15 — Colonnes « Total investi » et « Total perçu » du « Total portefeuille » : somme de toutes les lignes, détenues et soldées.
+- RG-15 — « Valeur actuelle » du « Total portefeuille » : somme des lignes détenues ; vide si l'une d'elles n'a pas de valeur actuelle.
 - RG-15 — Toutes les lignes soldées : performance globale calculée sur les seuls flux.
 
 Cours en ligne (03-cours-en-ligne)
@@ -183,3 +212,13 @@ Aucune.
 - 01/12/2026 — Seuil de 10 000 lignes : l'en-tête est compté (RG-20) (donneur d'ordre, « Je valide »).
 - 01/12/2026 — Fichier trop volumineux refusé avant toute vérification de son contenu, avec le message de RG-20 (donneur d'ordre, « Je valide »).
 - 01/12/2026 — Proposition validée : « Je valide » (donneur d'ordre).
+- 01/12/2026 — Révision après validation : 8 écarts fonctionnels (E1 à E8) signalés par le développeur lors de la planification ; statut repassé à BROUILLON, à revalider.
+- 01/12/2026 — E1 : motifs de refus précis (RG-21) ; un dividende sans montant est refusé avec « montant en euros manquant » (RG-03) (donneur d'ordre).
+- 01/12/2026 — E2 : aucun fichier choisi : « Choisissez un fichier à importer. » (RG-22) — choix délégué à l'analyste (« Pour les messages je laisse l'analyste choisir »).
+- 01/12/2026 — E3 : « Total investi » = achats + transferts entrants, « Total perçu » = ventes + dividendes (RG-23) ; « Total portefeuille » affiche les totaux et la valeur actuelle (RG-15) (donneur d'ordre).
+- 01/12/2026 — E4 : division sans ratio : quantité sans la division suivie de « (division à renseigner) », valeur actuelle vide, performance « — » (RG-09, RG-11) (donneur d'ordre).
+- 01/12/2026 — E5 : formulaire du ratio : « Nombre d'actions obtenues pour 1 action », « Enregistrer », « Ratio de division enregistré. », « Le ratio doit être un nombre strictement positif. » ; décimaux et < 1 acceptés ; modifiable et effaçable (RG-24) (donneur d'ordre).
+- 01/12/2026 — E6 : libellés et cases vides de l'historique (RG-25) — choix délégué à l'analyste (« Pour les messages je laisse l'analyste choisir »).
+- 01/12/2026 — E7 : tri secondaire par nom d'instrument dans l'ordre alphabétique (RG-26) ; règle de tri sortie de RG-08 (donneur d'ordre : « ok pour le tri par nom et 5 242 880 »).
+- 01/12/2026 — E8 : 5 Mo = 5 242 880 octets (RG-20) (donneur d'ordre : « ok pour le tri par nom et 5 242 880 »).
+- 01/12/2026 — Proposition révisée revalidée : « Je revalide » (donneur d'ordre).

@@ -5,18 +5,22 @@ Donner une vision globale de la performance annualisée (XIRR) de chaque ligne d
 ## ADDED Requirements
 
 ### Requirement: RG-08 Liste des lignes
-L'application SHALL afficher toutes les lignes, détenues et soldées, triées par performance annualisée décroissante (« — » en fin de liste), avec les colonnes « Instrument », « Code ISIN », « Statut », « Quantité détenue », « Total investi », « Total perçu », « Valeur actuelle », « Cours du » et « Performance annualisée ». Sans ligne, le message « Aucune ligne. Importez un export de votre courtier. » est affiché.
+L'application SHALL afficher toutes les lignes, détenues et soldées (ordre défini par RG-26), avec les colonnes « Instrument », « Code ISIN », « Statut », « Quantité détenue », « Total investi », « Total perçu », « Valeur actuelle », « Cours du » et « Performance annualisée ». Sans ligne, le message « Aucune ligne. Importez un export de votre courtier. » est affiché.
 
 #### Scenario: Aucune opération importée
 - **WHEN** l'utilisateur ouvre la liste des lignes sans avoir rien importé
 - **THEN** le message « Aucune ligne. Importez un export de votre courtier. » et le bouton « Importer » sont affichés
 
 ### Requirement: RG-09 Quantité détenue
-La quantité détenue d'une ligne SHALL être la somme des quantités achetées et reçues par transfert entrant, moins les quantités vendues ; chaque division d'actions multiplie la quantité détenue à sa date par le ratio saisi par l'utilisateur sur la ligne ; un achat, une vente ou un transfert daté du jour même de la division n'est pas multiplié. Tant qu'un ratio manque, la quantité est suivie de « (division à renseigner) ».
+La quantité détenue d'une ligne SHALL être la somme des quantités achetées et reçues par transfert entrant, moins les quantités vendues ; chaque division d'actions multiplie la quantité détenue à sa date par le ratio saisi par l'utilisateur sur la ligne ; un achat, une vente ou un transfert daté du jour même de la division n'est pas multiplié. Tant qu'un ratio manque, la division concernée est ignorée dans le calcul et la quantité est suivie de « (division à renseigner) ».
 
 #### Scenario: Division d'actions renseignée
 - **WHEN** une ligne compte 5 actions achetées puis une division d'actions dont l'utilisateur a saisi le ratio 10
 - **THEN** la quantité détenue affichée est 50
+
+#### Scenario: Division sans ratio
+- **WHEN** une ligne compte 5 actions achetées puis une division d'actions dont le ratio n'est pas saisi
+- **THEN** la quantité détenue affichée est « 5 (division à renseigner) »
 
 ### Requirement: RG-10 Statut d'une ligne
 Une ligne SHALL avoir le statut « Détenue » si sa quantité détenue est strictement positive, « Soldée » sinon.
@@ -26,7 +30,7 @@ Une ligne SHALL avoir le statut « Détenue » si sa quantité détenue est stri
 - **THEN** la ligne Sanofi a le statut « Soldée »
 
 ### Requirement: RG-11 Valeur actuelle d'une ligne détenue
-La valeur actuelle d'une ligne détenue SHALL être sa quantité détenue multipliée par le dernier cours récupéré en ligne pour cette action, en euros. Elle est datée du jour de ce cours (affiché en colonne « Cours du ») ou, si ce jour est antérieur au dernier flux de la ligne, de la date de ce dernier flux. Une ligne détenue sans aucun cours récupéré n'a pas de valeur actuelle.
+La valeur actuelle d'une ligne détenue SHALL être sa quantité détenue multipliée par le dernier cours récupéré en ligne pour cette action, en euros. Elle est datée du jour de ce cours (affiché en colonne « Cours du ») ou, si ce jour est antérieur au dernier flux de la ligne, de la date de ce dernier flux. Une ligne détenue sans aucun cours récupéré, ou ayant une division d'actions sans ratio, n'a pas de valeur actuelle (colonne vide).
 
 #### Scenario: Valorisation au dernier cours récupéré
 - **WHEN** la ligne LVMH détient 2 actions et le dernier cours récupéré est de 700,00 € le 01/12/2026
@@ -58,7 +62,7 @@ L'application SHALL afficher, pour une ligne, l'historique de ses opérations tr
 - **THEN** il voit dans l'ordre le transfert entrant du 05/01/2021, le dividende du 10/05/2022 et la vente du 01/03/2024
 
 ### Requirement: RG-15 Performance globale du portefeuille
-L'application SHALL afficher sous la liste une ligne « Total portefeuille » dont la performance annualisée est le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; elle affiche « — » si une ligne détenue n'a pas de valeur actuelle ou a une division d'actions sans ratio.
+L'application SHALL afficher sous la liste une ligne « Total portefeuille » qui additionne les colonnes « Total investi » et « Total perçu » de toutes les lignes et la « Valeur actuelle » des lignes détenues (vide si l'une d'elles n'en a pas), et dont la performance annualisée est le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; elle affiche « — » si une ligne détenue n'a pas de valeur actuelle ou a une division d'actions sans ratio.
 
 #### Scenario: Ligne détenue non valorisée
 - **WHEN** au moins une ligne détenue n'a pas de valeur actuelle
@@ -74,3 +78,35 @@ La performance annualisée d'une ligne, ou du « Total portefeuille », SHALL ê
 #### Scenario: Ligne achetée récemment
 - **WHEN** la ligne LVMH a été achetée le 01/06/2026 et son cours date du 01/12/2026
 - **THEN** sa performance annualisée est affichée telle quelle, en opacité réduite, sans texte au survol
+
+### Requirement: RG-23 Totaux d'une ligne
+Pour chaque ligne, « Total investi » SHALL être la somme des montants des achats et des transferts entrants, frais inclus, affichée en positif ; « Total perçu » SHALL être la somme des montants des ventes et des dividendes.
+
+#### Scenario: Totaux de la ligne Sanofi
+- **WHEN** la ligne Sanofi a un transfert entrant de -2 400,00 €, un dividende de 100,80 € et une vente de 2 696,50 €
+- **THEN** son « Total investi » est 2 400,00 € et son « Total perçu » est 2 797,30 €
+
+### Requirement: RG-24 Saisie du ratio d'une division d'actions
+Pour chaque division d'actions d'une ligne, l'utilisateur SHALL pouvoir saisir, modifier ou effacer le ratio dans le champ « Nombre d'actions obtenues pour 1 action », puis cliquer sur « Enregistrer » ; le message « Ratio de division enregistré. » est alors affiché. Tout nombre strictement positif est accepté, décimal ou inférieur à 1 compris ; sinon le message est « Le ratio doit être un nombre strictement positif. » Un ratio effacé redevient manquant.
+
+#### Scenario: Ratio de regroupement
+- **WHEN** l'utilisateur saisit 0,5 pour une division d'actions et clique sur « Enregistrer »
+- **THEN** le message « Ratio de division enregistré. » est affiché et la quantité détenue avant la division est multipliée par 0,5
+
+#### Scenario: Ratio nul
+- **WHEN** l'utilisateur saisit 0 et clique sur « Enregistrer »
+- **THEN** le message « Le ratio doit être un nombre strictement positif. » est affiché et le ratio précédent est conservé
+
+### Requirement: RG-25 Libellés et cases de l'historique
+Dans l'historique, le type SHALL être affiché « Achat », « Vente », « Transfert entrant », « Dividende », « Division d'actions (ratio <r>) » ou « Division d'actions (ratio à renseigner) ». Pour un dividende, la quantité et le cours sont vides ; pour une division, la quantité, le cours et le montant sont vides.
+
+#### Scenario: Division renseignée dans l'historique
+- **WHEN** l'utilisateur ouvre l'historique de la ligne NVIDIA Corp. dont la division a le ratio 10
+- **THEN** la division apparaît avec le type « Division d'actions (ratio 10) », sans quantité, cours ni montant
+
+### Requirement: RG-26 Tri de la liste des lignes
+Les lignes SHALL être triées par performance annualisée décroissante, les lignes à « — » en fin de liste ; à performance égale, et entre lignes à « — », par nom d'instrument dans l'ordre alphabétique.
+
+#### Scenario: Deux lignes sans performance
+- **WHEN** les lignes « NVIDIA Corp. » et « LVMH Moët Hennessy Louis Vuitton SE » affichent toutes deux « — »
+- **THEN** elles sont en fin de liste, « LVMH Moët Hennessy Louis Vuitton SE » avant « NVIDIA Corp. »

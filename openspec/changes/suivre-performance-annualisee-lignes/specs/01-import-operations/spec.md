@@ -19,11 +19,15 @@ L'application MUST refuser un fichier qui n'est pas un .xlsx ou dont les en-têt
 - **THEN** le message « Fichier non reconnu : seuls les exports « Opérations » et « Opérations sur titres » du courtier au format Excel sont acceptés. » est affiché et aucune opération n'est enregistrée
 
 ### Requirement: RG-03 Opération invalide : fichier refusé
-L'application MUST refuser tout le fichier si une opération a un type ou un événement non prévu, une date ou un code ISIN manquant, une quantité illisible, ou s'il s'agit d'un achat ou d'une vente sans montant en euros. Le message est « Import refusé : ligne <n> du fichier, <motif>. Aucune opération n'a été importée. », où <n> est le numéro de ligne affiché dans Excel (l'en-tête est la ligne 1).
+L'application MUST refuser tout le fichier si une opération a un type ou un événement non prévu, une date ou un code ISIN manquant, une quantité illisible, un cours illisible sur un transfert entrant, ou s'il s'agit d'un achat, d'une vente ou d'un dividende sans montant en euros. Le message est « Import refusé : ligne <n> du fichier, <motif>. Aucune opération n'a été importée. », où <n> est le numéro de ligne affiché dans Excel (l'en-tête est la ligne 1).
 
 #### Scenario: Type d'opération inconnu
 - **WHEN** la ligne 4 d'un export « Opérations » a pour type « Coupon »
 - **THEN** le message « Import refusé : ligne 4 du fichier, type d'opération « Coupon » inconnu. Aucune opération n'a été importée. » est affiché
+
+#### Scenario: Dividende sans montant
+- **WHEN** la ligne 3 d'un export « Opérations sur titres » est un « Dividende en espèces » dont le montant est « - »
+- **THEN** le message « Import refusé : ligne 3 du fichier, montant en euros manquant. Aucune opération n'a été importée. » est affiché
 
 ### Requirement: RG-04 Opérations déjà importées ignorées
 Lors d'un import, l'application SHALL ignorer les opérations déjà importées : une opération de l'export « Opérations » est reconnue par son ID d'opération, une opération sur titres par sa date, son code ISIN, son événement et son montant. Pour des opérations sur titres identiques, seules celles en surnombre par rapport aux opérations identiques déjà importées sont importées.
@@ -62,8 +66,22 @@ Un « Transfert entrant » SHALL constituer un flux négatif égal à la quantit
 - **THEN** la ligne a un flux de -900,00 € au 07/03/2026
 
 ### Requirement: RG-20 Fichier trop volumineux refusé
-L'application MUST refuser, sans rien importer, un fichier de plus de 5 Mo ou de plus de 10 000 lignes, avec le message « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. »
+L'application MUST refuser, sans rien importer, un fichier de plus de 5 Mo (5 242 880 octets) ou de plus de 10 000 lignes, avec le message « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. »
 
 #### Scenario: Fichier de 6 Mo
 - **WHEN** l'utilisateur importe un fichier Excel de 6 Mo
 - **THEN** le message « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. » est affiché et aucune opération n'est enregistrée
+
+### Requirement: RG-21 Motifs de refus d'une opération invalide
+Le <motif> du message de RG-03 SHALL être : « type d'opération « <valeur> » inconnu », « événement « <valeur> » inconnu », « code ISIN manquant », « date manquante ou illisible », « quantité « <valeur> » illisible », « montant en euros manquant » (achat, vente ou dividende) ou « cours « <valeur> » illisible » (transfert entrant), où <valeur> est le contenu de la cellule.
+
+#### Scenario: Événement inconnu
+- **WHEN** la ligne 5 d'un export « Opérations sur titres » a pour événement « Coupon »
+- **THEN** le message « Import refusé : ligne 5 du fichier, événement « Coupon » inconnu. Aucune opération n'a été importée. » est affiché
+
+### Requirement: RG-22 Aucun fichier choisi
+Un clic sur « Importer » sans fichier choisi SHALL n'importer aucune opération et afficher le message « Choisissez un fichier à importer. »
+
+#### Scenario: Import sans fichier
+- **WHEN** l'utilisateur clique sur « Importer » sans avoir choisi de fichier
+- **THEN** le message « Choisissez un fichier à importer. » est affiché et aucune opération n'est enregistrée

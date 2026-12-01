@@ -50,3 +50,12 @@ Fichiers d'exemple (non versionnés) :
 - QT-6 (Total portefeuille avec une division sans ratio) : « Oui, « — » (Recommandé) »
 - QT-7 (numérotation « ligne n du fichier ») : « Numéro Excel (Recommandé) »
 - QT-8 (fichier trop gros) : « Message dédié (Recommandé) »
+
+### Round 5 — écarts fonctionnels du développeur (2026-12-01)
+
+- E1 (motifs de refus, dividende sans montant) : « Motifs précis, refus (Recommandé) »
+- E3 (totaux et ligne Total portefeuille) : « Totaux complets (Recommandé) »
+- E4 (ligne sans ratio de division) : « Quantité brute, valeur vide (Recommandé) »
+- E5 (formulaire du ratio) : « Souple, modifiable (Recommandé) »
+- E2, E6, E7, E8 (message sans fichier, libellés de l'historique, tri secondaire, définition de 5 Mo) : pas de choix explicite ; message du donneur d'ordre : « Pour les messages je laisse l'analyste choisir »
+- E7 et E8, confirmation (2026-12-01) : « ok pour le tri par nom et 5 242 880 »
