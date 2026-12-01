@@ -6,97 +6,86 @@ Les bonnes pratiques Symfony générales (Flex, autowiring, attributs, outils `d
 
 En cas de conflit, ce fichier-ci prime.
 
-## Workflow par rôles
+## Workflow OpenSpec
 
-Deux circuits selon la nature du ticket :
+Le comportement de l'application est décrit dans `openspec/` ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) :
+
+- `openspec/specs/<NN-capacité>/spec.md` : **ce que fait l'application aujourd'hui**, par capacité, règles préfixées par leur identifiant (RG-nn) ;
+- `openspec/changes/<change>/` : un changement en cours (`besoin.md`, `proposal.md`, deltas `specs/`, `design.md` éventuel, `tasks.md`, `controle.md`, `recette-metier.md`) ;
+- `openspec/changes/archive/` : les changements terminés, avec leur pourquoi ;
+- `openspec/config.yaml` : contexte du projet et règles d'écriture des specs.
+
+Deux circuits selon la nature de la demande :
 
 | Circuit | Commande | Pour |
 |---------|----------|------|
-| **Complet** | `/besoin <description>` | Nouvelle fonctionnalité, nouvelle règle métier, changement de comportement visible |
-| **Court** | `/feature <description>` | Bug, refacto, ajustement technique ou cosmétique |
+| **Complet** | `/besoin <description>` | Tout ajout ou changement de comportement : nouvelle fonctionnalité, règle, calcul, message |
+| **Court** | `/feature <description>` | Bug (le code s'écarte de `openspec/specs/`), refacto, ajustement technique ou cosmétique : **aucun changement de comportement** |
 
-### Circuit amont (spécification) — `/besoin`
+### Circuit complet — `/besoin`
 
 ```
-[A] Donneur d'ordre (humain) ► .workflow/<ticket>/besoin.md   (besoin brut, mot pour mot)
-   │
+[A] Donneur d'ordre ► openspec/changes/<change>/besoin.md   (mot pour mot)
    ▼
-[B] analyste-fonctionnel ────► spec.md (BROUILLON)
+[B] analyste-fonctionnel ► proposal.md + deltas de specs     (BROUILLON)
    │   ◄── questions / réponses avec le donneur d'ordre (3 rounds max)
    ▼
-[C] Relecture croisée, en parallèle :
-   │   lead-tech ────────────► avis-lead-tech.md   (faisabilité, impacts, estimation)
-   │   testeur-fonctionnel ──► avis-testeur.md     (testabilité, cas limites)
-   │   ✗ → retour [B]  (2 cycles max)
+[C] lead-tech ► design.md     (seulement si risque technique : schéma, intégration, performance)
    ▼
-[D] Donneur d'ordre : validation ► spec.md VALIDÉE v1.0
-   │
+[D] Donneur d'ordre : validation de la proposition ► VALIDÉE
    ▼
- Circuit de développement ci-dessous, étapes [1] à [6]
-   │
+[E] developpeur ► tasks.md, puis code + tests          ► quality gates (bloquant)
    ▼
-[E] Donneur d'ordre : recette métier ► recette-metier.md
-       KO conformité → anomalie, retour [2]
-       KO besoin mal exprimé → demande d'évolution, retour [B] (spec v1.1)
+[F] controleur ► controle.md  (CONFORME / À CORRIGER)  ✗ → retour [E]
+   ▼
+[G] Donneur d'ordre : recette métier ► recette-metier.md
+   │   KO conformité → retour [E] ; KO besoin mal exprimé → retour [B]
+   ▼
+[H] openspec archive ► deltas fusionnés dans openspec/specs/
+   ▼
+[I] Merge dans main (accord explicite)
 ```
 
-### Circuit de développement — `/feature` (ou suite de `/besoin`)
+### Circuit court — `/feature`
 
 ```
- Besoin (ou spec.md validée)
-   │
-   ▼
-[1] lead-tech ─────────► .workflow/<ticket>/plan.md        (conception technique + traçabilité)
-   │
-   ▼
-[2] developpeur ───────► code + tests unitaires            (implémente le plan)
-   │
-   ▼
-[3] Quality gates (automatique, bloquant)
-   │   lint, PHPStan, PHP-CS-Fixer, PHPUnit
-   │   ✗ → retour [2]
-   ▼
-[4] reviewer ──────────► .workflow/<ticket>/review.md      (APPROUVÉ / CHANGEMENTS DEMANDÉS)
-   │   ✗ → retour [2]
-   ▼
-[5] testeur-fonctionnel ► .workflow/<ticket>/recette.md    (tests fonctionnels vs critères)
-   │   ✗ → retour [2]
-   ▼
-[6] lead-tech ─────────► .workflow/<ticket>/validation.md  (GO / NO-GO final)
+developpeur (test qui reproduit, puis correction) ► quality gates ► controleur ► commit ► merge
 ```
+
+Aucun changement OpenSpec : la référence est la spec existante. Si le comportement attendu doit changer, ou n'est décrit nulle part, on bascule sur `/besoin`.
 
 ### Rôles
 
-| Rôle | Qui | Responsabilité | Écrit du code applicatif ? |
-|------|-----|----------------|----------------------------|
-| Donneur d'ordre (MOA / PO) | **Humain** (l'utilisateur) | Exprime le besoin, tranche toutes les questions métier, valide la spec et la recette métier | — |
-| Analyste fonctionnel (MOE fonctionnelle) | `analyste-fonctionnel` | Transforme le besoin en spec, pose les questions, intègre les réponses et les relectures | Non |
-| Lead tech | `lead-tech` | Relecture de spec (faisabilité), conception technique, validation finale | Non |
-| Développeur | `developpeur` | Implémentation + tests unitaires | Oui |
-| Reviewer | `reviewer` | Revue de code : conformité à la spec, correction, sécurité, conventions Symfony | Non |
-| Testeur fonctionnel | `testeur-fonctionnel` | Relecture de spec (testabilité), tests fonctionnels, guide de recette métier | Tests uniquement |
+| Rôle | Qui | Responsabilité | Écrit du code ? |
+|------|-----|----------------|-----------------|
+| Donneur d'ordre | **Humain** (l'utilisateur) | Exprime le besoin, tranche les questions métier, valide la proposition et la recette métier, autorise le merge | — |
+| Analyste fonctionnel | `analyste-fonctionnel` | Proposition, deltas de specs, cas limites, questions au donneur d'ordre | Non |
+| Développeur | `developpeur` | `tasks.md` (et `design.md` courant), code, **tous** les tests | Oui |
+| Contrôleur | `controleur` | Revue du diff, couverture des scénarios et cas limites, preuves relancées, guide de recette métier | Non |
+| Lead tech (à la demande) | `lead-tech` | `design.md` d'un changement à risque technique | Non |
 
 ### Règles
 
 - **Le donneur d'ordre est le seul à décider du fonctionnel.** Aucun agent ne tranche une règle métier, même évidente : il la pose en question.
-- **`spec.md` validée = source de vérité fonctionnelle.** Le plan, les tests et la review s'y réfèrent par identifiant (RGn, CAn). Une spec n'est jamais modifiée après validation sans nouvelle version et nouvelle validation.
-- **Écart fonctionnel** : tout agent qui rencontre un comportement non défini par la spec (ou le plan, sans spec) le signale sous le titre « ÉCART FONCTIONNEL ». Le circuit s'arrête jusqu'à décision du donneur d'ordre.
-- **Séparation des rôles** : celui qui écrit le code ne le valide pas. Le reviewer et le testeur ne corrigent pas le code applicatif, ils renvoient au développeur.
-- **Les fichiers `.workflow/<ticket>/` sont la source de vérité** entre les rôles. Chaque rôle lit les fichiers des étapes précédentes.
-- **Boucle limitée** : au-delà de 3 allers-retours sur une même étape, on s'arrête et on demande à l'humain.
-- **Rien n'est « terminé » sans preuve** : sortie des commandes de test/analyse à l'appui.
+- **`openspec/specs/` = vérité sur le comportement actuel.** Elle n'est modifiée que par l'archivage d'un changement validé, jamais à la main. Tests et contrôle s'y réfèrent par RG et par scénario (CA-nn).
+- **Une proposition validée = contrat du changement.** Avant l'archivage, une correction modifie directement la proposition et les deltas (décision notée dans la section « Décisions », revalidation par le donneur d'ordre). Après l'archivage, toute évolution est un nouveau changement.
+- **Specs courtes, tests exhaustifs** : un ou deux scénarios par règle ; la liste complète des cas limites est dans la proposition et chacun devient un test qui cite sa RG.
+- **Écart fonctionnel** : tout agent qui rencontre un comportement non décrit le signale sous le titre « ÉCART FONCTIONNEL ». Le circuit s'arrête jusqu'à décision du donneur d'ordre.
+- **Séparation des rôles** : celui qui écrit le code ne le valide pas. Le contrôleur ne corrige pas, il renvoie au développeur.
+- **Boucle limitée** : au-delà de 3 retours vers le développeur, on s'arrête et on demande à l'humain.
+- **Rien n'est « terminé » sans preuve** : sortie des commandes à l'appui.
 
 ## Definition of Done
 
-- [ ] Toutes les règles de gestion et tous les critères d'acceptation (de `spec.md`, ou de `plan.md` sans spec) couverts par au moins un test
+- [ ] Chaque scénario des deltas et chaque cas limite de la proposition couvert par au moins un test qui passe
+- [ ] Toutes les tâches de `tasks.md` cochées
 - [ ] Aucun écart fonctionnel ouvert
-- [ ] `composer quality` vert (voir ci-dessous)
-- [ ] Travail commité sur la branche du ticket, messages au format Conventional Commits
-- [ ] `review.md` au statut APPROUVÉ, sans point bloquant ouvert
-- [ ] `recette.md` au statut VALIDÉE
-- [ ] `validation.md` au statut GO
+- [ ] `composer quality` vert (voir ci-dessous) et `openspec validate --all --strict` vert
+- [ ] `controle.md` au verdict CONFORME
 - [ ] Migrations Doctrine générées et réversibles si le schéma change
-- [ ] Circuit `/besoin` uniquement : `recette-metier.md` acceptée par le donneur d'ordre
+- [ ] Recette métier acceptée par le donneur d'ordre (si le changement est visible à l'écran)
+- [ ] Changement archivé : `openspec/specs/` à jour
+- [ ] Travail commité sur la branche du changement, messages au format Conventional Commits
 
 ## Quality gates (commandes)
 
@@ -120,7 +109,7 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
 ## Git
 
 - **`main` ne reçoit jamais de commit direct** : chaque besoin ou ticket est développé sur sa propre branche, créée depuis `main` à jour, puis mergé.
-- **Nom de branche** : `<type>/<ticket>` avec le type Conventional Commits dominant — `feat/export-commandes-csv`, `fix/calcul-tva`, `refactor/service-facturation`, `chore/maj-symfony`.
+- **Nom de branche** : `<type>/<ticket>` avec le type Conventional Commits dominant — `feat/export-commandes-csv`, `fix/calcul-tva`, `refactor/service-facturation`, `chore/maj-symfony`. Pour `/besoin`, le ticket est le nom du changement OpenSpec.
 - **Commits** au format [Conventional Commits](https://www.conventionalcommits.org/) :
 
   ```
@@ -134,7 +123,7 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
   - Types : `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `style`, `build`, `ci`, `chore`, `revert`
   - Scope : le domaine métier ou technique touché (`commande`, `auth`, `workflow`…), facultatif
   - Rupture de compatibilité : `feat(api)!: …` et pied `BREAKING CHANGE: …`
-  - Un commit = une intention. Les fichiers `.workflow/<ticket>/` sont versionnés avec le code qu'ils concernent.
+  - Un commit = une intention. Les fichiers `openspec/changes/<change>/` sont versionnés avec le code qu'ils concernent ; l'archivage fait l'objet de son propre commit.
 - **Qui commite** : le coordinateur (commandes `/besoin` et `/feature`), à des jalons définis, jamais un sous-agent. Aucun commit si `composer quality` échoue.
 - **Merge** : `git merge --no-ff` dans `main`, uniquement après accord explicite de l'utilisateur, puis suppression de la branche locale. Pas de `push`, pas de réécriture d'historique (`rebase`, `--force`, `reset --hard`) sans demande explicite.
 
@@ -142,6 +131,9 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
 
 - PHP 8.5 (NTS) installé via winget, Composer dans `%LOCALAPPDATA%\ComposerBin`, tous deux dans le PATH utilisateur (rouvrir le terminal après installation).
 - Pas de CLI Symfony : serveur de dev avec `php -S 127.0.0.1:8000 -t public`, commandes avec `php bin/console`.
+- OpenSpec 2.x (CLI `openspec`, paquet npm `@fission-ai/openspec`), Node.js géré par fnm : charger l'environnement avant chaque appel, et couper la télémétrie :
+  - Bash : `eval "$(fnm env --shell bash)" && export OPENSPEC_TELEMETRY=0`
+  - PowerShell : `fnm env --shell powershell | Out-String | Invoke-Expression; $env:OPENSPEC_TELEMETRY='0'`
 - PostgreSQL 18 local (service Windows `postgresql-x64-18`, port 5432), client : `C:\Program Files\PostgreSQL\18\bin\psql.exe`.
 - Bases : `app` (dev) et `app_test` (test, suffixe ajouté automatiquement par `config/packages/doctrine.yaml`). Rôle `app` avec droit `CREATEDB`.
 - Identifiants réels uniquement dans des fichiers non versionnés : `.env.local` (dev) **et** `.env.test.local` (l'environnement de test ne lit pas `.env.local`). Ne jamais afficher ni commiter leur contenu.
