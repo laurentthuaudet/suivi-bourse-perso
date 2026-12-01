@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Language: fr
+  All artifacts must be written in fr.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Stack : PHP 8.5, Symfony 8, Doctrine ORM / PostgreSQL, Twig.
+  Interface en français.
+  Le contexte métier (objet de l'application, utilisateurs, conventions transverses)
+  est à compléter ici au fil des changements validés.
+
+rules:
+  proposal:
+    - "Sous le titre, une ligne « **Statut : BROUILLON** » ou « **Statut : VALIDÉE le JJ/MM/AAAA** »."
+    - "Section « Cas limites » : liste exhaustive des cas limites décidés, chacun rattaché à sa RG ; ils deviennent des tests, pas des scénarios."
+    - "Section « Questions ouvertes » : questions métier au donneur d'ordre, bloquantes ou non (« Aucune » sinon)."
+    - "Section « Décisions » : une ligne datée par décision prise en cours de route."
+  specs:
+    - Dossiers de capacité numérotés dans l'ordre de lecture (01-, 02-…).
+    - Titre de chaque Requirement préfixé par sa règle de gestion (RG-nn).
+    - Une règle = un comportement, texte court ; un ou deux scénarios illustratifs au plus.
+    - Les cas limites exhaustifs vont dans les tests PHPUnit (DataProvider citant la RG), pas dans la spec.
+    - Messages affichés à l'utilisateur cités mot pour mot.
+  tasks:
+    - Chaque tâche cite la ou les RG qu'elle sert.
+    - Une tâche de test par scénario des deltas et par cas limite de la proposition.
+    - Terminer par « composer quality » vert.
+
+operations:
+  apply:
+    guidance:
+      - Chaque scénario touché est couvert par au moins un test qui cite sa RG.
