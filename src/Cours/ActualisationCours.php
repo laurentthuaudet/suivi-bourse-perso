@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Cours;
+
+use App\Change\FournisseurTauxChange;
+use App\Entity\Ligne;
+use App\Performance\Portefeuille;
+use BcMath\Number;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * Bouton « Actualiser les cours » (RG-16) : cours des lignes détenues, convertis en euros (RG-18).
+ */
+final readonly class ActualisationCours
+{
+    private const int ECHELLE_CONVERSION = 12;
+
+    public function __construct(
+        private Portefeuille $portefeuille,
+        private FournisseurCours $fournisseurCours,
+        private FournisseurTauxChange $tauxChange,
+        private EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    public function actualiser(): ResultatActualisation
+    {
+        $detenues = $this->portefeuille->lignesDetenues();
+        $cours = $this->fournisseurCours->coursDes($detenues);
+        $obtenus = 0;
+        $indisponibles = [];
+        foreach ($detenues as $ligne) {
+            if ($this->actualiserLigne($ligne, $cours[$ligne->isin] ?? null)) {
+                ++$obtenus;
+            } else {
+                $indisponibles[] = self::messageIndisponible($ligne);
+            }
+        }
+        $this->entityManager->flush();
+
+        return new ResultatActualisation($obtenus, \count($detenues), $indisponibles);
+    }
+
+    private function actualiserLigne(Ligne $ligne, ?CoursObtenu $cours): bool
+    {
+        if (null === $cours) {
+            return false;
+        }
+
+        $taux = 'EUR' === $cours->devise ? new Number(1) : $this->tauxChange->taux($cours->devise, $cours->date);
+        if (null === $taux) {
+            return false;
+        }
+
+        $ligne->enregistrerCours($cours->valeur->div($taux, self::ECHELLE_CONVERSION), $cours->date, $cours->valeur, $cours->devise, $taux);
+
+        return true;
+    }
+
+    /**
+     * RG-17 : le dernier cours connu est conservé.
+     */
+    private static function messageIndisponible(Ligne $ligne): string
+    {
+        $date = $ligne->coursDate();
+
+        return null === $date
+            ? \sprintf('Cours indisponible pour %s : aucun cours connu.', $ligne->instrument)
+            : \sprintf('Cours indisponible pour %s : dernier cours connu du %s conservé.', $ligne->instrument, $date->format('d/m/Y'));
+    }
+}

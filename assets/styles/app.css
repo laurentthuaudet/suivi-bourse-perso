@@ -1,3 +1,46 @@
 body {
-    background-color: skyblue;
+    font-family: system-ui, sans-serif;
+    margin: 1.5rem;
+    color: #1f2933;
 }
+
+table {
+    border-collapse: collapse;
+    margin: 1rem 0;
+}
+
+th, td {
+    border-bottom: 1px solid #d9e2ec;
+    padding: .4rem .7rem;
+    text-align: left;
+}
+
+.nombre {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.total {
+    font-weight: bold;
+}
+
+/* Performance sur moins d'un an (RG-19) : opacité réduite, sans texte au survol. */
+.attenuee {
+    opacity: .45;
+}
+
+.actions {
+    display: flex;
+    gap: 2rem;
+    align-items: end;
+}
+
+.message {
+    padding: .5rem .8rem;
+    margin: .3rem 0;
+    border-radius: 4px;
+}
+
+.message-succes { background: #e3f9e5; }
+.message-avertissement { background: #fff3c4; }
+.message-erreur { background: #ffe3e3; }

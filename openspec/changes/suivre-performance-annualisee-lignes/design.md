@@ -46,7 +46,7 @@ Mise en œuvre :
 - Lecteur ouvert avec l'option de conservation des lignes vides (`shouldPreserveEmptyRows`) pour que le numéro « ligne <n> du fichier » (RG-03) corresponde au numéro de ligne Excel (en-tête = ligne 1). Le développeur vérifie ce point par un test.
 - Les cellules date sont rendues en `DateTimeImmutable` par openspout ; une chaîne `JJ/MM/AAAA` est aussi acceptée (cas limite RG-01). Toute autre forme → refus RG-03.
 - Reconnaissance du type d'export par les en-têtes de la ligne 1 du premier onglet : normalisation (trim, apostrophe typographique `’` → `'`, Unicode NFC), puis comparaison à l'ensemble attendu. Les colonnes sont repérées par leur nom, pas par leur position.
-- Garde-fous : taille maximale du fichier (contrainte `File`, 5 Mo) et nombre maximal de lignes lues (10 000) pour se prémunir d'une archive malveillante ; libxml ≥ 2.9 ne charge pas les entités externes (pas de XXE).
+- Garde-fous : taille maximale du fichier (contrainte `File` et contrôle du lecteur, 2 Mo = 2 097 152 octets, cohérent avec `upload_max_filesize = 2M` du PHP local ; un refus de PHP `UPLOAD_ERR_INI_SIZE`/`FORM_SIZE` affiche le même message RG-20), longueurs maximales des cellules (RG-29, comptées en caractères) et nombre maximal de lignes lues (10 000) pour se prémunir d'une archive malveillante ; libxml ≥ 2.9 ne charge pas les entités externes (pas de XXE).
 
 **Point d'attention** : `vendor/` contient déjà `phpoffice/phpspreadsheet` et `phpoffice/wmf` (présents dans `vendor/composer/installed.json`) alors qu'ils ne figurent ni dans `composer.json` ni dans `composer.lock`. Le `vendor/` local est désynchronisé : un code qui les utiliserait passerait en local et casserait après `composer install`. À nettoyer (`composer install`) avant le développement ; ne pas s'en servir.
 
@@ -74,7 +74,7 @@ Quatre tables, une migration unique générée par `make:migration` (réversible
 | `cours_date` | `DATE` NULL | colonne « Cours du » |
 | `cours_devise_valeur`, `cours_devise`, `cours_taux` | `NUMERIC(18,6)`, `CHAR(3)`, `NUMERIC(18,8)` NULL | cours d'origine et taux appliqué (traçabilité RG-18) |
 
-Le dernier cours est porté par la ligne (embeddable Doctrine `DernierCours`) plutôt que par une table d'historique : RG-16/17 ne demandent que le dernier cours connu, et un échec d'actualisation n'a simplement rien à écrire.
+Le dernier cours est porté par la ligne, **en colonnes directes de l'entité `Ligne`** (`cours_eur`, `cours_date`, `cours_devise_valeur`, `cours_devise`, `cours_taux`, toutes nullables ; pas d'embeddable : un embeddable Doctrine ne peut pas être nul et n'apportait rien) plutôt que par une table d'historique : RG-16/17 ne demandent que le dernier cours connu, et un échec d'actualisation n'a simplement rien à écrire.
 
 **`import`** (entité `Import`) — journal d'un fichier importé : `id`, `type` (enum `operations` / `operations_sur_titres`), `nom_fichier`, `importe_le` (`TIMESTAMP`), `nb_importees`, `nb_ignorees`. Sert à l'ordre « du fichier » (RG-14) et préparera la suppression d'un import (Q15) sans migration de données.
 
@@ -132,7 +132,7 @@ Mise en œuvre :
 - Interface du domaine `FournisseurCours::coursDe(Ligne): ?CoursObtenu` (valeur, devise, date) ; implémentation `YahooFournisseurCours` (HttpClient, `#[AsAlias]`). Toute erreur (réseau, HTTP ≠ 200, JSON inattendu, symbole inconnu) → `null` = « cours indisponible » (RG-17). Aucune exception ne remonte à l'écran.
 - Symbole (Q12) : `NVDA:xnas` → table de correspondance code MIC → suffixe Yahoo (`xpar`→`.PA`, `xnas`/`xnys`→ aucun, `xetr`→`.DE`, `xams`→`.AS`, `xbru`→`.BR`, `xmil`→`.MI`, `xmad`→`.MC`, `xlon`→`.L`, `xswx`→`.SW`…). Place inconnue ou symbole sans réponse → secours par ISIN (`/v1/finance/search?q=<ISIN>`, premier résultat de type action) → nouvel appel « chart ».
 - Valeur retenue : `meta.regularMarketPrice`, date = `meta.regularMarketTime` ramenée au fuseau de la place (`meta.exchangeTimezoneName`) ; devise = `meta.currency` (et non la devise du fichier). Cas particulier Londres : devise `GBp` (pence) → division par 100 et devise `GBP`.
-- Appels HTTP lancés en parallèle (HttpClient asynchrone, `max_host_connections` limité à 4), délai de 10 s par requête ; actualisation synchrone dans la requête du clic (quelques lignes : quelques secondes au pire).
+- Interface par lot : `FournisseurCours::coursDes(list<Ligne>): array<ISIN, CoursObtenu>`. Appels HTTP en parallèle (HttpClient asynchrone, `max_host_connections` limité à 4) : à chaque étape (chart par symbole, puis recherche par ISIN, puis chart des symboles trouvés), toutes les requêtes sont lancées avant de lire les réponses. L'actualisation entière est bornée à **10 s** : chaque requête reçoit en `timeout`/`max_duration` le temps restant, et une étape qui commence après l'échéance n'est pas lancée (ses lignes sont « cours indisponible », RG-17). Actualisation synchrone dans la requête du clic.
 - Configuration (URL de base, en-tête `User-Agent` générique, délais) dans un client HTTP nommé (`framework.http_client.scoped_clients`), pas en dur.
 
 ### D6 — Taux de change : API de données de la BCE, derrière `FournisseurTauxChange`
@@ -143,11 +143,11 @@ Mise en œuvre :
 | Frankfurter (`api.frankfurter.dev`) | Oui | Oui | Service tiers bénévole qui republie les taux BCE |
 | Yahoo `EURUSD=X` | Oui | Oui | Mêmes risques que D5 ; mettrait les deux usages dans le même panier |
 
-La BCE est la source la plus stable pour un usage qui **bloque un import** (RG-07). Une requête par devise et par période (`startPeriod`/`endPeriod`, format `csvdata`) ; taux exprimés en devise pour 1 EUR, d'où la division en D2.
+La BCE est la source la plus stable pour un usage qui **bloque un import** (RG-07). **Une requête par couple (devise, date)**, sur une fenêtre de **14 jours** se terminant à la date demandée (`startPeriod`/`endPeriod`, format `csvdata`) ; le dernier taux publié de la fenêtre est retenu (`SerieTaux`, QT-1) : 14 jours couvrent largement les fermetures TARGET (4 jours consécutifs au plus, à Pâques). Le résultat est mémorisé pour la durée de la requête HTTP (plusieurs lignes d'une même devise et d'une même date : un seul appel). Taux exprimés en devise pour 1 EUR, d'où la division en D2.
 
 - Interface `FournisseurTauxChange::taux(string $devise, DateTimeImmutable $jour): ?Number` ; implémentation `BceFournisseurTauxChange`. EUR → taux 1 sans appel.
 - La BCE ne publie pas de taux les samedis, dimanches et jours fériés TARGET (1er janvier, Vendredi et Lundi saints, 1er mai, 25 et 26 décembre), et publie le taux du jour vers 16 h (heure de Paris). Le comportement pour ces jours relève du métier : question **QT-1**, bloquante.
-- RG-18 : les taux de toutes les devises nécessaires sont obtenus en une requête BCE par actualisation (clé multi-devises `D.USD+GBP+CHF.EUR.SP00.A`).
+- RG-18 : un appel par couple (devise, date du cours) distinct, mémorisé ; pas de requête multi-devises (volume négligeable : quelques lignes détenues).
 
 ### D7 — Tests sans réseau
 
@@ -191,13 +191,13 @@ Volumétrie attendue : quelques dizaines de lignes, quelques centaines d'opérat
 - **[Format d'export du courtier qui change (libellés d'en-têtes, de types)]** → fichier refusé avec le message RG-02/RG-03, rien n'est importé ; adaptation de la table de correspondance.
 - **[Précision des flottants du fichier]** → conversion immédiate en décimal exact et arrondi au centime (D2).
 - **[`vendor/` désynchronisé (phpspreadsheet fantôme)]** → `composer install` avant de coder (D1).
-- **[Upload de fichier]** → validation `File` (extension, type MIME `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` ou `application/zip`, 5 Mo), lecture depuis le fichier temporaire sans le conserver, CSRF actif, limites de lignes (D1).
+- **[Upload de fichier]** → validation `File` (extension, type MIME `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` ou `application/zip`, 2 Mo), lecture depuis le fichier temporaire sans le conserver, CSRF actif, limites de lignes (D1).
 - **Effets de bord sur d'autres capacités** : aucun (aucune capacité existante).
 
 ## Migration Plan
 
 1. `composer install` (nettoyage du `vendor/`), puis `composer require openspout/openspout symfony/lock` ; ajout de `ext-bcmath`, `ext-zip`, `ext-xmlreader` dans `require`.
-2. Entités `Ligne` (+ embeddable `DernierCours`), `Import`, `Operation`, enums `TypeOperation` et `TypeImport` ; `php bin/console make:migration` ; relire le SQL (index `(ligne_id, date)`, UNIQUE `isin`, UNIQUE `id_courtier`, FK) et la méthode `down()`.
+2. Entités `Ligne` (dernier cours en colonnes), `Import`, `Operation`, enums `TypeOperation` et `TypeImport` ; `php bin/console make:migration` ; relire le SQL (index `(ligne_id, date)`, UNIQUE `isin`, UNIQUE `id_courtier`, FK) et la méthode `down()`.
 3. `doctrine:migrations:migrate -n` en dev et en test ; vérifier la réversibilité par `doctrine:migrations:migrate prev -n` puis re-migration.
 4. Retour arrière : `migrate prev` supprime les trois tables ; aucune donnée préexistante n'est concernée.
 

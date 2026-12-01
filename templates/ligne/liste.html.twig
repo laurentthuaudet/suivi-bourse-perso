@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1>Performance des lignes</h1>
+
+    <div class="actions">
+        {{ form_start(formulaire_import, {attr: {id: 'formulaire-import'}}) }}
+            {{ form_row(formulaire_import.fichier) }}
+            {{ form_row(formulaire_import.importer) }}
+        {{ form_end(formulaire_import) }}
+
+        {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
+            {{ form_row(formulaire_actualisation.actualiser) }}
+        {{ form_end(formulaire_actualisation) }}
+    </div>
+
+    {% if lignes is empty %}
+        <p id="aucune-ligne">Aucune ligne. Importez un export de votre courtier.</p>
+    {% else %}
+        <table id="lignes">
+            <thead>
+                <tr>
+                    <th>Instrument</th>
+                    <th>Code ISIN</th>
+                    <th>Statut</th>
+                    <th>Quantité détenue</th>
+                    <th>Total investi</th>
+                    <th>Total perçu</th>
+                    <th>Valeur actuelle</th>
+                    <th>Cours du</th>
+                    <th>Performance annualisée</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ligne in lignes %}
+                    <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
+                        <td class="instrument"><a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a></td>
+                        <td class="isin">{{ ligne.ligne.isin }}</td>
+                        <td class="statut">{{ ligne.statut }}</td>
+                        <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %} (division à renseigner){% endif %}</td>
+                        <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
+                        <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
+                        <td class="valeur-actuelle nombre">{{ ligne.valeurActuelle|montant }}</td>
+                        <td class="cours-du">{{ ligne.coursDu ? ligne.coursDu|date('d/m/Y') : '' }}</td>
+                        <td class="performance nombre{% if ligne.attenuee %} attenuee{% endif %}">{{ ligne.performance|pourcentage }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="total" id="total-portefeuille">
+                    <td class="instrument" colspan="4">Total portefeuille</td>
+                    <td class="total-investi nombre">{{ total.totalInvesti|montant }}</td>
+                    <td class="total-percu nombre">{{ total.totalPercu|montant }}</td>
+                    <td class="valeur-actuelle nombre">{{ total.valeurActuelle|montant }}</td>
+                    <td class="cours-du"></td>
+                    <td class="performance nombre{% if total.attenuee %} attenuee{% endif %}">{{ total.performance|pourcentage }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
+{% endblock %}

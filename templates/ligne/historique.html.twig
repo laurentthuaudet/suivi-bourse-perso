@@ -1,0 +1,48 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ performance.ligne.instrument }} — Historique{% endblock %}
+
+{% block body %}
+    <p><a href="{{ path('ligne_liste') }}">Retour à la liste des lignes</a></p>
+
+    <h1 class="instrument">{{ performance.ligne.instrument }}</h1>
+    <p id="resume">
+        Code ISIN : <span class="isin">{{ performance.ligne.isin }}</span> —
+        Statut : <span class="statut">{{ performance.statut }}</span> —
+        Quantité détenue : <span class="quantite">{{ performance.quantite|nombre }}{% if performance.divisionARenseigner %} (division à renseigner){% endif %}</span> —
+        Performance annualisée : <span class="performance{% if performance.attenuee %} attenuee{% endif %}">{{ performance.performance|pourcentage }}</span>
+    </p>
+
+    <table id="historique">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Quantité</th>
+                <th>Cours</th>
+                <th>Montant</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for element in elements %}
+                <tr class="element">
+                    <td class="date">{{ element.date|date('d/m/Y') }}</td>
+                    <td class="type">
+                        <span class="libelle">{{ element.libelle }}</span>
+                        {% if element.division and formulaires_ratio[element.division.id] is defined %}
+                            {% set formulaire = formulaires_ratio[element.division.id] %}
+                            {{ form_start(formulaire, {attr: {class: 'formulaire-ratio'}}) }}
+                                {{ form_errors(formulaire) }}
+                                {{ form_row(formulaire.ratio) }}
+                                {{ form_row(formulaire.enregistrer) }}
+                            {{ form_end(formulaire) }}
+                        {% endif %}
+                    </td>
+                    <td class="quantite nombre">{{ element.quantite|nombre }}</td>
+                    <td class="cours nombre">{% if element.cours %}{{ element.cours|nombre(2) }} {{ element.devise }}{% endif %}</td>
+                    <td class="montant nombre">{{ element.montant|montant }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}
