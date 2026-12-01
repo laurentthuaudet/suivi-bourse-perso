@@ -20,7 +20,7 @@ Si la demande ajoute ou modifie une règle, un message, un calcul ou tout compor
 
 ## 1. Initialisation
 
-1. Vérifie l'état git : aucune modification de fichier suivi (`git status --porcelain --untracked-files=no` vide), sinon arrête-toi et demande quoi en faire. Si la branche courante n'est pas `main`, signale-le et demande depuis quelle branche partir.
+1. Vérifie l'état git : aucune modification de fichier suivi (`git status --porcelain --untracked-files=no` vide), sinon arrête-toi et demande quoi en faire. Si la branche courante n'est pas `main`, demande depuis quelle branche partir (AskUserQuestion), en proposant la branche courante en premier : c'est elle qui porte le workflow tant qu'il n'est pas mergé.
 2. Choisis un identifiant court en kebab-case et le type Conventional Commits (`fix`, `refactor`, `perf`, `chore`, `style`…), crée `git switch -c <type>/<ticket>`.
 3. Annonce le ticket, la branche et, pour un bug, la RG concernée.
 

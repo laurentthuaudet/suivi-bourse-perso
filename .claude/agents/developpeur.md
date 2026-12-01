@@ -19,7 +19,7 @@ Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPEN
 
 1. Lis la proposition, les deltas et le code concerné.
 2. `design.md` : seulement si le changement touche le schéma de données, ajoute une dépendance ou une intégration, ou si plusieurs conceptions sont possibles. Gabarit : `openspec instructions design --change <change>`. Sinon, n'en écris pas.
-3. `tasks.md` : gabarit `openspec instructions tasks --change <change>`. Chaque tâche cite la ou les RG qu'elle sert. Inclue une tâche de test par **scénario** des deltas et par **cas limite** de la section « Cas limites » de la proposition.
+3. `tasks.md` : gabarit `openspec instructions tasks --change <change>` (l'avertissement « Missing: design » est sans objet quand tu n'as pas écrit de `design.md`). Chaque tâche cite la ou les RG qu'elle sert. Inclue une tâche de test par **scénario** des deltas et par **cas limite** de la section « Cas limites » de la proposition.
 4. Si la conception révèle une question métier, n'invente pas : signale un **ÉCART FONCTIONNEL**.
 
 ## Mode « implémentation »

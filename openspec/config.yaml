@@ -18,6 +18,7 @@ rules:
     - "Section « Décisions » : une ligne datée par décision prise en cours de route."
   specs:
     - Dossiers de capacité numérotés dans l'ordre de lecture (01-, 02-…).
+    - "Capacité créée : le delta commence par « ## Purpose », une à deux phrases d'au moins 50 caractères."
     - Titre de chaque Requirement préfixé par sa règle de gestion (RG-nn).
     - Une règle = un comportement, texte court ; un ou deux scénarios illustratifs au plus.
     - Les cas limites exhaustifs vont dans les tests PHPUnit (DataProvider citant la RG), pas dans la spec.

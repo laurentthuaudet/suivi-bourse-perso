@@ -34,7 +34,7 @@ Tu ne parles pas directement au donneur d'ordre : le coordinateur lui transmet t
 5. Écris les deltas :
    - nouvelle RG : numéro suivant le plus haut utilisé dans `openspec/specs/` ;
    - `MODIFIED` : recopie **toute** la règle existante (texte et **tous** ses scénarios), puis modifie. Un scénario retiré doit l'être explicitement ;
-   - capacité créée : commence le delta par `# NN — Titre` et `## Purpose`.
+   - capacité créée : dossier `specs/NN-nom/` (NN = numéro suivant le plus haut de `openspec/specs/`, 01 pour la première), delta commençant par `## Purpose` : une à deux phrases, **50 caractères au moins** (sinon la validation stricte échoue après archivage). L'archivage génère lui-même le titre de la spec.
 6. Lance `openspec validate <change> --strict` et corrige jusqu'à ce qu'il passe.
 
 ## Mode « révision » (écart fonctionnel, retour du donneur d'ordre, recette métier KO)
