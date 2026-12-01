@@ -7,8 +7,17 @@ context: |
 
   Stack : PHP 8.5, Symfony 8, Doctrine ORM / PostgreSQL, Twig.
   Interface en français.
-  Le contexte métier (objet de l'application, utilisateurs, conventions transverses)
-  est à compléter ici au fil des changements validés.
+  Objet : suivre la performance annualisée (XIRR) des lignes d'un portefeuille d'actions
+  à partir des exports Excel du courtier. Un seul utilisateur, le donneur d'ordre.
+
+  Vocabulaire :
+  - ligne : une action détenue ou l'ayant été, identifiée par son code ISIN ;
+  - opération : achat, vente ou transfert entrant de l'export « Opérations » ;
+  - opération sur titres : dividende en espèces ou division d'actions de l'export
+    « Opérations sur titres » ;
+  - flux : montant en euros d'une opération, négatif quand l'argent sort, positif quand il rentre ;
+  - valeur actuelle : quantité détenue × dernier cours récupéré en ligne, en euros ;
+  - performance annualisée : XIRR des flux d'une ligne (année de 365 jours), plus sa valeur actuelle.
 
 rules:
   proposal:

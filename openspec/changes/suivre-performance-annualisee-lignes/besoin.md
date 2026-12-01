@@ -59,3 +59,19 @@ Fichiers d'exemple (non versionnés) :
 - E5 (formulaire du ratio) : « Souple, modifiable (Recommandé) »
 - E2, E6, E7, E8 (message sans fichier, libellés de l'historique, tri secondaire, définition de 5 Mo) : pas de choix explicite ; message du donneur d'ordre : « Pour les messages je laisse l'analyste choisir »
 - E7 et E8, confirmation (2026-12-01) : « ok pour le tri par nom et 5 242 880 »
+
+### Round 6 — écarts relevés à l'implémentation (2026-12-01)
+
+- E9 (valeur actuelle du Total portefeuille sans ligne détenue) : « Case vide (Recommandé) »
+- E10 (ID d'opération vide dans l'export « Opérations ») : « Refuser le fichier (Recommandé) » — motif « ID d'opération manquant »
+- Choix du développeur sans règle écrite (ligne « Valeur actuelle » dans l'historique ; quantité d'une vente signée ; colonnes supplémentaires tolérées ; même ID deux fois dans un fichier → la seconde « déjà présente » ; montant « abc » d'un achat → « montant en euros manquant ») : « Oui, tels quels (Recommandé) »
+- Base de dev occupée par l'ancien schéma : « Vider et migrer (Recommandé) »
+
+### Round 7 — contrôle, itération 1 (2026-12-01)
+
+- Résumé en tête de la page d'historique (ISIN, statut, quantité, performance) : « Garder (Recommandé) »
+- Limite d'envoi PHP locale à 2 Mo, incohérente avec RG-20 (5 Mo) : « limiter les envois à 2mo »
+- Actualisation des cours Yahoo séquentielle : « Paralléliser (Recommandé) »
+- Cellule trop longue (ISIN, ID d'opération, symbole, nom d'instrument) : « Refus avec motif (Recommandé) »
+- Revalidation des specs révisées (RG-20 à 2 Mo, RG-28, RG-29, message d'expiration, ratio arrondi à 0) : « Je revalide »
+- Ratio saisi avec plus de 6 décimales : « Arrondi à 6 décimales (Recommandé) »

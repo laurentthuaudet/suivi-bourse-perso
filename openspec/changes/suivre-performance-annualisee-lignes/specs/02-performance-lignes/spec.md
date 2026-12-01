@@ -55,14 +55,14 @@ L'application SHALL afficher « — » comme performance annualisée lorsqu'une 
 - **THEN** sa performance annualisée affichée est « — »
 
 ### Requirement: RG-14 Historique d'une ligne
-L'application SHALL afficher, pour une ligne, l'historique de ses opérations triées par date croissante, avec pour chacune la date, le type, la quantité, le cours et le montant en euros ; pour une ligne détenue ayant une valeur actuelle, celle-ci apparaît en dernier, libellée « Valeur actuelle ».
+L'application SHALL afficher, pour une ligne, l'historique de ses opérations triées par date croissante, avec pour chacune la date, le type, la quantité, le cours et le montant en euros ; pour une ligne détenue ayant une valeur actuelle, celle-ci apparaît en dernier, libellée « Valeur actuelle », avec la quantité détenue, le cours en euros et le montant.
 
 #### Scenario: Historique d'une ligne soldée
 - **WHEN** l'utilisateur ouvre l'historique de la ligne Sanofi
 - **THEN** il voit dans l'ordre le transfert entrant du 05/01/2021, le dividende du 10/05/2022 et la vente du 01/03/2024
 
 ### Requirement: RG-15 Performance globale du portefeuille
-L'application SHALL afficher sous la liste une ligne « Total portefeuille » qui additionne les colonnes « Total investi » et « Total perçu » de toutes les lignes et la « Valeur actuelle » des lignes détenues (vide si l'une d'elles n'en a pas), et dont la performance annualisée est le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; elle affiche « — » si une ligne détenue n'a pas de valeur actuelle ou a une division d'actions sans ratio.
+L'application SHALL afficher sous la liste une ligne « Total portefeuille » dont la performance annualisée est le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; elle affiche « — » si une ligne détenue n'a pas de valeur actuelle ou a une division d'actions sans ratio.
 
 #### Scenario: Ligne détenue non valorisée
 - **WHEN** au moins une ligne détenue n'a pas de valeur actuelle
@@ -98,7 +98,7 @@ Pour chaque division d'actions d'une ligne, l'utilisateur SHALL pouvoir saisir, 
 - **THEN** le message « Le ratio doit être un nombre strictement positif. » est affiché et le ratio précédent est conservé
 
 ### Requirement: RG-25 Libellés et cases de l'historique
-Dans l'historique, le type SHALL être affiché « Achat », « Vente », « Transfert entrant », « Dividende », « Division d'actions (ratio <r>) » ou « Division d'actions (ratio à renseigner) ». Pour un dividende, la quantité et le cours sont vides ; pour une division, la quantité, le cours et le montant sont vides.
+Dans l'historique, le type SHALL être affiché « Achat », « Vente », « Transfert entrant », « Dividende », « Division d'actions (ratio <r>) » ou « Division d'actions (ratio à renseigner) ». La quantité d'une vente est affichée négative (ex. -30). Pour un dividende, la quantité et le cours sont vides ; pour une division, la quantité, le cours et le montant sont vides.
 
 #### Scenario: Division renseignée dans l'historique
 - **WHEN** l'utilisateur ouvre l'historique de la ligne NVIDIA Corp. dont la division a le ratio 10
@@ -110,3 +110,17 @@ Les lignes SHALL être triées par performance annualisée décroissante, les li
 #### Scenario: Deux lignes sans performance
 - **WHEN** les lignes « NVIDIA Corp. » et « LVMH Moët Hennessy Louis Vuitton SE » affichent toutes deux « — »
 - **THEN** elles sont en fin de liste, « LVMH Moët Hennessy Louis Vuitton SE » avant « NVIDIA Corp. »
+
+### Requirement: RG-27 Totaux de la ligne « Total portefeuille »
+La ligne « Total portefeuille » SHALL afficher en « Total investi » et « Total perçu » la somme de ces colonnes pour toutes les lignes, et en « Valeur actuelle » la somme des valeurs actuelles des lignes détenues ; cette case est vide s'il n'y a aucune ligne détenue ou si l'une d'elles n'a pas de valeur actuelle.
+
+#### Scenario: Toutes les lignes soldées
+- **WHEN** toutes les lignes ont le statut « Soldée »
+- **THEN** la case « Valeur actuelle » de la ligne « Total portefeuille » est vide et ses « Total investi » et « Total perçu » sont affichés
+
+### Requirement: RG-28 Résumé en tête de l'historique
+La page d'historique d'une ligne SHALL afficher en tête, au-dessus de la liste des opérations, le nom de l'instrument, son code ISIN, son statut, sa quantité détenue et sa performance annualisée, présentés comme dans la liste des lignes (RG-09, RG-10, RG-13, RG-19).
+
+#### Scenario: Résumé d'une ligne soldée
+- **WHEN** l'utilisateur ouvre l'historique de la ligne Sanofi
+- **THEN** il voit en tête « Sanofi », « FR0000120578 », le statut « Soldée », la quantité détenue 0 et la performance annualisée de la ligne
