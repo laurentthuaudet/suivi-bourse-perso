@@ -1,0 +1,76 @@
+## Purpose
+
+Donner une vision globale de la performance annualisée (XIRR) de chaque ligne du portefeuille et l'historique de ses flux d'argent.
+
+## ADDED Requirements
+
+### Requirement: RG-08 Liste des lignes
+L'application SHALL afficher toutes les lignes, détenues et soldées, triées par performance annualisée décroissante (« — » en fin de liste), avec les colonnes « Instrument », « Code ISIN », « Statut », « Quantité détenue », « Total investi », « Total perçu », « Valeur actuelle », « Cours du » et « Performance annualisée ». Sans ligne, le message « Aucune ligne. Importez un export de votre courtier. » est affiché.
+
+#### Scenario: Aucune opération importée
+- **WHEN** l'utilisateur ouvre la liste des lignes sans avoir rien importé
+- **THEN** le message « Aucune ligne. Importez un export de votre courtier. » et le bouton « Importer » sont affichés
+
+### Requirement: RG-09 Quantité détenue
+La quantité détenue d'une ligne SHALL être la somme des quantités achetées et reçues par transfert entrant, moins les quantités vendues ; chaque division d'actions multiplie la quantité détenue à sa date par le ratio saisi par l'utilisateur sur la ligne ; un achat, une vente ou un transfert daté du jour même de la division n'est pas multiplié. Tant qu'un ratio manque, la quantité est suivie de « (division à renseigner) ».
+
+#### Scenario: Division d'actions renseignée
+- **WHEN** une ligne compte 5 actions achetées puis une division d'actions dont l'utilisateur a saisi le ratio 10
+- **THEN** la quantité détenue affichée est 50
+
+### Requirement: RG-10 Statut d'une ligne
+Une ligne SHALL avoir le statut « Détenue » si sa quantité détenue est strictement positive, « Soldée » sinon.
+
+#### Scenario: Ligne entièrement vendue
+- **WHEN** les 30 actions Sanofi reçues par transfert ont toutes été vendues
+- **THEN** la ligne Sanofi a le statut « Soldée »
+
+### Requirement: RG-11 Valeur actuelle d'une ligne détenue
+La valeur actuelle d'une ligne détenue SHALL être sa quantité détenue multipliée par le dernier cours récupéré en ligne pour cette action, en euros. Elle est datée du jour de ce cours (affiché en colonne « Cours du ») ou, si ce jour est antérieur au dernier flux de la ligne, de la date de ce dernier flux. Une ligne détenue sans aucun cours récupéré n'a pas de valeur actuelle.
+
+#### Scenario: Valorisation au dernier cours récupéré
+- **WHEN** la ligne LVMH détient 2 actions et le dernier cours récupéré est de 700,00 € le 01/12/2026
+- **THEN** sa valeur actuelle est de 1 400,00 € et la colonne « Cours du » affiche 01/12/2026
+
+#### Scenario: Cours antérieur au dernier achat
+- **WHEN** le dernier cours récupéré date du 30/11/2026 et la ligne a un achat le 01/12/2026
+- **THEN** la valeur actuelle est datée du 01/12/2026 et la colonne « Cours du » affiche 30/11/2026
+
+### Requirement: RG-12 Performance annualisée d'une ligne
+La performance annualisée d'une ligne SHALL être le XIRR (taux de rendement interne sur flux datés, année de 365 jours) de tous ses flux, plus, pour une ligne détenue, sa valeur actuelle comme flux positif à la date de cette valeur actuelle. Elle est affichée en pourcentage avec 2 décimales.
+
+#### Scenario: Ligne soldée sur un an
+- **WHEN** une ligne a un flux de -1 000,00 € le 01/01/2025 et un flux de 1 100,00 € le 01/01/2026
+- **THEN** sa performance annualisée affichée est « 10,00 % »
+
+### Requirement: RG-13 Performance non calculable
+L'application SHALL afficher « — » comme performance annualisée lorsqu'une ligne détenue n'a pas de valeur actuelle, qu'une division d'actions n'a pas de ratio, que tous les flux sont de même signe, ou que le calcul n'a pas de solution.
+
+#### Scenario: Ligne détenue jamais valorisée
+- **WHEN** la ligne LVMH est détenue et aucun cours n'a jamais pu être récupéré pour elle
+- **THEN** sa performance annualisée affichée est « — »
+
+### Requirement: RG-14 Historique d'une ligne
+L'application SHALL afficher, pour une ligne, l'historique de ses opérations triées par date croissante, avec pour chacune la date, le type, la quantité, le cours et le montant en euros ; pour une ligne détenue ayant une valeur actuelle, celle-ci apparaît en dernier, libellée « Valeur actuelle ».
+
+#### Scenario: Historique d'une ligne soldée
+- **WHEN** l'utilisateur ouvre l'historique de la ligne Sanofi
+- **THEN** il voit dans l'ordre le transfert entrant du 05/01/2021, le dividende du 10/05/2022 et la vente du 01/03/2024
+
+### Requirement: RG-15 Performance globale du portefeuille
+L'application SHALL afficher sous la liste une ligne « Total portefeuille » dont la performance annualisée est le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; elle affiche « — » si une ligne détenue n'a pas de valeur actuelle ou a une division d'actions sans ratio.
+
+#### Scenario: Ligne détenue non valorisée
+- **WHEN** au moins une ligne détenue n'a pas de valeur actuelle
+- **THEN** la performance annualisée de la ligne « Total portefeuille » est « — »
+
+#### Scenario: Ligne détenue avec division sans ratio
+- **WHEN** la ligne NVIDIA Corp. est détenue et le ratio de sa division d'actions n'est pas saisi
+- **THEN** la performance annualisée de la ligne « Total portefeuille » est « — »
+
+### Requirement: RG-19 Performance sur moins d'un an atténuée
+La performance annualisée d'une ligne, ou du « Total portefeuille », SHALL être affichée atténuée (opacité réduite) lorsque son premier flux date de moins de 365 jours avant la date de son dernier flux ou, si elle est valorisée, avant la date de sa valeur actuelle.
+
+#### Scenario: Ligne achetée récemment
+- **WHEN** la ligne LVMH a été achetée le 01/06/2026 et son cours date du 01/12/2026
+- **THEN** sa performance annualisée est affichée telle quelle, en opacité réduite, sans texte au survol

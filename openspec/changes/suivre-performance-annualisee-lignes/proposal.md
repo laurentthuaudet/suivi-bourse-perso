@@ -1,0 +1,185 @@
+# Suivre la performance annualisée des lignes
+
+**Statut : VALIDÉE le 01/12/2026**
+
+## Why
+
+Le donneur d'ordre, seul utilisateur, veut une vision globale de la performance de chacune de ses lignes (une ligne = une action détenue) et l'historique de ces investissements, à partir des exports Excel de son courtier. Aujourd'hui l'application ne fait rien : ce changement crée le socle (import des opérations, cours en ligne, calcul de la performance annualisée en XIRR, affichage).
+
+## What Changes
+
+- Un bouton « Importer » permet de charger un export Excel du courtier : export « Opérations » (achats, ventes, transferts entrants) ou export « Opérations sur titres » (dividendes en espèces, divisions d'actions).
+- Chaque opération importée est rattachée à une ligne, identifiée par le code ISIN de l'action ; les opérations déjà importées sont ignorées.
+- Le cours des actions encore détenues est récupéré automatiquement sur internet et converti en euros ; il sert à valoriser les lignes détenues.
+- Une page liste toutes les lignes (détenues et soldées) avec leur performance annualisée (XIRR) calculée sur tous leurs flux d'argent, plus une ligne « Total portefeuille ».
+- Une performance portant sur moins d'un an est affichée atténuée (opacité réduite), sans texte au survol.
+- Chaque ligne donne accès à son historique : la liste chronologique de ses flux.
+- Sur une ligne, l'utilisateur saisit le ratio de chaque division d'actions.
+
+### Constats tirés des fichiers d'exemple
+
+Fichier « Opérations » (onglet « Opérations ») — colonnes : ID d'opération, Date d'opération, Instrument, Symbole, Code ISIN de l'instrument, Devise de l'instrument, Achat/Vente, Quantité, Cours, Quantité (EUR).
+
+- Types rencontrés dans « Achat/Vente » : « Acheter », « Vendre », « Transfert entrant ».
+- La colonne « Quantité (EUR) » est en réalité le **montant en euros** du flux, frais inclus et déjà converti pour les actions en dollars (ex. 5 NVIDIA à 200,00 USD = -925,30 EUR). Il est négatif pour un achat, positif pour une vente. Les frais ne sont pas isolés.
+- La quantité est négative pour une vente.
+- Le « Transfert entrant » n'a **pas de montant** (« - ») : seuls la quantité et le cours sont connus.
+- Le cours est un texte suivi de la devise (« 200.00 USD »).
+- Un achat et une vente du même titre peuvent avoir lieu le même jour.
+- Le symbole précise la place de cotation (« NVDA:xnas », « AI:xpar »).
+
+Fichier « Opérations sur titres » (onglet « Opérations sur titres ») — colonnes : Date de paiement, Instrument, Symbole, Code ISIN de l'instrument, Événement, Quantité (EUR).
+
+- Événements rencontrés : « Dividende en espèces » (montant positif en euros), « Division d'actions » (montant 0, **ratio de division absent du fichier**).
+- Aucun identifiant d'opération.
+
+Données d'exemple : 4 lignes (une soldée, trois encore détenues dont une cotée en dollars), une ligne entrée par transfert, une division d'actions.
+
+## Capabilities
+
+### New Capabilities
+
+- `01-import-operations` : import des exports Excel du courtier, contrôle des fichiers (dont la taille), doublons, rattachement à une ligne, montant de chaque flux.
+- `02-performance-lignes` : liste des lignes, quantité détenue, valeur actuelle, performance annualisée (XIRR) par ligne et globale, affichage atténué sur moins d'un an, historique des flux d'une ligne.
+- `03-cours-en-ligne` : récupération automatique sur internet du cours des actions détenues, cours indisponible, conversion en euros.
+
+### Modified Capabilities
+
+Aucune (aucune capacité existante).
+
+## Impact
+
+- Première fonctionnalité métier de l'application : persistance des lignes, des opérations, des ratios de division et des cours récupérés ; trois écrans : liste des lignes avec boutons « Importer » et « Actualiser les cours » ; historique d'une ligne ; formulaire de saisie du ratio d'une division d'actions (RG-09), accessible depuis la ligne concernée (une ligne peut connaître plusieurs divisions, un ratio par division).
+- Lecture de fichiers Excel (.xlsx) côté serveur.
+- **Intégration externe (Q1 = B) — avis du lead-tech requis** : récupération en ligne des cours d'actions (places européennes et américaines), des taux de change du jour (RG-18) et des taux de change historiques à la date d'un transfert entrant (RG-07). Contraintes du donneur d'ordre : source gratuite, sans compte ni clé d'accès, cours de clôture de la veille acceptés (Q11) ; action reconnue par son symbole et sa place de cotation de l'export, code ISIN en secours (Q12). Le choix de la source (limites d'appels, conditions d'utilisation, pannes) revient au lead-tech. L'application dépend d'un accès internet pour valoriser les lignes détenues et pour importer un transfert entrant hors euro.
+- **Source des cours retenue (QT-5, acceptée par le donneur d'ordre)** : Yahoo Finance, source **non officielle**, sans compte ni clé ; taux de change : source officielle de la Banque centrale européenne (BCE). Risque accepté : Yahoo peut restreindre, couper ou modifier son service sans préavis, et ses conditions d'utilisation n'autorisent pas formellement un usage automatisé (usage personnel, sans redistribution) ; dans ce cas toutes les lignes passent en « cours indisponible » (RG-17) jusqu'à un changement de source.
+- Contexte métier à compléter dans `openspec/config.yaml` après validation (objet de l'application, vocabulaire : ligne, opération, opération sur titres, flux, valeur actuelle, performance annualisée).
+
+## Cas limites
+
+Import (01-import-operations)
+
+- RG-01 — Fichier « Opérations » reconnu à ses en-têtes de colonnes, quel que soit le nom du fichier.
+- RG-01 — Fichier « Opérations sur titres » reconnu à ses en-têtes de colonnes, quel que soit le nom du fichier.
+- RG-01 — Dates lues au format date Excel (ex. 05/01/2021) ; une date en texte « JJ/MM/AAAA » est aussi acceptée.
+- RG-02 — Fichier qui n'est pas un .xlsx (ex. .csv, .pdf) refusé.
+- RG-02 — Fichier .xlsx dont les en-têtes ne correspondent à aucun des deux exports refusé.
+- RG-02 — Fichier .xlsx vide (en-têtes seuls) : accepté, « 0 opération(s) importée(s), 0 déjà présente(s) ignorée(s). ».
+- RG-02 — Aucun fichier choisi : refusé.
+- RG-03 — Type « Achat/Vente » inconnu (autre que « Acheter », « Vendre », « Transfert entrant ») : fichier entier refusé.
+- RG-03 — Événement inconnu (autre que « Dividende en espèces », « Division d'actions ») : fichier entier refusé.
+- RG-03 — Code ISIN vide, date vide ou illisible, quantité non numérique : fichier entier refusé.
+- RG-03 — Achat ou vente sans montant en euros (« - » ou vide) : fichier entier refusé.
+- RG-03 — Cours illisible sur un transfert entrant : fichier entier refusé.
+- RG-03 — Opération invalide en dernière ligne du fichier : aucune des opérations précédentes n'est importée.
+- RG-03 — Numéro de ligne cité : numéro affiché dans Excel, en-tête compris (première opération = ligne 2).
+- RG-03 — Opération invalide sur la première opération du fichier : message « Import refusé : ligne 2 du fichier, … ».
+- RG-04 — Ré-import du même fichier « Opérations » : toutes les opérations ignorées comme déjà présentes.
+- RG-04 — Fichier « Opérations » couvrant une période plus longue : seules les opérations d'ID inconnu sont ajoutées.
+- RG-04 — Ré-import du même fichier « Opérations sur titres » : opérations reconnues par date, ISIN, événement et montant, ignorées.
+- RG-04 — Deux dividendes identiques (même date, ISIN, événement, montant) dans le même fichier : les deux sont importés.
+- RG-04 — Un dividende déjà importé, deux identiques dans le fichier : un seul importé, un ignoré.
+- RG-04 — Deux dividendes identiques déjà importés, un seul dans le fichier : aucun importé, un ignoré.
+- RG-05 — Même ISIN avec un nom d'instrument différent d'un fichier à l'autre : même ligne, le nom le plus récent est affiché.
+- RG-05 — Ligne soldée puis rachetée : reste une seule ligne.
+- RG-05 — Dividende sur un ISIN sans aucune opération d'achat ou de transfert : une ligne est créée, au statut « Soldée » (quantité 0).
+- RG-06 — Action en devise étrangère : seul le montant en euros du fichier est utilisé, jamais le cours en devise.
+- RG-06 — Vente sans frais (montant = quantité × cours) : montant pris tel quel.
+- RG-07 — Transfert entrant : flux négatif = quantité × cours (ex. 30 × 80,00 = -2 400,00 €).
+- RG-07 — Transfert entrant d'une action cotée hors euro : cours converti au taux de change du jour du transfert.
+- RG-07 — Transfert entrant hors euro un samedi, un dimanche ou un jour férié sans taux publié : dernier taux publié avant cette date.
+- RG-07 — Transfert entrant hors euro daté du jour de l'import, avant la publication du taux du jour : dernier taux publié avant cette date.
+- RG-07 — Transfert entrant hors euro pour lequel aucun taux de change publié à sa date ou avant ne peut être obtenu (source injoignable) : fichier entier refusé, « Import refusé : ligne <n> du fichier, taux de change USD du 02/03/2026 indisponible. Aucune opération n'a été importée. ».
+- RG-20 — Fichier de 5 Mo exactement : accepté ; de plus de 5 Mo : refusé avec « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. ».
+- RG-20 — Fichier de 10 000 lignes exactement (en-tête compris) : accepté ; de 10 001 lignes : refusé avec le même message.
+- RG-20 — Fichier trop volumineux : refusé avant toute vérification de son contenu, aucune opération importée.
+
+Performance (02-performance-lignes)
+
+- RG-08 — Aucune opération importée : message « Aucune ligne. Importez un export de votre courtier. ».
+- RG-08 — Lignes à « — » placées en fin de liste.
+- RG-09 — Achat et vente le même jour : quantité détenue correcte quel que soit l'ordre dans le fichier.
+- RG-09 — Division : quantité détenue avant la date de division multipliée par le ratio saisi (ex. 5 actions, ratio 10 → 50).
+- RG-09 — Division sans ratio saisi : quantité affichée suivie de « (division à renseigner) » et performance « — ».
+- RG-09 — Achat après une division : la quantité achetée n'est pas multipliée par le ratio.
+- RG-09 — Achat ou vente le jour même d'une division : quantité non multipliée par le ratio.
+- RG-09 — Deux divisions sur une même ligne : chacune a son propre ratio ; tant que l'un manque, « (division à renseigner) ».
+- RG-10 — Quantité détenue nulle : statut « Soldée » ; strictement positive : « Détenue ».
+- RG-11 — Ligne soldée : pas de valeur actuelle, colonne « Cours du » vide, même si un cours avait été récupéré auparavant.
+- RG-11 — Ligne détenue sans aucun cours récupéré : « Valeur actuelle » et « Cours du » vides.
+- RG-11 — Cours daté d'avant le dernier flux (ex. cours de clôture de la veille, achat du jour) : valeur actuelle datée du dernier flux ; « Cours du » affiche la date du cours.
+- RG-11 — Cours daté du même jour que le dernier flux : valeur actuelle datée de ce jour.
+- RG-12 — Plusieurs flux le même jour : additionnés.
+- RG-12 — Ligne soldée : XIRR sur ses seuls flux, sans valorisation finale.
+- RG-12 — Ligne détenue : valeur actuelle ajoutée comme flux positif à la date de la valeur actuelle (RG-11).
+- RG-12 — Année de 365 jours (convention XIRR), années bissextiles comprises.
+- RG-12 — Performance négative (perte) affichée avec un signe moins (ex. « -12,35 % »).
+- RG-19 — Ligne dont le premier flux date de 364 jours avant la date de la valeur actuelle : performance atténuée.
+- RG-19 — Ligne dont le premier flux date de 365 jours ou plus avant la date de la valeur actuelle : performance affichée normalement.
+- RG-19 — Ligne soldée dont le premier et le dernier flux sont à moins de 365 jours d'écart : performance atténuée, même si la vente est ancienne.
+- RG-19 — Performance « — » : jamais atténuée.
+- RG-19 — Performance atténuée : aucun texte au survol.
+- RG-19 — « Total portefeuille » dont le premier flux toutes lignes confondues a moins de 365 jours : atténué.
+- RG-13 — Ligne détenue sans valeur actuelle : « — ».
+- RG-13 — Flux tous de même signe (ex. dividende seul) : « — ».
+- RG-13 — Calcul sans solution : « — ».
+- RG-14 — Historique : flux triés par date croissante, à date égale dans l'ordre du fichier.
+- RG-14 — Historique d'une ligne détenue valorisée : la valeur actuelle apparaît en dernière position, libellée « Valeur actuelle ».
+- RG-15 — Performance globale « — » si au moins une ligne détenue n'a pas de valeur actuelle.
+- RG-15 — Performance globale « — » si une ligne détenue a une division d'actions sans ratio, même valorisée.
+- RG-15 — Toutes les lignes soldées : performance globale calculée sur les seuls flux.
+
+Cours en ligne (03-cours-en-ligne)
+
+- RG-16 — Aucune ligne détenue : « Cours actualisés : 0 sur 0. ».
+- RG-16 — Actualisation répétée le même jour : le cours le plus récent remplace le précédent.
+- RG-16 — Les lignes soldées ne sont pas actualisées.
+- RG-17 — Source injoignable pour toutes les lignes : un message par ligne, derniers cours conservés.
+- RG-17 — Action introuvable auprès de la source : traitée comme cours indisponible.
+- RG-17 — Cours jamais obtenu : « Cours indisponible pour <Instrument> : aucun cours connu. » et performance « — ».
+- RG-18 — Action cotée en euros : aucune conversion.
+- RG-18 — Cours daté d'un jour sans taux publié (week-end, jour férié, avant la publication du jour) : dernier taux publié avant cette date.
+- RG-18 — Cours obtenu mais taux de change indisponible : traité comme cours indisponible.
+
+## Hors périmètre
+
+- Suppression d'un import erroné (ex. mauvais fichier importé) : reportée à un changement ultérieur (réponse Q15).
+- Saisie manuelle du cours d'une ligne détenue (écartée par Q1).
+- Actualisation automatique des cours (écartée par Q8 : bouton uniquement).
+
+## Questions ouvertes
+
+Aucune.
+
+## Décisions
+
+- 01/12/2026 — Q1 : le cours des lignes détenues est récupéré automatiquement en ligne, pas saisi à la main (donneur d'ordre).
+- 01/12/2026 — Q2 : un transfert entrant est un flux négatif égal à quantité × cours à la date du transfert (donneur d'ordre).
+- 01/12/2026 — Q3 : au ré-import, les opérations déjà importées sont ignorées (ID d'opération ; date + ISIN + événement + montant pour les opérations sur titres), avec compte rendu (donneur d'ordre).
+- 01/12/2026 — Q4 : une seule ligne par action (code ISIN), même après une vente totale suivie d'un rachat (donneur d'ordre).
+- 01/12/2026 — Q5 : le ratio de division est saisi sur la ligne ; tant qu'il manque, « (division à renseigner) » et performance « — » (donneur d'ordre).
+- 01/12/2026 — Q6 : liste complète des colonnes, tri par performance décroissante, ligne « Total portefeuille » avec XIRR global (donneur d'ordre).
+- 01/12/2026 — Q7 : un fichier contenant une opération invalide ou inconnue est refusé en entier (donneur d'ordre).
+- 01/12/2026 — Conséquence de Q1 : colonne « Cours saisi le » renommée « Cours du » ; capacité `03-cours-en-ligne` créée (RG-16 à RG-18) ; message de saisie de cours retiré.
+- 01/12/2026 — Q8 : cours récupérés uniquement par le bouton « Actualiser les cours » (donneur d'ordre).
+- 01/12/2026 — Q9 : cours indisponible : dernier cours connu conservé avec message ; « — » si aucun cours n'a jamais été obtenu (donneur d'ordre).
+- 01/12/2026 — Q10 : cours hors euro converti au taux de change du jour récupéré en ligne (donneur d'ordre).
+- 01/12/2026 — Q11 : pas de préférence de source ; gratuite, sans compte, clôture de la veille acceptée ; choix confié au lead-tech (donneur d'ordre).
+- 01/12/2026 — Q12 : action reconnue par symbole et place de cotation de l'export, code ISIN en secours (donneur d'ordre).
+- 01/12/2026 — Q13 : transfert entrant hors euro converti au taux de change du jour du transfert récupéré en ligne (donneur d'ordre).
+- 01/12/2026 — Q14 : « XIRR avec un peu d'opacité » : XIRR affiché tel quel, atténué sur moins d'un an (RG-19) ; modalités confirmées par Q16 (donneur d'ordre).
+- 01/12/2026 — Q15 : suppression d'un import erroné hors périmètre, « Non, plus tard » (donneur d'ordre).
+- 01/12/2026 — Q16 : performance sur moins de 365 jours affichée telle quelle en opacité réduite, sans texte au survol, pour les lignes détenues, les lignes soldées et le « Total portefeuille » (donneur d'ordre).
+- 01/12/2026 — Q17 : transfert entrant hors euro dont le taux de change du jour du transfert est indisponible : fichier entier refusé, message « Import refusé : ligne <n> du fichier, taux de change USD du 02/03/2026 indisponible. Aucune opération n'a été importée. » (donneur d'ordre).
+- 01/12/2026 — QT-1 : jour sans taux de change publié (week-end, jour férié, avant la publication du jour) : dernier taux publié à cette date ou avant (RG-07, RG-18) (donneur d'ordre).
+- 01/12/2026 — QT-2 : une opération datée du jour même d'une division n'est pas multipliée par le ratio (RG-09) (donneur d'ordre).
+- 01/12/2026 — QT-3 : la valeur actuelle est datée du plus tardif entre la date du cours et le dernier flux ; même date pour le seuil d'un an (RG-11, RG-12, RG-19) (donneur d'ordre).
+- 01/12/2026 — QT-4 : opérations sur titres identiques comptées ; seules celles en surnombre par rapport à la base sont importées (RG-04) (donneur d'ordre).
+- 01/12/2026 — QT-5 : Yahoo Finance, source non officielle, acceptée pour les cours, avec le risque de coupure ou de restriction du service (Impact) (donneur d'ordre).
+- 01/12/2026 — QT-6 : « Total portefeuille » à « — » si une ligne détenue a une division sans ratio (RG-15) (donneur d'ordre).
+- 01/12/2026 — QT-7 : « ligne <n> du fichier » = numéro de ligne affiché dans Excel, en-tête = ligne 1 (RG-03) (donneur d'ordre).
+- 01/12/2026 — QT-8 : fichier de plus de 5 Mo ou de plus de 10 000 lignes refusé avec « Import refusé : le fichier dépasse 5 Mo ou 10 000 lignes. » (RG-20) (donneur d'ordre).
+- 01/12/2026 — Impact complété : formulaire de saisie du ratio de division (RG-09), signalé par le lead-tech.
+- 01/12/2026 — Seuil de 10 000 lignes : l'en-tête est compté (RG-20) (donneur d'ordre, « Je valide »).
+- 01/12/2026 — Fichier trop volumineux refusé avant toute vérification de son contenu, avec le message de RG-20 (donneur d'ordre, « Je valide »).
+- 01/12/2026 — Proposition validée : « Je valide » (donneur d'ordre).

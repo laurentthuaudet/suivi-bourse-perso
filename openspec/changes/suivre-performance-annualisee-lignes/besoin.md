@@ -1,0 +1,52 @@
+# Besoin — suivre-performance-annualisee-lignes
+
+## Expression initiale (2026-12-01)
+
+> importer les fichiers excel dans le dossier exemple pour afficher la performance annualisé des lignes
+
+## Précisions du donneur d'ordre (2026-12-01)
+
+> 1. Qui: Moi seul 2. Quoi: Une ligne désigne une action détenu. Elle comprends tout les flux d'argent La performance annualisé est en XIRR. L'import se fera par un boutton importer. 3. le but est d'avoir une vision globale des performances des lignes et un historique de ces investissements. La branche ne doit pas être consulté.
+
+Fichiers d'exemple (non versionnés) :
+- `.exemple/Trades_00000000_2021-01-01_2026-11-01.xlsx`
+- `.exemple/CorporateActions_00000000_2021-01-01_2026-11-01.xlsx`
+
+## Réponses du donneur d'ordre
+
+### Round 1 (2026-12-01)
+
+- Q1 (valorisation d'une ligne détenue) : « Cours récupéré en ligne »
+- Q2 (transfert entrant) : « Quantité × cours (Recommandé) »
+- Q3 (ré-import) : « Ignorer les doublons (Recommandé) »
+- Q4 (ligne soldée puis rachetée) : « Une seule ligne (Recommandé) »
+- Q5 (division d'actions) : « Ratio saisi (Recommandé) »
+- Q6 (contenu de la liste) : « Complète + total (Recommandé) »
+- Q7 (opération invalide) : « Refuser tout le fichier (Recommandé) »
+
+### Round 2 (2026-12-01)
+
+- Q8 (moment de récupération du cours) : « Bouton Actualiser (Recommandé) »
+- Q9 (cours indisponible) : « Dernier cours connu (Recommandé) »
+- Q10 (action cotée hors euro) : « Conversion du jour (Recommandé) »
+- Q11 (source des cours) : « Gratuite sans compte (Recommandé) »
+- Q12 (reconnaissance de l'action) : « Symbole + place (Recommandé) »
+- Q13 (transfert entrant hors euro) : « Taux du jour du transfert (Recommandé) »
+- Q14 (ligne de moins d'un an) : « XIRR avec un peu d'opacité »
+- Q15 (suppression d'un import erroné) : « Non, plus tard »
+
+### Round 3 (2026-12-01)
+
+- Q16 (interprétation de l'opacité) : « Sans texte au survol »
+- Q17 (taux de change indisponible pour un transfert entrant) : « Refuser le fichier (Recommandé) »
+
+### Round 4 — questions du lead-tech (2026-12-01)
+
+- QT-1 (jour sans taux de change BCE) : « Dernier taux publié (Recommandé) »
+- QT-2 (opération le jour d'une division) : « Non (Recommandé) »
+- QT-3 (date de la valeur actuelle si le cours précède le dernier flux) : « La plus tardive (Recommandé) »
+- QT-4 (dividendes identiques partiellement en base) : « Un seul (Recommandé) »
+- QT-5 (source non officielle Yahoo Finance) : « Accepter Yahoo (Recommandé) »
+- QT-6 (Total portefeuille avec une division sans ratio) : « Oui, « — » (Recommandé) »
+- QT-7 (numérotation « ligne n du fichier ») : « Numéro Excel (Recommandé) »
+- QT-8 (fichier trop gros) : « Message dédié (Recommandé) »
