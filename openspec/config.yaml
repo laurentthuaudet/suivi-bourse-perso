@@ -19,11 +19,21 @@ context: |
   - valeur actuelle : quantité détenue × dernier cours récupéré en ligne, en euros ;
   - performance annualisée : XIRR des flux d'une ligne (année de 365 jours), plus sa valeur actuelle.
 
+  Guide de style des textes affichés (choisis par l'analyste, jamais soumis au donneur d'ordre) :
+  - français, vouvoiement, phrases courtes, point final ; guillemets « » ;
+  - une erreur dit ce qui ne va pas, puis quoi faire ou ce qui n'a pas été fait
+    (« Import refusé : ligne 4 du fichier, code ISIN manquant. Aucune opération n'a été importée. ») ;
+  - une confirmation dit ce qui a été fait (« Ratio de division enregistré. ») ;
+  - un bouton est un verbe à l'infinitif (« Importer », « Enregistrer ») ;
+  - ni jargon technique, ni code d'erreur, ni point d'exclamation ;
+  - reprendre un texte existant des specs quand la situation est la même.
+
 rules:
   proposal:
     - "Sous le titre, une ligne « **Statut : BROUILLON** » ou « **Statut : VALIDÉE le JJ/MM/AAAA** »."
     - "Section « Cas limites » : liste exhaustive des cas limites décidés, chacun rattaché à sa RG ; ils deviennent des tests, pas des scénarios."
-    - "Section « Questions ouvertes » : questions métier au donneur d'ordre, bloquantes ou non (« Aucune » sinon)."
+    - "Section « Choix par défaut » : décisions de présentation prises par l'analyste (tri, cases vides, formats, bornes), une ligne chacune avec sa RG (« Aucun » sinon)."
+    - "Section « Questions ouvertes » : questions de niveau 1 au donneur d'ordre, bloquantes ou non (« Aucune » sinon). Jamais de question de wording."
     - "Section « Décisions » : une ligne datée par décision prise en cours de route."
   specs:
     - Dossiers de capacité numérotés dans l'ordre de lecture (01-, 02-…).
@@ -34,7 +44,7 @@ rules:
     - Messages affichés à l'utilisateur cités mot pour mot.
   tasks:
     - Chaque tâche cite la ou les RG qu'elle sert.
-    - Une tâche de test par scénario des deltas et par cas limite de la proposition.
+    - Une tâche de test par RG, couvrant tous ses scénarios et cas limites sans les recopier.
     - Terminer par « composer quality » vert.
 
 operations:
