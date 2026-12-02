@@ -67,4 +67,21 @@ final class FormatExtensionTest extends TestCase
         yield 'négatif' => ['-30.000000', 0, '-30'];
         yield 'milliers' => ['12345.5', 0, '12 345,5'];
     }
+
+    #[TestDox('RG-30 / RG-31 — Date d\'import enregistrée en UTC affichée à l\'heure de Paris, hiver comme été')]
+    #[DataProvider('datesParis')]
+    public function testRG30DateParis(string $utc, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->dateParis(new \DateTimeImmutable($utc, new \DateTimeZone('UTC'))));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function datesParis(): iterable
+    {
+        yield 'RG-30 — hiver, passage au jour suivant' => ['2026-12-01 23:30:00', '02/12/2026 00:30'];
+        yield 'RG-30 — été' => ['2026-07-01 12:00:00', '01/07/2026 14:00'];
+        yield 'RG-30 — scénario Heure de Paris' => ['2026-12-02 13:05:00', '02/12/2026 14:05'];
+    }
 }

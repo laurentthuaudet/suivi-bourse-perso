@@ -20,6 +20,9 @@ use Symfony\Component\Lock\LockFactory;
  */
 final readonly class ImportOperations
 {
+    /** Verrou partagé avec la suppression d'un import (RG-32). */
+    public const string VERROU = 'import-operations';
+
     public function __construct(
         private LecteurExportCourtier $lecteur,
         private FournisseurTauxChange $tauxChange,
@@ -35,7 +38,7 @@ final readonly class ImportOperations
      */
     public function importer(string $chemin, string $nomFichier): ResultatImport
     {
-        $verrou = $this->verrous->createLock('import-operations');
+        $verrou = $this->verrous->createLock(self::VERROU);
         $verrou->acquire(true);
 
         try {
@@ -161,7 +164,8 @@ final readonly class ImportOperations
     }
 
     /**
-     * Ligne de chaque code ISIN, créée à sa première opération (RG-05).
+     * Ligne de chaque code ISIN, créée à sa première opération (RG-05) ;
+     * nom et symbole remplacés après une suppression d'import (RG-36, RG-39).
      *
      * @param list<OperationLue> $operations
      *
@@ -171,8 +175,15 @@ final readonly class ImportOperations
     {
         $isins = array_values(array_unique(array_map(static fn (OperationLue $o): string => $o->isin, $operations)));
         $lignes = $this->lignes->parIsin($isins);
+        $aRemplacer = array_fill_keys(array_keys(array_filter($lignes, static fn (Ligne $ligne): bool => $ligne->instrumentARemplacer())), true);
 
+        $operationsARemplacer = [];
         foreach ($operations as $operation) {
+            if (isset($aRemplacer[$operation->isin])) {
+                $operationsARemplacer[] = $operation;
+                continue;
+            }
+
             $ligne = $lignes[$operation->isin] ?? null;
             if (null === $ligne) {
                 $ligne = new Ligne($operation->isin, $operation->instrument, $operation->symbole, $operation->date);
@@ -181,6 +192,12 @@ final readonly class ImportOperations
             } else {
                 $ligne->renseignerInstrument($operation->instrument, $operation->symbole, $operation->date);
             }
+        }
+
+        // Nom et symbole à remplacer (RG-36, RG-39) : ordre chronologique, stable (à date égale, ordre du fichier).
+        usort($operationsARemplacer, static fn (OperationLue $a, OperationLue $b): int => $a->date <=> $b->date);
+        foreach ($operationsARemplacer as $operation) {
+            $lignes[$operation->isin]->renseignerInstrument($operation->instrument, $operation->symbole, $operation->date);
         }
 
         return $lignes;

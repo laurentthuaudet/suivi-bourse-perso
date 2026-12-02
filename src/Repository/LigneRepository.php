@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Import;
 use App\Entity\Ligne;
+use App\Entity\Operation;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -35,6 +37,47 @@ class LigneRepository extends ServiceEntityRepository
         }
 
         return $parIsin;
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<Ligne>
+     */
+    public function parIds(array $ids): array
+    {
+        return [] === $ids ? [] : $this->findBy(['id' => $ids]);
+    }
+
+    /**
+     * Lignes d'un import qui n'auraient plus aucune opération sans lui (RG-31).
+     */
+    public function nombreSansAutreOperation(Import $import): int
+    {
+        return (int) $this->getEntityManager()->createQuery(
+            'SELECT COUNT(l.id) FROM '.Ligne::class.' l
+            WHERE EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l AND o.import = :import)
+            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' a WHERE a.ligne = l AND a.import != :import)',
+        )->setParameter('import', $import)->getSingleScalarResult();
+    }
+
+    /**
+     * Supprime, parmi les lignes données, celles qui n'ont aucune opération ; renvoie leur nombre (RG-33).
+     *
+     * @param list<int> $ids
+     */
+    public function supprimerSansOperation(array $ids): int
+    {
+        if ([] === $ids) {
+            return 0;
+        }
+
+        $supprimees = $this->getEntityManager()->createQuery(
+            'DELETE '.Ligne::class.' l WHERE l.id IN (:ids)
+            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l)',
+        )->setParameter('ids', $ids)->execute();
+
+        return \is_int($supprimees) ? $supprimees : throw new \UnexpectedValueException('Nombre de lignes supprimées illisible.');
     }
 
     /**
