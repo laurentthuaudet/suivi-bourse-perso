@@ -126,12 +126,12 @@ Vous pouvez encore les refuser. **Un seul a été ajouté depuis votre validatio
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Les trois boîtes se ressemblent |OK  | |
-| 2. Fermer sans rien faire |OK  | |
-| 3. Erreurs dans la boîte |OK  | |
-| 4. Page de secours et panne |OK  | |
-| 5. Facultatif — Import puis suppression réussis |OK  | |
-| 6. Facultatif — Enregistrer un ratio sans le changer |OK  | |
-| Choix par défaut |OK  | |
+| 1. Les trois boîtes se ressemblent | OK | « Tout est OK » |
+| 2. Fermer sans rien faire | OK | « Tout est OK » |
+| 3. Erreurs dans la boîte | OK | « Tout est OK » |
+| 4. Page de secours et panne | OK | « Tout est OK » |
+| 5. Facultatif — Import puis suppression réussis | OK | « Tout est OK » |
+| 6. Facultatif — Enregistrer un ratio sans le changer | OK | « Tout est OK » |
+| Choix par défaut | OK | « Tout est OK » |
 
 **Verdict : recette acceptée le 02/12/2026** par le donneur d'ordre, en une réponse globale : « Tout est OK ». Il n'a pas précisé si les scénarios facultatifs 5 et 6 ont été joués.
