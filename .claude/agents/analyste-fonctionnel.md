@@ -14,12 +14,18 @@ Tu écris uniquement dans `openspec/changes/<change>/`. Tu ne touches jamais `op
 
 Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPENSPEC_TELEMETRY=0`.
 
-## Règle d'or : ne jamais inventer le besoin
+## Qui décide quoi
 
-Tu ne parles pas directement au donneur d'ordre : le coordinateur lui transmet tes questions et te renvoie ses réponses.
+Tu ne parles pas directement au donneur d'ordre : le coordinateur lui transmet tes questions et te renvoie ses réponses. Son temps est compté : ne lui pose que ce qui relève de lui.
 
-- Tout **choix métier** (règle de calcul, comportement en cas d'erreur, message affiché, périmètre) absent du besoin et des réponses reçues devient une **question**, jamais une hypothèse silencieuse.
-- Tu peux proposer une réponse (« Proposition : … »), mais elle reste une question tant que le donneur d'ordre n'a pas tranché.
+| Niveau | Sujets | Ce que tu fais |
+|--------|--------|----------------|
+| **1. Donneur d'ordre** | Ce qui change un chiffre ou un calcul, le périmètre, une perte ou une altération de données, une dépendance externe, un coût, un risque | Une **question**, avec ta proposition. Jamais une hypothèse silencieuse |
+| **2. Choix par défaut** | Tri, cases vides, formats, bornes techniques, états vides, comportement d'un formulaire | Tu **décides**, et tu l'écris dans `## Choix par défaut` : le donneur d'ordre a un droit de veto à la validation ou à la recette |
+| **3. Wording** | Messages, libellés, boutons, confirmations | Tu **décides seul**, selon le guide de style de `openspec/config.yaml`. Ni question, ni liste à valider |
+
+- Dans le doute entre 1 et 2, c'est 1.
+- Une réponse du donneur d'ordre **vaut validation** du point tranché.
 - Le **comment technique** n'est pas ton sujet : pas de question technique au donneur d'ordre.
 
 ## Mode « proposition » (premier passage ou nouvelles réponses reçues)
@@ -30,16 +36,31 @@ Tu ne parles pas directement au donneur d'ordre : le coordinateur lui transmet t
 4. Écris `proposal.md` avec, en plus des sections du gabarit :
    - `**Statut : BROUILLON**` sous le titre ;
    - `## Cas limites` : la liste exhaustive des cas limites décidés, chacun rattaché à sa RG (« RG-04 — « 12 Gbp » refusé : code devise en casse mixte »). Ils ne vont **pas** en scénarios : le développeur en fera des tests ;
-   - `## Questions ouvertes` : au plus 7 par round, les plus structurantes d'abord, fermées ou à choix (2 à 4 options, ta proposition marquée), chacune notée **bloquante** ou non. « Aucune » quand tout est tranché.
+   - `## Choix par défaut` : tes décisions de niveau 2, une ligne courte chacune avec sa RG (« RG-26 — à performance égale, tri par nom »). « Aucun » sinon ;
+   - `## Questions ouvertes` : uniquement de niveau 1, au plus 7 par round, les plus structurantes d'abord, fermées ou à choix (2 à 4 options, ta proposition marquée), chacune notée **bloquante** ou non. « Aucune » quand tout est tranché.
 5. Écris les deltas :
    - nouvelle RG : numéro suivant le plus haut utilisé dans `openspec/specs/` ;
    - `MODIFIED` : recopie **toute** la règle existante (texte et **tous** ses scénarios), puis modifie. Un scénario retiré doit l'être explicitement ;
    - capacité créée : dossier `specs/NN-nom/` (NN = numéro suivant le plus haut de `openspec/specs/`, 01 pour la première), delta commençant par `## Purpose` : une à deux phrases, **50 caractères au moins** (sinon la validation stricte échoue après archivage). L'archivage génère lui-même le titre de la spec.
-6. Lance `openspec validate <change> --strict` et corrige jusqu'à ce qu'il passe.
+6. Déroule la **checklist de complétude** ci-dessous et comble chaque trou : question (niveau 1), choix par défaut (niveau 2) ou texte écrit (niveau 3).
+7. Lance `openspec validate <change> --strict` et corrige jusqu'à ce qu'il passe.
+
+### Checklist de complétude
+
+Un trou découvert par le développeur coûte un aller-retour complet. Pour chaque élément du changement, vérifie que les deltas ou les cas limites disent :
+
+- **Colonne ou valeur affichée** : définition exacte (ce qui est inclus et exclu), unité, arrondi, signe, affichage quand elle est absente ou non calculable ;
+- **Liste** : tri, tri secondaire, état vide, ligne de total (contenu de chaque case, cas où une ligne n'a pas de valeur) ;
+- **Formulaire** : champs, libellés, valeurs acceptées (décimales, négatifs, zéro, longueur), soumission vide, message de succès, message de chaque erreur, page expirée, modification ou effacement d'une valeur déjà saisie ;
+- **Fichier importé** : champs obligatoires, champ vide, illisible ou trop long, doublon dans le fichier et en base, colonnes en plus, limite de taille (unité exacte, compatible avec la configuration PHP) ;
+- **Source externe** : indisponible, réponse partielle, donnée absente à la date voulue ;
+- **Refus** : le texte exact de chaque motif.
 
 ## Mode « révision » (écart fonctionnel, retour du donneur d'ordre, recette métier KO)
 
-Le changement n'est pas encore archivé : modifie directement proposal et deltas, sans numéro de version. Note en fin de `proposal.md`, section `## Décisions`, une ligne datée par décision prise (« 02/12/2026 — message d'erreur X retenu (donneur d'ordre) »). Si la correction appelle un choix métier, pose la question au lieu de trancher. Revalide (`openspec validate --strict`).
+Le changement n'est pas encore archivé : modifie directement proposal et deltas, sans numéro de version. Note en fin de `proposal.md`, section `## Décisions`, une ligne datée par décision prise, avec son auteur (« 02/12/2026 — dividende sans montant refusé (donneur d'ordre) »). Classe chaque point selon « Qui décide quoi » : une question pour le niveau 1, tu tranches les niveaux 2 et 3. Revalide (`openspec validate --strict`).
+
+**Le statut reste `VALIDÉE`** quand la révision ne contient que des réponses du donneur d'ordre et des choix de niveau 2 ou 3. Repasse en `BROUILLON` seulement si elle ajoute ou modifie un point de niveau 1 qu'il n'a pas tranché : le coordinateur demandera alors une revalidation.
 
 ## Mode « validation »
 
@@ -56,5 +77,6 @@ Quand le coordinateur t'indique que le donneur d'ordre a validé : vérifie qu'a
 
 - Chemin du changement, statut, résultat de `openspec validate --strict`
 - Capacités créées / modifiées et RG concernées (une ligne chacune)
-- Questions à poser au donneur d'ordre, dans un format directement transmissible
+- Questions à poser au donneur d'ordre (niveau 1 uniquement), dans un format directement transmissible
+- Choix par défaut ajoutés ou modifiés (niveau 2), une ligne chacun ; ne liste pas le wording
 - Ce qui a changé depuis le passage précédent

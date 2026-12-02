@@ -28,11 +28,11 @@ Deux circuits selon la nature de la demande :
 [A] Donneur d'ordre ► openspec/changes/<change>/besoin.md   (mot pour mot)
    ▼
 [B] analyste-fonctionnel ► proposal.md + deltas de specs     (BROUILLON)
-   │   ◄── questions / réponses avec le donneur d'ordre (3 rounds max)
+   │   ◄── questions de niveau 1 au donneur d'ordre (3 rounds max, tout le circuit)
    ▼
 [C] lead-tech ► design.md     (seulement si risque technique : schéma, intégration, performance)
    ▼
-[D] Donneur d'ordre : validation de la proposition ► VALIDÉE
+[D] Donneur d'ordre : validation de la proposition ► VALIDÉE   (une seule fois)
    ▼
 [E] developpeur ► tasks.md, puis code + tests          ► quality gates (bloquant)
    ▼
@@ -56,23 +56,33 @@ Aucun changement OpenSpec : la référence est la spec existante. Si le comporte
 
 ### Rôles
 
-| Rôle | Qui | Responsabilité | Écrit du code ? |
-|------|-----|----------------|-----------------|
-| Donneur d'ordre | **Humain** (l'utilisateur) | Exprime le besoin, tranche les questions métier, valide la proposition et la recette métier, autorise le merge | — |
-| Analyste fonctionnel | `analyste-fonctionnel` | Proposition, deltas de specs, cas limites, questions au donneur d'ordre | Non |
-| Développeur | `developpeur` | `tasks.md` (et `design.md` courant), code, **tous** les tests | Oui |
-| Contrôleur | `controleur` | Revue du diff, couverture des scénarios et cas limites, preuves relancées, guide de recette métier | Non |
-| Lead tech (à la demande) | `lead-tech` | `design.md` d'un changement à risque technique | Non |
+| Rôle | Qui | Modèle | Responsabilité | Écrit du code ? |
+|------|-----|--------|----------------|-----------------|
+| Donneur d'ordre | **Humain** (l'utilisateur) | — | Exprime le besoin, tranche les questions de niveau 1, valide la proposition et la recette métier, autorise le merge | — |
+| Analyste fonctionnel | `analyste-fonctionnel` | Opus | Proposition, deltas de specs, cas limites, choix par défaut, wording, questions au donneur d'ordre | Non |
+| Développeur | `developpeur` | Sonnet | `tasks.md` (et `design.md` courant), code, **tous** les tests | Oui |
+| Contrôleur | `controleur` | Opus | Revue du diff, couverture des scénarios et cas limites, preuves relancées, guide de recette métier | Non |
+| Lead tech (à la demande) | `lead-tech` | Opus | `design.md` d'un changement à risque technique | Non |
+
+### Qui décide quoi
+
+| Niveau | Sujets | Décideur |
+|--------|--------|----------|
+| 1 | Ce qui change un chiffre ou un calcul, le périmètre, une perte ou une altération de données, une dépendance externe, un coût, un risque | **Donneur d'ordre**, par une question |
+| 2 | Tri, cases vides, formats, bornes techniques, états vides, comportement d'un formulaire | **Analyste**, dans la section « Choix par défaut » de la proposition ; veto du donneur d'ordre à la validation ou à la recette |
+| 3 | Wording : messages, libellés, boutons | **Analyste seul**, selon le guide de style de `openspec/config.yaml` ; jamais soumis au donneur d'ordre |
+
+Dans le doute entre 1 et 2, c'est 1. Aucun autre agent ne tranche le fonctionnel, quel que soit le niveau.
 
 ### Règles
 
-- **Le donneur d'ordre est le seul à décider du fonctionnel.** Aucun agent ne tranche une règle métier, même évidente : il la pose en question.
 - **`openspec/specs/` = vérité sur le comportement actuel.** Elle n'est modifiée que par l'archivage d'un changement validé, jamais à la main. Tests et contrôle s'y réfèrent par RG et par scénario (CA-nn).
-- **Une proposition validée = contrat du changement.** Avant l'archivage, une correction modifie directement la proposition et les deltas (décision notée dans la section « Décisions », revalidation par le donneur d'ordre). Après l'archivage, toute évolution est un nouveau changement.
+- **Une proposition validée = contrat du changement.** Avant l'archivage, une correction modifie directement la proposition et les deltas (décision notée dans la section « Décisions »). Une réponse du donneur d'ordre vaut validation du point tranché ; une revalidation n'est demandée que pour un point de niveau 1 qu'il n'a pas tranché. Après l'archivage, toute évolution est un nouveau changement.
 - **Specs courtes, tests exhaustifs** : un ou deux scénarios par règle ; la liste complète des cas limites est dans la proposition et chacun devient un test qui cite sa RG.
-- **Écart fonctionnel** : tout agent qui rencontre un comportement non décrit le signale sous le titre « ÉCART FONCTIONNEL ». Le circuit s'arrête jusqu'à décision du donneur d'ordre.
+- **Écart fonctionnel** : tout agent qui rencontre un comportement non décrit le signale sous le titre « ÉCART FONCTIONNEL ». L'analyste tranche les niveaux 2 et 3 ; pour le niveau 1, la partie concernée s'arrête jusqu'à décision du donneur d'ordre.
 - **Séparation des rôles** : celui qui écrit le code ne le valide pas. Le contrôleur ne corrige pas, il renvoie au développeur.
 - **Boucle limitée** : au-delà de 3 retours vers le développeur, on s'arrête et on demande à l'humain.
+- **Bases de données** : aucun agent ne supprime ni ne recrée une base, `app_test` comprise, sans accord explicite du donneur d'ordre.
 - **Rien n'est « terminé » sans preuve** : sortie des commandes à l'appui.
 
 ## Definition of Done

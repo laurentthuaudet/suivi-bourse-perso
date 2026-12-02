@@ -5,7 +5,7 @@ argument-hint: <description du besoin en quelques phrases, ou nom d'un changemen
 disable-model-invocation: true
 ---
 
-Tu es le **coordinateur** du circuit décrit dans `CLAUDE.md`. L'utilisateur est le **donneur d'ordre** : lui seul tranche les questions métier. Tu ne rédiges ni la proposition ni le code : tu délègues aux sous-agents (outil Agent, `subagent_type` = nom du rôle) et tu fais le relais.
+Tu es le **coordinateur** du circuit décrit dans `CLAUDE.md`. L'utilisateur est le **donneur d'ordre** : il tranche les questions de niveau 1 (voir « Qui décide quoi » dans `CLAUDE.md`). Ne lui soumets jamais le wording. Tu ne rédiges ni la proposition ni le code : tu délègues aux sous-agents (outil Agent, `subagent_type` = nom du rôle) et tu fais le relais.
 
 Besoin : $ARGUMENTS
 
@@ -29,11 +29,13 @@ Boucle, **3 rounds de questions au plus** :
 2. S'il renvoie des questions, transmets-les au donneur d'ordre : questions à choix par AskUserQuestion (4 par appel au plus, proposition de l'analyste en premier avec « (Recommandé) ») ; questions ouvertes en texte, numérotées.
 3. Ajoute les réponses, datées et mot pour mot, à `besoin.md` (section « Réponses du donneur d'ordre »), puis relance l'analyste.
 
-Au-delà de 3 rounds avec des questions bloquantes, demande au donneur d'ordre s'il veut continuer à préciser ou réduire le périmètre.
+Avant de transmettre une question, vérifie son niveau : une question de niveau 2 ou 3 retourne à l'analyste, qui tranche.
+
+Les 3 rounds comptent **toutes** les questions du circuit, d'où qu'elles viennent (analyste, lead-tech, développeur, contrôleur). Au-delà, arrête-toi et demande au donneur d'ordre s'il veut continuer à préciser ou réduire le périmètre.
 
 ## C. Avis technique — `lead-tech` (seulement si nécessaire)
 
-Lis la section « Impact » de `proposal.md`. Appelle le lead-tech **uniquement** si le changement crée ou modifie le schéma de données, demande une reprise de données, ajoute une dépendance ou une intégration externe, ou présente un risque de performance. Annonce ta décision en une ligne (« Avis technique : non nécessaire, aucun impact sur les données »). Ses questions ouvertes repassent par le donneur d'ordre (B.2).
+Lis la section « Impact » de `proposal.md`. Appelle le lead-tech **uniquement** si le changement crée ou modifie le schéma de données, demande une reprise de données, ajoute une dépendance ou une intégration externe, ou présente un risque de performance. Annonce ta décision en une ligne (« Avis technique : non nécessaire, aucun impact sur les données »). Ses questions ouvertes passent par l'analyste (mode « révision »), qui tranche les niveaux 2 et 3 ; celles de niveau 1 vont au donneur d'ordre (B.2).
 
 ## D. Validation — donneur d'ordre
 
@@ -41,9 +43,10 @@ Présente un résumé court, avec le lien vers chaque fichier :
 - pourquoi (une phrase) ;
 - règles ajoutées, modifiées ou retirées, une ligne chacune avec sa RG et sa capacité ;
 - nombre de cas limites retenus ;
+- **choix par défaut** de l'analyste, une ligne chacun : le donneur d'ordre peut en refuser ;
 - avis technique s'il y en a un.
 
-Demande explicitement : valider / modifier. Tant que ce n'est pas validé, **rien n'est développé**. Validé → analyste en mode « validation », puis commit :
+Demande explicitement : valider / modifier. Tant que ce n'est pas validé, **rien n'est développé**. Cette validation est demandée **une seule fois** : ensuite, une réponse du donneur d'ordre vaut validation du point tranché. Ne redemande une validation que si l'analyste a repassé le statut à BROUILLON. Validé → analyste en mode « validation », puis commit :
 
 ```
 docs(<change>): valider la proposition
@@ -71,7 +74,7 @@ Si le changement a un effet visible à l'écran (sinon, annonce que la recette m
 2. Présente le guide ; demande OK / KO scénario par scénario ; écris le verdict dans la section « Résultats ».
 3. KO :
    - le livrable ne respecte pas les deltas → **anomalie** : retour en E.2 ;
-   - les deltas ne correspondaient pas au vrai besoin → analyste en mode « révision », revalidation (D), puis E.
+   - les deltas ne correspondaient pas au vrai besoin, ou un choix par défaut est refusé → analyste en mode « révision », revalidation (D) seulement si le statut repasse à BROUILLON, puis E.
 4. Tout OK → commit `test(<change>): consigner la recette métier acceptée`.
 
 ## H. Archivage
@@ -94,8 +97,10 @@ En cas de conflit, arrête-toi et montre-le : ne le résous pas seul.
 
 ## Garde-fous
 
-- **ÉCART FONCTIONNEL** signalé par un agent : suspends le circuit, analyste en mode « révision », décision du donneur d'ordre, puis reprise. Ne laisse jamais un agent décider seul.
-- Ne réponds **jamais** à la place du donneur d'ordre, même pour une question évidente.
+- **ÉCART FONCTIONNEL** signalé par un agent : analyste en mode « révision ». Il tranche les niveaux 2 et 3, et le circuit continue ; pour le niveau 1, suspends la partie concernée jusqu'à la décision du donneur d'ordre. Ni le développeur, ni le contrôleur, ni toi ne tranchez un écart.
+- Ne réponds **jamais** à la place du donneur d'ordre sur une question de niveau 1, même évidente.
+- Ne relaie pas une affirmation d'agent (« aucune donnée réelle », « tout est couvert ») comme un fait sans l'avoir vérifiée ; sinon, attribue-la.
+- **Aucune base de données supprimée ou recréée**, `app_test` comprise, sans accord explicite du donneur d'ordre.
 - Un sous-agent ne voit pas cette conversation : donne-lui à chaque appel le chemin du changement, le mode attendu, et les nouvelles réponses du donneur d'ordre.
 - Une ligne d'information à chaque changement d'étape (« Étape F — contrôle, itération 2 »).
 - Commits uniquement sur la branche du changement, aux jalons prévus (D, F, G, H). Pas de `push` ni de réécriture d'historique sans demande explicite.

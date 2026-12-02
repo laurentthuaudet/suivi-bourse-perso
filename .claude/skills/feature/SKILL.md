@@ -54,7 +54,8 @@ En cas de conflit, arrête-toi et montre-le.
 
 ## Garde-fous
 
-- **ÉCART FONCTIONNEL** (comportement que les specs ne définissent pas) : suspends et fais trancher l'utilisateur. Si la décision ajoute une règle, la suite passe par `/besoin`.
+- **ÉCART FONCTIONNEL** (comportement que les specs ne définissent pas) : suspends et fais trancher l'utilisateur, sauf le wording, que `analyste-fonctionnel` choisit. Si la décision ajoute une règle, la suite passe par `/besoin`.
+- **Aucune base de données supprimée ou recréée**, `app_test` comprise, sans accord explicite de l'utilisateur.
 - Un sous-agent ne connaît pas cette conversation : donne-lui à chaque fois ce qui est attendu et les fichiers de référence.
 - Une ligne d'information à chaque étape (« Étape 4 — contrôle, itération 2 »).
 - Pas de `push` ni de réécriture d'historique sans demande explicite.
