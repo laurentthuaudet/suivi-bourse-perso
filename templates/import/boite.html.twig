@@ -1,0 +1,17 @@
+{% extends 'boite/page.html.twig' %}
+
+{% block titre %}Importer un export{% endblock %}
+
+{% block cadre %}
+    {{ form_start(formulaire, {attr: {id: 'formulaire-import', class: 'boite-formulaire', novalidate: 'novalidate'}}) }}
+        <div class="boite-contenu">
+            {{ include('boite/_erreurs.html.twig') }}
+            {{ form_label(formulaire.fichier) }}
+            {{ form_widget(formulaire.fichier, {attr: {autofocus: 'autofocus'}}) }}
+        </div>
+        <div class="boite-actions">
+            {{ form_widget(formulaire.importer, {attr: {'data-boite-action': ''}}) }}
+            {{ include('boite/_annuler.html.twig') }}
+        </div>
+    {{ form_end(formulaire) }}
+{% endblock %}

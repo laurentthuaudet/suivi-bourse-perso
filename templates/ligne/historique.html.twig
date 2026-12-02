@@ -29,13 +29,8 @@
                     <td class="date">{{ element.date|date('d/m/Y') }}</td>
                     <td class="type">
                         <span class="libelle">{{ element.libelle }}</span>
-                        {% if element.division and formulaires_ratio[element.division.id] is defined %}
-                            {% set formulaire = formulaires_ratio[element.division.id] %}
-                            {{ form_start(formulaire, {attr: {class: 'formulaire-ratio'}}) }}
-                                {{ form_errors(formulaire) }}
-                                {{ form_row(formulaire.ratio) }}
-                                {{ form_row(formulaire.enregistrer) }}
-                            {{ form_end(formulaire) }}
+                        {% if element.division %}
+                            {{ include('boite/_ouvrir.html.twig', {url: path('ligne_ratio_division', {id: performance.ligne.id, division: element.division.id}), libelle: element.division.ratioDivision is null ? 'Saisir le ratio' : 'Modifier le ratio', classe: 'ratio'}) }}
                         {% endif %}
                     </td>
                     <td class="quantite nombre">{{ element.quantite|nombre }}</td>

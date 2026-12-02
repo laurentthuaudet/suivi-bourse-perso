@@ -19,3 +19,7 @@ Exprimé par le donneur d'ordre le 02/12/2026, à la recette de `supprimer-impor
 
 - Q6 (saisie du ratio en boîte de dialogue) : « Oui (Recommandé) »
 - QT-1 (vérification dans un navigateur) : « Auto, à part (Recommandé) ». L'option précisait : vaut accord pour installer symfony/panther et un pilote Chrome, créer une base séparée `app_test_navigateur` et ajouter une phrase à la Definition of Done de `CLAUDE.md` ; bases actuelles non touchées.
+
+### Décision sur `CLAUDE.md`, avant le commit du code (2026-12-02)
+
+- Paragraphe sur `composer test:navigateur` et troisième commande de migration, en plus de la phrase de Definition of Done : « Garder les deux (Recommandé) »

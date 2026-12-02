@@ -1,21 +1,18 @@
-{% extends 'base.html.twig' %}
+{% extends 'boite/page.html.twig' %}
 
-{% block title %}Supprimer un import{% endblock %}
+{% block titre %}Supprimer un import{% endblock %}
 
-{% block body %}
-    <h1>Supprimer un import</h1>
-
+{% block contenu %}
     <p id="confirmation">Supprimer l'import « {{ import.nomFichier }} » du {{ import.importeLe|date_paris }} ? Seront supprimés : {{ nb_operations }} opération(s), {{ nb_ratios }} ratio(s) de division saisi(s) et {{ nb_lignes }} ligne(s) sans autre opération. Cette suppression est définitive.</p>
 
     {% if avertissement %}
         <p id="avertissement" class="message message-avertissement">Des imports plus récents ont ignoré des opérations déjà présentes. Si elles viennent de cet import, elles seront aussi supprimées : réimportez ensuite les fichiers plus récents.</p>
     {% endif %}
+{% endblock %}
 
+{% block actions %}
     {{ form_start(formulaire, {attr: {id: 'formulaire-suppression'}}) }}
-        {{ form_row(formulaire.confirmer) }}
+        {{ form_row(formulaire.confirmer, {attr: {'data-boite-action': ''}}) }}
     {{ form_end(formulaire) }}
-
-    <form method="get" action="{{ path('imports_liste') }}" id="formulaire-annulation">
-        <button type="submit" id="annuler">Annuler</button>
-    </form>
+    {{ include('boite/_annuler.html.twig', {selection: true}) }}
 {% endblock %}

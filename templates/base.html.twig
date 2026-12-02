@@ -27,5 +27,13 @@
             {% endfor %}
         </div>
         {% block body %}{% endblock %}
+
+        {# Boîte de dialogue commune (RG-41) : le contrôleur y crée le cadre « boite » ; les messages sont affichés hors du cadre. #}
+        <dialog id="dialogue" data-controller="boite" closedby="closerequest" aria-labelledby="boite-titre"
+                data-boite-traitement-value="Traitement en cours."
+                data-boite-injoignable-value="L'application ne répond pas. Rechargez la page pour vérifier le résultat avant de recommencer."
+                data-boite-erreur-value="L'application a rencontré une erreur. Rechargez la page pour vérifier le résultat avant de recommencer.">
+            <p role="status" class="boite-message" data-boite-target="message"></p>
+        </dialog>
     </body>
 </html>

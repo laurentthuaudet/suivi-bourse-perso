@@ -9,7 +9,7 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Form\ActualiserCoursType;
-use App\Form\ImportType;
+use App\Form\ErreursFormulaire;
 use App\Form\RatioDivisionType;
 use App\Performance\CalculPerformance;
 use App\Performance\Portefeuille;
@@ -44,13 +44,12 @@ final class LigneController extends AbstractController
         return $this->render('ligne/liste.html.twig', [
             'lignes' => $lignes,
             'total' => CalculPerformance::portefeuille($lignes),
-            'formulaire_import' => $this->createForm(ImportType::class, null, ['action' => $this->generateUrl('import')]),
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser')]),
         ]);
     }
 
     /**
-     * Historique d'une ligne (RG-14, RG-25) et saisie des ratios de division (RG-24).
+     * Historique d'une ligne (RG-14, RG-25) ; les ratios de division se saisissent en boîte de dialogue (RG-24, RG-47).
      */
     #[Route('/ligne/{id}', name: 'ligne_historique', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function historique(?Ligne $ligne): Response
@@ -62,7 +61,10 @@ final class LigneController extends AbstractController
         return $this->afficherHistorique($ligne);
     }
 
-    #[Route('/ligne/{id}/division/{division}', name: 'ligne_ratio_division', methods: ['POST'], requirements: ['id' => '\d+', 'division' => '\d+'])]
+    /**
+     * Boîte de dialogue de saisie du ratio d'une division, et son envoi (RG-24, RG-47) ; une saisie refusée laisse la boîte ouverte, en 422 (RG-44).
+     */
+    #[Route('/ligne/{id}/division/{division}', name: 'ligne_ratio_division', methods: ['GET', 'POST'], requirements: ['id' => '\d+', 'division' => '\d+'])]
     public function ratioDivision(
         ?Ligne $ligne,
         #[MapEntity(id: 'division')]
@@ -86,8 +88,14 @@ final class LigneController extends AbstractController
 
         $formulaire = $this->formulaireRatio($ligne, $division);
         $formulaire->handleRequest($request);
-        if (!$formulaire->isSubmitted() || !$formulaire->isValid()) {
-            return $this->afficherHistorique($ligne, $formulaire);
+        if (!$formulaire->isSubmitted()) {
+            // Un POST sans les champs du formulaire est refusé comme les autres saisies : Turbo n'accepte pas un POST en 200.
+            return $this->afficherLaBoite($ligne, $division, $formulaire, $request->isMethod('POST') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+        }
+
+        ErreursFormulaire::isolerLaPageExpiree($formulaire);
+        if (!$formulaire->isValid()) {
+            return $this->afficherLaBoite($ligne, $division, $formulaire, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $saisie = $formulaire->get('ratio')->getData();
@@ -108,28 +116,27 @@ final class LigneController extends AbstractController
         return $this->redirectToRoute('ligne_liste');
     }
 
-    /**
-     * @param ?FormInterface<array{ratio: ?string}> $formulaireSoumis formulaire de ratio en erreur, réaffiché tel quel
-     */
-    private function afficherHistorique(Ligne $ligne, ?FormInterface $formulaireSoumis = null): Response
+    private function afficherHistorique(Ligne $ligne): Response
     {
         $historique = $this->portefeuille->historique($ligne);
-        $formulaires = [];
-        foreach ($historique->elements as $element) {
-            $division = $element->division;
-            $id = $division?->getId();
-            if (null !== $division && null !== $id) {
-                $formulaires[$id] = $formulaireSoumis?->getName() === self::nomFormulaireRatio($division)
-                    ? $formulaireSoumis
-                    : $this->formulaireRatio($ligne, $division);
-            }
-        }
 
         return $this->render('ligne/historique.html.twig', [
             'performance' => $historique->performance,
             'elements' => $historique->elements,
-            'formulaires_ratio' => array_map(static fn (FormInterface $f) => $f->createView(), $formulaires),
-        ], new Response(status: null !== $formulaireSoumis ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+        ]);
+    }
+
+    /**
+     * @param FormInterface<array{ratio: ?string}> $formulaire
+     */
+    private function afficherLaBoite(Ligne $ligne, Operation $division, FormInterface $formulaire, int $statut): Response
+    {
+        return $this->render('ligne/ratio_boite.html.twig', [
+            'formulaire' => $formulaire,
+            'erreurs' => ErreursFormulaire::messages($formulaire),
+            'division' => $division,
+            'retour' => $this->generateUrl('ligne_historique', ['id' => $ligne->getId()]),
+        ], new Response(status: $statut));
     }
 
     /**

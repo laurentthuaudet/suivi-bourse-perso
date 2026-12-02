@@ -73,7 +73,7 @@ Les pages « Imports » et historique d'une ligne restent des pages de consultat
 - RG-49 — « Annuler » ou Échap (une ou plusieurs fois) pendant le traitement : la boîte reste ouverte, l'action se poursuit et son résultat s'affiche.
 - RG-49 — Import de plus de 10 secondes : aucun message d'échec, la boîte attend la réponse.
 - RG-49 — Application figée : la boîte attend sans limite ; recharger la page permet d'en sortir.
-- RG-49 — Page rechargée ou quittée pendant le traitement : l'action peut aboutir quand même, sans message ; la page à jour montre le résultat.
+- RG-49 — Page rechargée ou quittée pendant le traitement : l'action peut aboutir quand même ; une page ouverte une fois l'action terminée montre le résultat, avec ou sans le message de succès selon le moment. Un message affiché est celui de l'action réellement aboutie.
 - RG-50 — Erreur interne, pour chacune des trois actions : boîte ouverte avec le message de RG-50, jamais la page d'erreur.
 - RG-45 — Nombres et avertissement (RG-34) : ceux du moment du clic sur « Supprimer ».
 - RG-45 — Import n'ayant créé aucune opération : nombres à 0.
@@ -96,6 +96,7 @@ Les pages « Imports » et historique d'une ligne restent des pages de consultat
 - RG-44 — Erreurs de saisie dans la boîte ; messages de succès toujours en bandeau.
 - RG-49 — Boîte impossible à fermer pendant le traitement, pour ne pas laisser croire à une annulation (EF-2).
 - RG-49 — Pas de délai maximal : un import lent mais réussi n'est jamais annoncé en panne (EF-1).
+- RG-49 — Page rechargée ou quittée pendant le traitement : message de succès affiché ou non selon le moment (E1).
 - RG-50 — Erreur interne affichée dans la boîte, qui reste ouverte (EF-3).
 - RG-45 — « Annuler » sélectionné à l'ouverture : la touche Entrée ne supprime rien.
 - RG-46, RG-47 — Champ sélectionné à l'ouverture.
@@ -127,3 +128,4 @@ Aucune.
 - 02/12/2026 — QT-1 : vérification automatique dans un navigateur, lancée à part ; vaut accord pour installer l'outil et créer la base `app_test_navigateur` (donneur d'ordre : « Auto, à part »).
 - 02/12/2026 — EF-7 classé niveau 2 : session expirée et fichier de plus de 2 Mo, page expirée seule ; au-delà de 8 Mo, RG-20 seul. Rien n'est importé dans les deux cas (RG-20, RG-44) (analyste).
 - 02/12/2026 — Proposition validée, choix par défaut compris, sans modification : « Valider » (donneur d'ordre).
+- 02/12/2026 — E1 (contrôle) classé niveau 2 : cas limite de RG-49 corrigé, le message de succès peut s'afficher après un rechargement pendant le traitement ; il est exact et aucune donnée n'est en jeu (analyste).
