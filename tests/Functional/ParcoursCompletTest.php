@@ -25,7 +25,8 @@ final class ParcoursCompletTest extends TestFonctionnel
         self::assertSame('—', $crawler->filter('#total-portefeuille td.performance')->text());
 
         $historique = $this->client->click($crawler->selectLink('NVIDIA Corp.')->link());
-        $formulaire = $historique->selectButton('Enregistrer')->form();
+        $boite = $this->client->submit($historique->selectButton('Saisir le ratio')->form(), []);
+        $formulaire = $boite->selectButton('Enregistrer')->form();
         $formulaire[$formulaire->getName().'[ratio]'] = '10';
         $this->client->submit($formulaire);
         $historique = $this->client->followRedirect();

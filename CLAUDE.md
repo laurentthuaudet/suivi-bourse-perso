@@ -91,6 +91,7 @@ Dans le doute entre 1 et 2, c'est 1. Aucun autre agent ne tranche le fonctionnel
 - [ ] Toutes les tâches de `tasks.md` cochées
 - [ ] Aucun écart fonctionnel ouvert
 - [ ] `composer quality` vert (voir ci-dessous) et `openspec validate --all --strict` vert
+- [ ] `composer test:navigateur` vert si le changement touche les boîtes de dialogue, `assets/`, `importmap.php` ou une page qui en ouvre une
 - [ ] `controle.md` au verdict CONFORME
 - [ ] Migrations Doctrine générées et réversibles si le schéma change
 - [ ] Recette métier acceptée par le donneur d'ordre (si le changement est visible à l'écran)
@@ -113,6 +114,8 @@ Elle enchaîne, et chaque étape peut être lancée seule :
 | `composer cs` | PHP-CS-Fixer en lecture seule (`@Symfony`, `@PHP8x5Migration`, `declare(strict_types=1)` obligatoire) — corriger avec `composer cs:fix` |
 | `composer phpstan` | PHPStan **niveau max** + extensions Symfony, Doctrine, PHPUnit |
 | `composer test` | PHPUnit 13 — échoue sur toute dépréciation, notice ou warning |
+
+`composer test:navigateur` lance à part, dans un vrai Chrome (Symfony Panther, base `app_test_navigateur`), les tests de `tests/Navigateur/` ; il n'est pas compris dans `composer quality`. Le pilote Chrome est installé par `vendor/bin/bdi detect drivers` (dossier `drivers/`, non versionné) et se remet à niveau après une mise à jour majeure de Chrome.
 
 Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, de cast ou de `@var` pour faire taire une erreur.
 
@@ -147,7 +150,7 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
 - PostgreSQL 18 local (service Windows `postgresql-x64-18`, port 5432), client : `C:\Program Files\PostgreSQL\18\bin\psql.exe`.
 - Bases : `app` (dev) et `app_test` (test, suffixe ajouté automatiquement par `config/packages/doctrine.yaml`). Rôle `app` avec droit `CREATEDB`.
 - Identifiants réels uniquement dans des fichiers non versionnés : `.env.local` (dev) **et** `.env.test.local` (l'environnement de test ne lit pas `.env.local`). Ne jamais afficher ni commiter leur contenu.
-- Après un `git pull` ou un changement de branche : `php bin/console doctrine:migrations:migrate -n` puis la même commande avec `--env=test`.
+- Après un `git pull` ou un changement de branche : `php bin/console doctrine:migrations:migrate -n` puis la même commande avec `--env=test`, et une troisième avec `--env=test` et `TEST_TOKEN=_navigateur` (base `app_test_navigateur` des tests navigateur, créée une seule fois).
 
 ## Conventions Symfony
 

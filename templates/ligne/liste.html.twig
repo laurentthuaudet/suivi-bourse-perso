@@ -4,10 +4,7 @@
     <h1>Performance des lignes</h1>
 
     <div class="actions">
-        {{ form_start(formulaire_import, {attr: {id: 'formulaire-import'}}) }}
-            {{ form_row(formulaire_import.fichier) }}
-            {{ form_row(formulaire_import.importer) }}
-        {{ form_end(formulaire_import) }}
+        {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer'}) }}
 
         {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
             {{ form_row(formulaire_actualisation.actualiser) }}

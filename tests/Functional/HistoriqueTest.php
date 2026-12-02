@@ -259,9 +259,9 @@ final class HistoriqueTest extends TestFonctionnel
     #[TestDox('RG-24 — Formulaire du ratio : champ « Nombre d\'actions obtenues pour 1 action » et bouton « Enregistrer »')]
     public function testRG24Formulaire(): void
     {
-        [$ligne] = $this->nvidia('10');
+        [$ligne, $division] = $this->nvidia('10');
 
-        $crawler = $this->historique($ligne);
+        $crawler = $this->boiteRatio($ligne, $division);
 
         self::assertSame('Nombre d\'actions obtenues pour 1 action', $crawler->filter('.formulaire-ratio label')->text());
         self::assertSame('10', $crawler->filter('.formulaire-ratio input[type=text]')->attr('value'));
@@ -403,7 +403,7 @@ final class HistoriqueTest extends TestFonctionnel
     public function testRG37RatioSurLigneSupprimee(): void
     {
         [$ligne, $division] = $this->nvidia('10');
-        $formulaire = $this->historique($ligne)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
+        $formulaire = $this->boiteRatio($ligne, $division)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
         $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = '5';
         $this->supprimerImport($this->dernierImport());
 
@@ -440,7 +440,7 @@ final class HistoriqueTest extends TestFonctionnel
         $division = F::division($ligne, '2024-06-10', null, $importDivision);
         $this->enregistrer($ligne, [F::achat($ligne, '2023-01-10', '5', '-925.30', $importAchat), $autreDivision, $division]);
         $idLigne = $ligne->getId();
-        $formulaire = $this->historique($ligne)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
+        $formulaire = $this->boiteRatio($ligne, $division)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
         $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = '10';
         $this->supprimerImport($importDivision);
 
@@ -475,9 +475,17 @@ final class HistoriqueTest extends TestFonctionnel
         return $crawler;
     }
 
+    private function boiteRatio(Ligne $ligne, Operation $division): Crawler
+    {
+        $crawler = $this->client->request('GET', \sprintf('/ligne/%d/division/%d', $ligne->getId(), $division->getId()));
+        self::assertResponseIsSuccessful();
+
+        return $crawler;
+    }
+
     private function saisirRatio(Ligne $ligne, Operation $division, string $saisie, bool $suivreRedirection = true): Crawler
     {
-        $crawler = $this->historique($ligne);
+        $crawler = $this->boiteRatio($ligne, $division);
         $formulaire = $crawler->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
         $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = $saisie;
         $crawler = $this->client->submit($formulaire);

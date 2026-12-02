@@ -1,0 +1,19 @@
+{#
+    Gabarit commun des boîtes de dialogue (RG-41) : la même adresse sert la boîte et la page de secours (RG-43).
+    Une boîte = une route GET, une route POST et un gabarit qui étend celui-ci (blocs « titre », « contenu », « actions »).
+    Variable attendue : « retour », adresse de la page d'origine (bouton « Annuler » de la page de secours).
+#}
+{% extends 'base.html.twig' %}
+
+{% block title %}{% block titre %}{% endblock %}{% endblock %}
+
+{% block body %}
+    <turbo-frame id="boite" target="_top">
+        <h1 id="boite-titre">{{ block('titre') }}</h1>
+        {% block cadre %}
+            <div class="boite-contenu">{% block contenu %}{% endblock %}</div>
+            <div class="boite-actions">{% block actions %}{% endblock %}</div>
+        {% endblock %}
+        <form id="formulaire-annulation" method="get" action="{{ retour }}" data-boite-annuler></form>
+    </turbo-frame>
+{% endblock %}

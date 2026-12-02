@@ -26,7 +26,7 @@ final class ImportsController extends AbstractController
     }
 
     /**
-     * Confirmation, sans aucun effet (RG-31, RG-34, RG-35).
+     * Confirmation dans une boîte de dialogue ou sur la page de secours, sans aucun effet (RG-31, RG-34, RG-35, RG-43, RG-45).
      */
     #[Route('/imports/{id}/suppression', name: 'import_suppression_confirmation', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function confirmation(
@@ -45,6 +45,7 @@ final class ImportsController extends AbstractController
         $nbOperations = $operations->nombreDeLImport($import);
 
         return $this->render('imports/confirmation.html.twig', [
+            'retour' => $this->generateUrl('imports_liste'),
             'import' => $import,
             'nb_operations' => $nbOperations,
             'nb_ratios' => $operations->nombreRatiosDeLImport($import),

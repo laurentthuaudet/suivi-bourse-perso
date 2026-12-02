@@ -44,3 +44,70 @@ th, td {
 .message-succes { background: #e3f9e5; }
 .message-avertissement { background: #fff3c4; }
 .message-erreur { background: #ffe3e3; }
+
+/* Boîte de dialogue commune (RG-41) : hauteur bornée à la fenêtre, contenu défilant, boutons toujours accessibles. */
+dialog[data-controller="boite"] {
+    box-sizing: border-box;
+    width: min(36rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    padding: 1.2rem 1.5rem;
+    border: 1px solid #9fb3c8;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+dialog[data-controller="boite"][open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog[data-controller="boite"]::backdrop {
+    background: rgba(31, 41, 51, .55);
+}
+
+dialog[data-controller="boite"] turbo-frame#boite {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-wrap: anywhere;
+}
+
+dialog[data-controller="boite"] turbo-frame#boite[inert] {
+    opacity: .55;
+}
+
+.boite-formulaire {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.boite-contenu {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.boite-actions {
+    display: flex;
+    gap: .8rem;
+    margin-top: 1rem;
+}
+
+.boite-actions form {
+    margin: 0;
+}
+
+.boite-message:empty {
+    display: none;
+}
+
+.boite-message {
+    margin: 0 0 .6rem;
+    font-weight: bold;
+}
+
+/* Page de secours (RG-43) : le même contenu, sans boîte. */
+body > turbo-frame#boite {
+    display: block;
+    max-width: 36rem;
+}

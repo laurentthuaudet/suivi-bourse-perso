@@ -159,13 +159,14 @@ final class ImportTest extends TestFonctionnel
     #[TestDox('RG-20 — Envoi refusé par PHP (taille au-delà de upload_max_filesize) : message de RG-20')]
     public function testRG20EnvoiRefuseParPhp(): void
     {
-        $crawler = $this->client->request('GET', '/');
+        $crawler = $this->client->request('GET', '/import');
         $formulaire = $crawler->filter('#formulaire-import')->form();
         $fichier = new \Symfony\Component\HttpFoundation\File\UploadedFile(Classeur::operations([Jeu::operations()[1]]), 'export.xlsx', null, \UPLOAD_ERR_INI_SIZE, true);
 
         $this->client->request('POST', '/import', $formulaire->getPhpValues(), ['import' => ['fichier' => $fichier]]);
 
-        self::assertSame([ImportRefuse::FICHIER_TROP_VOLUMINEUX], self::messages($this->client->followRedirect()));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame([ImportRefuse::FICHIER_TROP_VOLUMINEUX], self::messages($this->client->getCrawler()));
         self::assertSame(0, $this->nombreOperations());
     }
 
@@ -183,9 +184,9 @@ final class ImportTest extends TestFonctionnel
     #[TestDox('RG-22 — Import sans fichier : « Choisissez un fichier à importer. », aucune opération enregistrée')]
     public function testRG22ImportSansFichier(): void
     {
-        $crawler = $this->client->request('GET', '/');
+        $crawler = $this->client->request('GET', '/import');
         $this->client->submit($crawler->filter('#formulaire-import')->form());
-        $crawler = $this->client->followRedirect();
+        $crawler = $this->resultatDeLImport();
 
         self::assertSame(['Choisissez un fichier à importer.'], self::messages($crawler));
         self::assertSame(0, $this->nombreOperations());
@@ -269,6 +270,8 @@ final class ImportTest extends TestFonctionnel
         $crawler = $this->importer(Classeur::titres([Jeu::titres()[0], Classeur::titre('', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'Dividende en espèces', 10)]));
 
         self::assertSame(['Import refusé : ligne 3 du fichier, date manquante ou illisible. Aucune opération n\'a été importée.'], self::messages($crawler));
+        $crawler = $this->client->request('GET', '/');
+
         self::assertSame('Aucune ligne. Importez un export de votre courtier.', $crawler->filter('#aucune-ligne')->text());
     }
 

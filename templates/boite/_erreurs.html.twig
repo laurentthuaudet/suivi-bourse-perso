@@ -1,0 +1,6 @@
+{# Erreurs de la saisie, dans la boîte (RG-44). Variable : erreurs (liste de messages). #}
+<div id="erreurs" class="boite-erreurs">
+    {% for erreur in erreurs %}
+        <p class="message message-erreur">{{ erreur }}</p>
+    {% endfor %}
+</div>

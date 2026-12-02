@@ -56,5 +56,7 @@ final class ImportType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefault('csrf_message', PageExpiree::MESSAGE);
+        // Envoi au-delà de post_max_size : PHP vide la requête, le message de RG-20 est seul (RG-20, RG-44).
+        $resolver->setDefault('upload_max_size_message', static fn (): string => ImportRefuse::FICHIER_TROP_VOLUMINEUX);
     }
 }

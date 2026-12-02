@@ -40,15 +40,29 @@ abstract class TestFonctionnel extends WebTestCase
 
     protected function importer(string $chemin): Crawler
     {
-        $crawler = $this->client->request('GET', '/');
+        $crawler = $this->client->request('GET', '/import');
         $formulaire = $crawler->filter('#formulaire-import')->form();
         $champ = $formulaire['import[fichier]'];
         self::assertInstanceOf(\Symfony\Component\DomCrawler\Field\FileFormField::class, $champ);
         $champ->upload($chemin);
         $this->client->submit($formulaire);
-        self::assertResponseRedirects('/');
 
-        return $this->client->followRedirect();
+        return $this->resultatDeLImport();
+    }
+
+    /**
+     * Import accepté : redirection vers la liste des lignes, à jour. Import refusé : la boîte reste ouverte (422) avec ses messages.
+     */
+    protected function resultatDeLImport(): Crawler
+    {
+        if ($this->client->getResponse()->isRedirect()) {
+            self::assertResponseRedirects('/');
+
+            return $this->client->followRedirect();
+        }
+        self::assertResponseStatusCodeSame(422);
+
+        return $this->client->getCrawler();
     }
 
     /**
@@ -73,7 +87,7 @@ abstract class TestFonctionnel extends WebTestCase
      */
     protected static function messages(Crawler $crawler): array
     {
-        return $crawler->filter('#messages p')->each(static fn (Crawler $p): string => $p->text());
+        return $crawler->filter('#messages p, #erreurs p')->each(static fn (Crawler $p): string => $p->text());
     }
 
     /**

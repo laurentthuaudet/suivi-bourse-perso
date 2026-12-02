@@ -9,17 +9,25 @@
          failOnWarning="true"
          bootstrap="tests/bootstrap.php"
          cacheDirectory=".phpunit.cache"
+         defaultTestSuite="Project Test Suite"
 >
     <php>
         <ini name="display_errors" value="1" />
         <ini name="error_reporting" value="-1" />
         <server name="APP_ENV" value="test" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
+        <!-- Environnement du serveur lancé par Panther : jamais autre chose que « test » (jamais les vraies données) -->
+        <server name="PANTHER_APP_ENV" value="test" force="true" />
     </php>
 
     <testsuites>
         <testsuite name="Project Test Suite">
             <directory>tests</directory>
+            <exclude>tests/Navigateur</exclude>
+        </testsuite>
+        <!-- Lancée à part par « composer test:navigateur » : pilote un vrai Chrome (base app_test_navigateur) -->
+        <testsuite name="navigateur">
+            <directory>tests/Navigateur</directory>
         </testsuite>
     </testsuites>
 

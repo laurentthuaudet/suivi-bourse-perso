@@ -140,3 +140,10 @@ Si l'utilisateur enregistre le ratio d'une division d'actions qui n'existe plus 
 #### Scenario: Ratio saisi après la suppression de l'import
 - **WHEN** l'import de la division de NVIDIA Corp. a été supprimé, la ligne est conservée et l'utilisateur enregistre le ratio 10 depuis une page restée ouverte
 - **THEN** l'historique de NVIDIA Corp. est affiché avec le message « Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré. »
+
+### Requirement: RG-47 Ratio saisi dans une boîte de dialogue
+Dans l'historique d'une ligne, chaque division d'actions SHALL avoir un bouton « Saisir le ratio » si son ratio manque, « Modifier le ratio » sinon. Il ouvre une boîte de dialogue (RG-41) intitulée « Ratio de la division du <date> », avec le champ de RG-24, prérempli du ratio actuel, et le bouton « Enregistrer ».
+
+#### Scenario: Modifier un ratio
+- **WHEN** la division du 10/06/2024 de NVIDIA Corp. a le ratio 10 et l'utilisateur clique sur « Modifier le ratio »
+- **THEN** la boîte de dialogue « Ratio de la division du 10/06/2024 » s'affiche avec la valeur 10 dans le champ « Nombre d'actions obtenues pour 1 action »

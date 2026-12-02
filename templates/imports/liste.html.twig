@@ -29,7 +29,7 @@
                         <td class="export">{{ import.type.libelle }}</td>
                         <td class="nombre importees">{{ import.nbImportees }}</td>
                         <td class="nombre ignorees">{{ import.nbIgnorees }}</td>
-                        <td><form method="get" action="{{ path('import_suppression_confirmation', {id: import.id}) }}"><button type="submit" class="supprimer">Supprimer</button></form></td>
+                        <td>{{ include('boite/_ouvrir.html.twig', {url: path('import_suppression_confirmation', {id: import.id}), libelle: 'Supprimer', classe: 'supprimer'}) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>

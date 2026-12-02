@@ -32,3 +32,6 @@ Thumbs.db
 # Réglages Claude Code propres à chaque poste (les agents et skills de .claude/ sont versionnés)
 /.claude/settings.local.json
 ###< projet ###
+
+# Pilote Chrome des tests navigateur (bdi)
+/drivers/

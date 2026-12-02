@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Form;
+
+use Symfony\Component\Form\Form;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Security\Csrf\CsrfToken;
+
+/**
+ * Erreurs d'un formulaire affiché dans une boîte de dialogue (RG-44).
+ */
+final class ErreursFormulaire
+{
+    /**
+     * Page expirée : seul ce message est affiché, sans les autres erreurs de la saisie (RG-22, RG-44).
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $formulaire formulaire racine, après handleRequest()
+     */
+    public static function isolerLaPageExpiree(FormInterface $formulaire): void
+    {
+        if (!$formulaire instanceof Form) {
+            return;
+        }
+
+        foreach ($formulaire->getErrors() as $erreur) {
+            if ($erreur->getCause() instanceof CsrfToken) {
+                $formulaire->clearErrors(true);
+                $formulaire->addError($erreur);
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Messages à afficher, dans l'ordre des champs.
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $formulaire
+     *
+     * @return list<string>
+     */
+    public static function messages(FormInterface $formulaire): array
+    {
+        $messages = [];
+        foreach ($formulaire->getErrors(true) as $erreur) {
+            $messages[] = $erreur->getMessage();
+        }
+
+        return $messages;
+    }
+}
