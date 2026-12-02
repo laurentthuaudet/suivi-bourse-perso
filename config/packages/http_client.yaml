@@ -1,0 +1,23 @@
+framework:
+    http_client:
+        max_host_connections: 4
+        scoped_clients:
+            # Cours des actions (RG-16, D5) : API non officielle de Yahoo Finance.
+            yahoo.client:
+                base_uri: 'https://query1.finance.yahoo.com'
+                timeout: 10
+                headers:
+                    User-Agent: 'Mozilla/5.0 (compatible; suivi-portefeuille)'
+                    Accept: 'application/json'
+            # Taux de change de référence de la BCE (RG-07, RG-18, D6).
+            bce.client:
+                base_uri: 'https://data-api.ecb.europa.eu'
+                timeout: 10
+                headers:
+                    Accept: 'text/csv'
+
+when@test:
+    framework:
+        http_client:
+            # Aucun appel réseau en test (D7) : toute requête oubliée fait échouer le test.
+            mock_response_factory: App\Tests\Double\ReseauInterdit

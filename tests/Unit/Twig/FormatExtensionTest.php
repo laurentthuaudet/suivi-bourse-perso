@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Twig;
+
+use App\Tests\Support\Fabrique;
+use App\Twig\FormatExtension;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+
+final class FormatExtensionTest extends TestCase
+{
+    #[TestDox('RG-12 / RG-13 — Performance en pourcentage à 2 décimales, signe moins pour une perte, « — » si non calculable')]
+    #[DataProvider('pourcentages')]
+    public function testRG12Pourcentage(?float $taux, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->pourcentage($taux));
+    }
+
+    /**
+     * @return iterable<string, array{?float, string}>
+     */
+    public static function pourcentages(): iterable
+    {
+        yield 'RG-12 — 10 %' => [0.1, '10,00 %'];
+        yield 'RG-12 — perte' => [-0.12345, '-12,35 %'];
+        yield 'RG-12 — milliers' => [12.5, '1 250,00 %'];
+        yield 'RG-13 — non calculable' => [null, '—'];
+    }
+
+    #[TestDox('RG-11 / RG-23 — Montants en euros à 2 décimales, milliers séparés par une espace')]
+    #[DataProvider('montants')]
+    public function testMontant(?string $montant, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->montant(null === $montant ? null : Fabrique::nombre($montant)));
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function montants(): iterable
+    {
+        yield 'milliers' => ['2400', '2 400,00 €'];
+        yield 'négatif' => ['-925.3', '-925,30 €'];
+        yield 'zéro' => ['0', '0,00 €'];
+        yield 'million' => ['1234567.891', '1 234 567,89 €'];
+        yield 'vide' => [null, ''];
+    }
+
+    #[TestDox('RG-09 / RG-25 — Quantités et ratios sans zéros inutiles, virgule décimale')]
+    #[DataProvider('nombres')]
+    public function testNombre(string $nombre, int $decimalesMin, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->nombre(Fabrique::nombre($nombre), $decimalesMin));
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string}>
+     */
+    public static function nombres(): iterable
+    {
+        yield 'entier' => ['50.000000', 0, '50'];
+        yield 'décimal' => ['1.500000', 0, '1,5'];
+        yield 'cours à 2 décimales' => ['200.000000', 2, '200,00'];
+        yield 'négatif' => ['-30.000000', 0, '-30'];
+        yield 'milliers' => ['12345.5', 0, '12 345,5'];
+    }
+}

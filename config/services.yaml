@@ -21,3 +21,17 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+
+        # Doublures des sources en ligne (D7) : aucun appel réseau en test.
+        App\Tests\Double\:
+            resource: '../tests/Double/'
+            public: true
+
+        App\Change\FournisseurTauxChange: '@App\Tests\Double\TauxChangeEnMemoire'
+        App\Cours\FournisseurCours: '@App\Tests\Double\CoursEnMemoire'

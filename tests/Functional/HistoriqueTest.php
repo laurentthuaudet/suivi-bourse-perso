@@ -1,0 +1,441 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\Entity\Ligne;
+use App\Entity\Operation;
+use App\Form\PageExpiree;
+use App\Form\RatioDivisionType;
+use App\Tests\Support\Fabrique as F;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Component\DomCrawler\Crawler;
+
+final class HistoriqueTest extends TestFonctionnel
+{
+    #[TestDox('RG-14 — Historique de Sanofi : transfert du 05/01/2021, dividende du 10/05/2022, vente du 01/03/2024')]
+    public function testRG14HistoriqueLigneSoldee(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578');
+        $import = self::nouvelImport();
+        // Enregistrées dans le désordre : l'historique est trié par date.
+        $this->enregistrer($ligne, [
+            F::vente($ligne, '2024-03-01', '30', '2696.50', $import),
+            F::transfert($ligne, '2021-01-05', '30', '-2400.00', $import),
+            F::dividende($ligne, '2022-05-10', '100.80', $import),
+        ]);
+
+        $elements = self::elements($this->historique($ligne));
+
+        self::assertSame([
+            ['05/01/2021', 'Transfert entrant', '30', '10,00 EUR', '-2 400,00 €'],
+            ['10/05/2022', 'Dividende', '', '', '100,80 €'],
+            ['01/03/2024', 'Vente', '-30', '10,00 EUR', '2 696,50 €'],
+        ], $elements);
+    }
+
+    #[TestDox('RG-14 — À date égale, ordre du fichier')]
+    public function testRG14DateEgaleOrdreDuFichier(): void
+    {
+        $ligne = F::ligne();
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2025-03-03', '10', '-1000', $import),
+            F::vente($ligne, '2025-03-03', '4', '420', $import),
+            F::achat($ligne, '2025-01-01', '1', '-90', $import),
+        ]);
+
+        self::assertSame(['Achat', 'Achat', 'Vente'], array_column(self::elements($this->historique($ligne)), 1));
+    }
+
+    #[TestDox('RG-14 — Ligne détenue valorisée : « Valeur actuelle » en dernière position')]
+    public function testRG14ValeurActuelleEnDernier(): void
+    {
+        $ligne = F::ligne(coursEur: '120', coursDate: '2026-11-30');
+        $this->enregistrer($ligne, [F::achat($ligne, '2025-01-01', '2', '-200', self::nouvelImport())]);
+
+        $derniere = array_last(self::elements($this->historique($ligne)));
+
+        self::assertSame(['30/11/2026', 'Valeur actuelle', '2', '120,00 EUR', '240,00 €'], $derniere);
+    }
+
+    #[TestDox('RG-14 — Ligne « Valeur actuelle » : quantité détenue, cours en euros converti (hors euro) et montant')]
+    public function testRG14ValeurActuelleCoursConverti(): void
+    {
+        $ligne = F::ligne('NVIDIA Corp.', 'US67066G1040');
+        $ligne->enregistrerCours(F::nombre('162'), new \DateTimeImmutable('2026-11-30'), F::nombre('180'), 'USD', F::nombre('1.11111111'));
+        $this->enregistrer($ligne, [F::achat($ligne, '2025-01-01', '5', '-800', self::nouvelImport())]);
+
+        $derniere = array_last(self::elements($this->historique($ligne)));
+
+        self::assertSame(['30/11/2026', 'Valeur actuelle', '5', '162,00 EUR', '810,00 €'], $derniere);
+    }
+
+    #[TestDox('RG-14 — Ligne détenue sans valeur actuelle (aucun cours, ou division sans ratio) : pas de ligne « Valeur actuelle »')]
+    public function testRG14SansValeurActuelle(): void
+    {
+        $sansCours = F::ligne('Sans cours', 'FR0000000011');
+        $this->enregistrer($sansCours, [F::achat($sansCours, '2025-01-01', '2', '-200', self::nouvelImport())]);
+        [$divisionSansRatio] = $this->nvidia(null);
+
+        foreach ([$sansCours, $divisionSansRatio] as $ligne) {
+            self::assertNotContains('Valeur actuelle', array_column(self::elements($this->historique($ligne)), 1));
+        }
+    }
+
+    #[TestDox('RG-25 — Vente de 30 actions : quantité « -30 » ; achat et transfert entrant : quantité positive')]
+    public function testRG25QuantitesSignees(): void
+    {
+        $ligne = F::ligne();
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::transfert($ligne, '2021-01-05', '20', '-1600', $import),
+            F::achat($ligne, '2022-01-05', '10', '-900', $import),
+            F::vente($ligne, '2024-03-01', '30', '2700', $import),
+        ]);
+
+        self::assertSame(['20', '10', '-30'], array_column(self::elements($this->historique($ligne)), 2));
+    }
+
+    #[TestDox('RG-25 — Division renseignée (ratio 10) : « Division d\'actions (ratio 10) », sans quantité, cours ni montant')]
+    public function testRG25DivisionRenseignee(): void
+    {
+        [$ligne] = $this->nvidia('10');
+
+        $division = self::elements($this->historique($ligne))[1];
+
+        self::assertSame(['10/06/2024', 'Division d\'actions (ratio 10)', '', '', ''], $division);
+    }
+
+    #[TestDox('RG-25 — Division sans ratio et ratio décimal')]
+    #[DataProvider('libellesDivision')]
+    public function testRG25LibellesDivision(?string $ratio, string $libelle): void
+    {
+        [$ligne] = $this->nvidia($ratio);
+
+        self::assertSame($libelle, self::elements($this->historique($ligne))[1][1]);
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function libellesDivision(): iterable
+    {
+        yield 'RG-25 — division sans ratio' => [null, 'Division d\'actions (ratio à renseigner)'];
+        yield 'RG-25 — ratio décimal avec la virgule' => ['0.5', 'Division d\'actions (ratio 0,5)'];
+    }
+
+    #[TestDox('RG-25 — Libellés « Achat », « Vente », « Dividende » ; dividende sans quantité ni cours')]
+    public function testRG25Libelles(): void
+    {
+        $ligne = F::ligne();
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2024-01-01', '2', '-200', $import),
+            F::dividende($ligne, '2024-05-01', '3.10', $import),
+            F::vente($ligne, '2024-06-01', '2', '230', $import),
+        ]);
+
+        self::assertSame([
+            ['01/01/2024', 'Achat', '2', '10,00 EUR', '-200,00 €'],
+            ['01/05/2024', 'Dividende', '', '', '3,10 €'],
+            ['01/06/2024', 'Vente', '-2', '10,00 EUR', '230,00 €'],
+        ], self::elements($this->historique($ligne)));
+    }
+
+    #[TestDox('RG-24 — Ratio de regroupement 0,5 : « Ratio de division enregistré. », quantité avant la division × 0,5')]
+    public function testRG24RatioDeRegroupement(): void
+    {
+        [$ligne, $division] = $this->nvidia(null, quantite: '6');
+
+        $crawler = $this->saisirRatio($ligne, $division, '0,5');
+
+        self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
+        self::assertStringContainsString('Quantité détenue : 3 —', $crawler->filter('#resume')->text());
+        self::assertSame('0.500000', $this->rafraichir($division)->ratioDivision()?->value);
+    }
+
+    #[TestDox('RG-24 — Ratio nul : « Le ratio doit être un nombre strictement positif. », ratio précédent conservé')]
+    public function testRG24RatioNul(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+
+        $this->saisirRatio($ligne, $division, '0', suivreRedirection: false);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.formulaire-ratio', RatioDivisionType::RATIO_INVALIDE);
+        self::assertSame('10.000000', $this->rafraichir($division)->ratioDivision()?->value);
+    }
+
+    #[TestDox('RG-24 — Ratio « abc » ou négatif : message d\'erreur, ratio précédent conservé')]
+    #[DataProvider('ratiosInvalides')]
+    public function testRG24RatioInvalide(string $saisie): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+
+        $this->saisirRatio($ligne, $division, $saisie, suivreRedirection: false);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.formulaire-ratio', RatioDivisionType::RATIO_INVALIDE);
+        self::assertSame('10.000000', $this->rafraichir($division)->ratioDivision()?->value);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function ratiosInvalides(): iterable
+    {
+        yield 'RG-24 — « abc »' => ['abc'];
+        yield 'RG-24 — négatif' => ['-2'];
+    }
+
+    #[TestDox('RG-24 — Ratio décimal saisi avec une virgule ou un point : accepté')]
+    #[DataProvider('ratiosDecimaux')]
+    public function testRG24RatioDecimal(string $saisie): void
+    {
+        [$ligne, $division] = $this->nvidia(null, quantite: '6');
+
+        $crawler = $this->saisirRatio($ligne, $division, $saisie);
+
+        self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
+        self::assertSame('1.500000', $this->rafraichir($division)->ratioDivision()?->value);
+        self::assertStringContainsString('Quantité détenue : 9 —', $crawler->filter('#resume')->text());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function ratiosDecimaux(): iterable
+    {
+        yield 'RG-24 — virgule' => ['1,5'];
+        yield 'RG-24 — point' => ['1.5'];
+    }
+
+    #[TestDox('RG-24 — Ratio égal à 1 : accepté, quantité inchangée')]
+    public function testRG24RatioUn(): void
+    {
+        [$ligne, $division] = $this->nvidia(null);
+
+        $crawler = $this->saisirRatio($ligne, $division, '1');
+
+        self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
+        self::assertStringContainsString('Quantité détenue : 5 —', $crawler->filter('#resume')->text());
+    }
+
+    #[TestDox('RG-24 — Champ vidé puis « Enregistrer » : ratio effacé, « (division à renseigner) » et « — »')]
+    public function testRG24RatioEfface(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+
+        $this->saisirRatio($ligne, $division, '');
+        $liste = $this->client->request('GET', '/');
+
+        self::assertNull($this->rafraichir($division)->ratioDivision());
+        self::assertSame('5 (division à renseigner)', self::cellule($liste, 'US67066G1040', 'quantite'));
+        self::assertSame('—', self::cellule($liste, 'US67066G1040', 'performance'));
+    }
+
+    #[TestDox('RG-24 — Ratio modifié : quantité, valeur actuelle et performances recalculées à l\'affichage suivant')]
+    public function testRG24RatioModifie(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+        $avant = $this->client->request('GET', '/');
+        self::assertSame('50', self::cellule($avant, 'US67066G1040', 'quantite'));
+        $performanceAvant = self::cellule($avant, 'US67066G1040', 'performance');
+
+        $this->saisirRatio($ligne, $division, '20');
+        $apres = $this->client->request('GET', '/');
+
+        self::assertSame('100', self::cellule($apres, 'US67066G1040', 'quantite'));
+        self::assertSame('15 000,00 €', self::cellule($apres, 'US67066G1040', 'valeur-actuelle'));
+        self::assertNotSame($performanceAvant, self::cellule($apres, 'US67066G1040', 'performance'));
+        self::assertNotSame($performanceAvant, $apres->filter('#total-portefeuille td.performance')->text());
+    }
+
+    #[TestDox('RG-24 — Formulaire du ratio : champ « Nombre d\'actions obtenues pour 1 action » et bouton « Enregistrer »')]
+    public function testRG24Formulaire(): void
+    {
+        [$ligne] = $this->nvidia('10');
+
+        $crawler = $this->historique($ligne);
+
+        self::assertSame('Nombre d\'actions obtenues pour 1 action', $crawler->filter('.formulaire-ratio label')->text());
+        self::assertSame('10', $crawler->filter('.formulaire-ratio input[type=text]')->attr('value'));
+        self::assertCount(1, $crawler->selectButton('Enregistrer'));
+    }
+
+    #[TestDox('RG-24 — Ratio qui vaut 0 une fois arrondi à 6 décimales (0,0000001) : refusé, ratio précédent conservé')]
+    public function testRG24RatioArrondiAZero(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+
+        $this->saisirRatio($ligne, $division, '0,0000001', suivreRedirection: false);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.formulaire-ratio', RatioDivisionType::RATIO_INVALIDE);
+        self::assertSame('10.000000', $this->rafraichir($division)->ratioDivision()?->value);
+    }
+
+    #[TestDox('RG-24 — Ratio de 0,000001 accepté ; ratio à plus de 6 décimales arrondi (1,23456789 → 1,234568)')]
+    public function testRG24RatioSixDecimales(): void
+    {
+        [$ligne, $division] = $this->nvidia(null);
+
+        $this->saisirRatio($ligne, $division, '0,000001');
+        $minimal = $this->rafraichir($division)->ratioDivision();
+
+        $crawler = $this->saisirRatio($ligne, $division, '1,23456789');
+        $arrondi = $this->rafraichir($division)->ratioDivision();
+
+        self::assertSame('0.000001', $minimal?->value);
+        self::assertSame('1.234568', $arrondi?->value);
+        self::assertSame('Division d\'actions (ratio 1,234568)', self::elements($crawler)[1][1]);
+    }
+
+    #[TestDox('RG-24 — Formulaire du ratio envoyé après expiration de la session : ratio inchangé, « La page a expiré… »')]
+    public function testRG24PageExpiree(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+        $this->expirerLaPage();
+
+        $this->saisirRatio($ligne, $division, '20', suivreRedirection: false);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.formulaire-ratio', PageExpiree::MESSAGE);
+        self::assertSame('10.000000', $this->rafraichir($division)->ratioDivision()?->value);
+    }
+
+    #[TestDox('RG-28 — Résumé d\'une ligne soldée : « Sanofi », « FR0000120578 », « Soldée », quantité 0, performance de la ligne')]
+    public function testRG28ResumeLigneSoldee(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::transfert($ligne, '2021-01-05', '30', '-2400.00', $import),
+            F::dividende($ligne, '2022-05-10', '100.80', $import),
+            F::vente($ligne, '2024-03-01', '30', '2696.50', $import),
+        ]);
+
+        $resume = self::resume($this->historique($ligne));
+        $liste = $this->client->request('GET', '/');
+
+        self::assertSame(['Sanofi', 'FR0000120578', 'Soldée', '0', self::cellule($liste, 'FR0000120578', 'performance')], $resume);
+        self::assertMatchesRegularExpression('/^\d+,\d{2} %$/', $resume[4]);
+    }
+
+    #[TestDox('RG-28 — Résumé d\'une ligne détenue avec division sans ratio : « … (division à renseigner) » et « — »')]
+    public function testRG28ResumeDivisionSansRatio(): void
+    {
+        [$ligne] = $this->nvidia(null);
+
+        $resume = self::resume($this->historique($ligne));
+
+        self::assertSame('5 (division à renseigner)', $resume[3]);
+        self::assertSame('—', $resume[4]);
+    }
+
+    #[TestDox('RG-28 — Résumé d\'une ligne de moins d\'un an : performance atténuée')]
+    public function testRG28ResumeAttenue(): void
+    {
+        $ligne = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
+        $this->enregistrer($ligne, [F::achat($ligne, '2026-06-01', '2', '-1300', self::nouvelImport())]);
+
+        $performance = $this->historique($ligne)->filter('#resume .performance');
+
+        self::assertContains('attenuee', explode(' ', $performance->attr('class') ?? ''));
+        self::assertNull($performance->attr('title'));
+    }
+
+    #[TestDox('RG-28 — Résumé d\'une ligne détenue sans valeur actuelle : performance « — »')]
+    public function testRG28ResumeSansValeurActuelle(): void
+    {
+        $ligne = F::ligne('Sans cours', 'FR0000000011');
+        $this->enregistrer($ligne, [F::achat($ligne, '2025-01-01', '2', '-200', self::nouvelImport())]);
+
+        $resume = self::resume($this->historique($ligne));
+
+        self::assertSame(['Sans cours', 'FR0000000011', 'Détenue', '2', '—'], $resume);
+    }
+
+    /**
+     * @return list<string> instrument, ISIN, statut, quantité, performance
+     */
+    private static function resume(Crawler $crawler): array
+    {
+        return [
+            $crawler->filter('h1.instrument')->text(),
+            $crawler->filter('#resume .isin')->text(),
+            $crawler->filter('#resume .statut')->text(),
+            $crawler->filter('#resume .quantite')->text(),
+            $crawler->filter('#resume .performance')->text(),
+        ];
+    }
+
+    #[TestDox('RG-14 — Ligne inconnue : page introuvable')]
+    public function testRG14LigneInconnue(): void
+    {
+        $this->client->request('GET', '/ligne/999999');
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    private function historique(Ligne $ligne): Crawler
+    {
+        $crawler = $this->client->request('GET', '/ligne/'.$ligne->getId());
+        self::assertResponseIsSuccessful();
+
+        return $crawler;
+    }
+
+    private function saisirRatio(Ligne $ligne, Operation $division, string $saisie, bool $suivreRedirection = true): Crawler
+    {
+        $crawler = $this->historique($ligne);
+        $formulaire = $crawler->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
+        $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = $saisie;
+        $crawler = $this->client->submit($formulaire);
+        if (!$suivreRedirection) {
+            return $crawler;
+        }
+
+        self::assertResponseRedirects('/ligne/'.$ligne->getId());
+
+        return $this->client->followRedirect();
+    }
+
+    private function rafraichir(Operation $division): Operation
+    {
+        $operation = $this->entityManager()->find(Operation::class, $division->getId());
+        self::assertNotNull($operation);
+
+        return $operation;
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private static function elements(Crawler $crawler): array
+    {
+        return $crawler->filter('#historique tr.element')->each(static fn (Crawler $tr): array => [
+            $tr->filter('td.date')->text(),
+            $tr->filter('td.type .libelle')->text(),
+            $tr->filter('td.quantite')->text(),
+            $tr->filter('td.cours')->text(),
+            $tr->filter('td.montant')->text(),
+        ]);
+    }
+
+    /**
+     * @return array{Ligne, Operation}
+     */
+    private function nvidia(?string $ratio, string $quantite = '5'): array
+    {
+        $ligne = F::ligne('NVIDIA Corp.', 'US67066G1040', '150', '2026-11-28');
+        $import = self::nouvelImport();
+        $division = F::division($ligne, '2024-06-10', $ratio, $import);
+        $this->enregistrer($ligne, [F::achat($ligne, '2023-01-10', $quantite, '-925.30', $import), $division]);
+
+        return [$ligne, $division];
+    }
+}

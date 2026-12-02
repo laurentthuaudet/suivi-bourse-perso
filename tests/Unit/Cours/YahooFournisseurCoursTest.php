@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Cours;
+
+use App\Cours\CoursObtenu;
+use App\Cours\YahooFournisseurCours;
+use App\Entity\Ligne;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
+
+final class YahooFournisseurCoursTest extends TestCase
+{
+    private const string ISIN = 'FR0000120073';
+
+    #[TestDox('RG-16 — Symbole et place de cotation de l\'export convertis en symbole Yahoo')]
+    #[DataProvider('symboles')]
+    public function testRG16Ticker(?string $symbole, ?string $attendu): void
+    {
+        self::assertSame($attendu, YahooFournisseurCours::ticker($symbole));
+    }
+
+    /**
+     * @return iterable<string, array{?string, ?string}>
+     */
+    public static function symboles(): iterable
+    {
+        yield 'Paris' => ['AI:xpar', 'AI.PA'];
+        yield 'Nasdaq' => ['NVDA:xnas', 'NVDA'];
+        yield 'Xetra' => ['SAP:xetr', 'SAP.DE'];
+        yield 'place inconnue' => ['ABC:xzzz', null];
+        yield 'sans place' => ['ABC', null];
+        yield 'aucun symbole' => [null, null];
+    }
+
+    #[TestDox('RG-16 — Cours obtenu par symbole : valeur, devise de la réponse et date de la place')]
+    public function testRG16CoursParSymbole(): void
+    {
+        $client = new MockHttpClient([self::chart(200.5, 'USD', 'America/New_York', '2026-11-30 16:00:00')], 'https://yahoo.test');
+
+        $cours = self::coursDe($client, 'NVDA:xnas');
+
+        self::assertNotNull($cours);
+        self::assertSame('200.5', $cours->valeur->value);
+        self::assertSame('USD', $cours->devise);
+        self::assertSame('2026-11-30', $cours->date->format('Y-m-d'));
+    }
+
+    #[TestDox('RG-16 — Cours de Londres publié en pence ramené en livres')]
+    public function testRG16PenceEnLivres(): void
+    {
+        $client = new MockHttpClient([self::chart(1234.5, 'GBp', 'Europe/London', '2026-11-30 16:30:00')], 'https://yahoo.test');
+
+        $cours = self::coursDe($client, 'SHEL:xlon');
+
+        self::assertNotNull($cours);
+        self::assertSame('GBP', $cours->devise);
+        self::assertSame('12.345000', $cours->valeur->value);
+    }
+
+    #[TestDox('RG-16 — Place inconnue : secours par le code ISIN')]
+    public function testRG16SecoursParIsin(): void
+    {
+        $recherche = new JsonMockResponse(['quotes' => [['symbol' => 'FUND', 'quoteType' => 'MUTUALFUND'], ['symbol' => 'AI.PA', 'quoteType' => 'EQUITY']]]);
+        $chart = self::chart(180.0, 'EUR', 'Europe/Paris', '2026-11-30 17:35:00');
+        $client = new MockHttpClient([$recherche, $chart], 'https://yahoo.test');
+
+        $cours = self::coursDe($client, 'AI:xzzz');
+
+        self::assertNotNull($cours);
+        self::assertSame('EUR', $cours->devise);
+        self::assertStringContainsString('q='.self::ISIN, $recherche->getRequestUrl());
+        self::assertStringContainsString('/v8/finance/chart/AI.PA', $chart->getRequestUrl());
+    }
+
+    #[TestDox('RG-16 — Plusieurs lignes : requêtes lancées ensemble, un cours par code ISIN')]
+    public function testRG16PlusieursLignes(): void
+    {
+        $client = new MockHttpClient([
+            self::chart(200.5, 'USD', 'America/New_York', '2026-11-30 16:00:00'),
+            self::chart(180.0, 'EUR', 'Europe/Paris', '2026-11-30 17:35:00'),
+        ], 'https://yahoo.test');
+
+        $cours = new YahooFournisseurCours($client)->coursDes([
+            new Ligne('US67066G1040', 'NVIDIA Corp.', 'NVDA:xnas', new \DateTimeImmutable('2026-01-01')),
+            new Ligne(self::ISIN, 'Air Liquide SA', 'AI:xpar', new \DateTimeImmutable('2026-01-01')),
+        ]);
+
+        self::assertSame(['US67066G1040' => 'USD', self::ISIN => 'EUR'], array_map(static fn (CoursObtenu $c): string => $c->devise, $cours));
+        self::assertSame(2, $client->getRequestsCount());
+    }
+
+    #[TestDox('RG-17 — Source injoignable, action introuvable, HTTP 429 ou réponse illisible : cours indisponible')]
+    #[DataProvider('echecs')]
+    public function testRG17CoursIndisponible(MockResponse ...$reponses): void
+    {
+        $client = new MockHttpClient($reponses, 'https://yahoo.test');
+
+        self::assertNull(self::coursDe($client, 'NVDA:xnas'));
+    }
+
+    /**
+     * @return iterable<string, list<MockResponse>>
+     */
+    public static function echecs(): iterable
+    {
+        yield 'injoignable' => [new MockResponse('', ['error' => 'Connexion impossible']), new MockResponse('', ['error' => 'Connexion impossible'])];
+        yield 'symbole inconnu, ISIN introuvable' => [new JsonMockResponse(['chart' => ['result' => null, 'error' => ['code' => 'Not Found']]], ['http_code' => 404]), new JsonMockResponse(['quotes' => []])];
+        yield 'HTTP 429' => [new MockResponse('Too Many Requests', ['http_code' => 429]), new MockResponse('Too Many Requests', ['http_code' => 429])];
+        yield 'JSON tronqué' => [new MockResponse('{"chart": {"result": [{"meta"'), new MockResponse('{"quotes": [')];
+        yield 'prix absent' => [new JsonMockResponse(['chart' => ['result' => [['meta' => ['currency' => 'USD']]]]]), new JsonMockResponse(['quotes' => []])];
+    }
+
+    private static function coursDe(MockHttpClient $client, string $symbole): ?CoursObtenu
+    {
+        return new YahooFournisseurCours($client)->coursDes([new Ligne(self::ISIN, 'Action fictive', $symbole, new \DateTimeImmutable('2026-01-01'))])[self::ISIN] ?? null;
+    }
+
+    private static function chart(float $prix, string $devise, string $fuseau, string $heureLocale): JsonMockResponse
+    {
+        $horodatage = new \DateTimeImmutable($heureLocale, new \DateTimeZone($fuseau))->getTimestamp();
+
+        return new JsonMockResponse(['chart' => ['result' => [['meta' => [
+            'regularMarketPrice' => $prix,
+            'regularMarketTime' => $horodatage,
+            'currency' => $devise,
+            'exchangeTimezoneName' => $fuseau,
+        ]]], 'error' => null]]);
+    }
+}
