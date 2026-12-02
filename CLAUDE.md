@@ -144,6 +144,7 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
 
 - PHP 8.5 (NTS) installé via winget, Composer dans `%LOCALAPPDATA%\ComposerBin`, tous deux dans le PATH utilisateur (rouvrir le terminal après installation).
 - Pas de CLI Symfony : serveur de dev avec `php -S 127.0.0.1:8000 -t public`, commandes avec `php bin/console`.
+- Import de plusieurs fichiers, prérequis PHP du serveur : `output_buffering` actif (ou `display_startup_errors=Off`) et `max_file_uploads` à 16 au moins.
 - OpenSpec 2.x (CLI `openspec`, paquet npm `@fission-ai/openspec`), Node.js géré par fnm : charger l'environnement avant chaque appel, et couper la télémétrie :
   - Bash : `eval "$(fnm env --shell bash)" && export OPENSPEC_TELEMETRY=0`
   - PowerShell : `fnm env --shell powershell | Out-String | Invoke-Expression; $env:OPENSPEC_TELEMETRY='0'`
