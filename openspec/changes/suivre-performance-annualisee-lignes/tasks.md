@@ -22,7 +22,7 @@ Références : RG-01 à RG-26 (deltas `01-import-operations`, `02-performance-li
 - [x] 2.5 Repositories `LigneRepository`, `OperationRepository` (opérations triées par date, import, ligne du fichier ; `id_courtier` existants par lot ; comptage des opérations sur titres par clé date + ISIN + type + montant) (RG-04, RG-08, RG-14, D9)
 - [x] 2.6 Générer la migration (`doctrine:migrations:diff` / `make:migration`) ; relire le SQL (UNIQUE `isin`, UNIQUE `id_courtier`, FK, index) et le `down()` (D3)
 - [x] 2.7 `doctrine:migrations:migrate -n` en `--env=test`, puis `migrate prev` et re-migration pour prouver la réversibilité (D3)
-- [ ] 2.8 `doctrine:migrations:migrate -n` en dev (D3)
+- [x] 2.8 `doctrine:migrations:migrate -n` en dev (D3)
 
 ## 3. Import des opérations (01-import-operations)
 
