@@ -156,7 +156,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->cliquer('button.importer');
         $this->attendreBoiteOuverte();
 
-        self::assertSame('Importer un export', $this->elementBoite('h1')->getText());
+        self::assertSame('Importer des exports', $this->elementBoite('h1')->getText());
     }
 
     #[TestDox('RG-22, RG-44 — Import sans fichier : boîte ouverte avec « Choisissez un fichier à importer. », rien d\'enregistré (scénario)')]
@@ -214,8 +214,8 @@ final class ResultatDesActionsTest extends NavigateurTestCase
     }
 
     #[DataProvider('sessions')]
-    #[TestDox('RG-20, RG-44 — Envoi de plus de 8 Mo (limite totale du serveur) : message de RG-20 seul, dans la boîte (C14)')]
-    public function testRG20PlusDe8Mo(bool $expiree): void
+    #[TestDox('RG-56, RG-44 — Envoi de plus de 8 Mo (limite totale du serveur) : message de RG-56 seul, dans la boîte (C14)')]
+    public function testRG56PlusDe8Mo(bool $expiree): void
     {
         $b = $this->preparerBoite('import');
         $this->ouvrir($b);
@@ -226,8 +226,8 @@ final class ResultatDesActionsTest extends NavigateurTestCase
 
         $this->agir();
 
-        $this->attendre(fn (): bool => str_contains($this->texteErreurs(), ImportRefuse::FICHIER_TROP_VOLUMINEUX), 'Message de RG-20 absent de la boîte.');
-        self::assertSame(ImportRefuse::FICHIER_TROP_VOLUMINEUX, $this->texteErreurs());
+        $this->attendre(fn (): bool => str_contains($this->texteErreurs(), ImportRefuse::ENVOI_TROP_VOLUMINEUX), 'Message de RG-56 absent de la boîte.');
+        self::assertSame(ImportRefuse::ENVOI_TROP_VOLUMINEUX, $this->texteErreurs());
         self::assertTrue($this->boiteOuverte());
         self::assertSame(0, $this->nombreOperations());
     }

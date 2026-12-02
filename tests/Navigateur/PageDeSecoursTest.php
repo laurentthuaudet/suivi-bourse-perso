@@ -71,7 +71,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
 
         $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
         $this->attendre(fn (): bool => str_contains($this->texteErreursDeLaPage(), 'Choisissez un fichier à importer.'), 'Erreur absente de la page de secours.');
-        self::assertSame('Importer un export', $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite h1'))->getText());
+        self::assertSame('Importer des exports', $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite h1'))->getText());
 
         $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite input[type=file]'))->sendKeys($this->exportEuros());
         $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();

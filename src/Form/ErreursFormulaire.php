@@ -37,6 +37,20 @@ final class ErreursFormulaire
     }
 
     /**
+     * Efface les erreurs d'un champ, comme les messages anglais que le champ de fichiers ajoute lui-même (RG-20, RG-58).
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $champ
+     */
+    public static function effacerLesErreursDuChamp(FormInterface $champ): void
+    {
+        if ($champ instanceof Form) {
+            $champ->clearErrors();
+        }
+    }
+
+    /**
      * Messages à afficher, dans l'ordre des champs.
      *
      * @template T

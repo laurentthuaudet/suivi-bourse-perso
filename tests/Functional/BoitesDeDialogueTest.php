@@ -140,7 +140,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame(['Choisissez un fichier à importer.'], self::messages($refus));
-        self::assertSame('Importer un export', $refus->filter('#boite-titre')->text());
+        self::assertSame('Importer des exports', $refus->filter('#boite-titre')->text());
         self::assertSame(0, $this->nombreOperations());
 
         $resultat = $this->importer(Classeur::operations(Jeu::operations()));
@@ -191,7 +191,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
     public function testRG43DoubleEnvoiImport(): void
     {
         $formulaire = $this->client->request('GET', '/import')->selectButton('Importer')->form();
-        $champ = $formulaire['import[fichier]'];
+        $champ = $formulaire['import[fichiers][0]'];
         self::assertInstanceOf(\Symfony\Component\DomCrawler\Field\FileFormField::class, $champ);
         $champ->upload(Classeur::operations(Jeu::operations()));
 
@@ -326,13 +326,13 @@ final class BoitesDeDialogueTest extends TestFonctionnel
         $this->controlerBoutonImporter($this->client->request('GET', '/'));
     }
 
-    #[TestDox('RG-46 — Boîte : intitulée « Importer un export », champ « Export du courtier (.xlsx) » et bouton « Importer »')]
+    #[TestDox('RG-46 — Boîte : intitulée « Importer des exports », champ « Exports du courtier (.xlsx) » et bouton « Importer »')]
     public function testRG46Contenu(): void
     {
         $crawler = $this->client->request('GET', '/import');
 
-        self::assertSame('Importer un export', $crawler->filter('#boite-titre')->text());
-        self::assertSame('Export du courtier (.xlsx)', $crawler->filter('turbo-frame#boite label')->text());
+        self::assertSame('Importer des exports', $crawler->filter('#boite-titre')->text());
+        self::assertSame('Exports du courtier (.xlsx)', $crawler->filter('turbo-frame#boite label')->text());
         self::assertCount(1, $crawler->filter('turbo-frame#boite input[type=file]'));
         self::assertSame('Importer', $crawler->filter('turbo-frame#boite [data-boite-action]')->text());
     }
@@ -504,8 +504,8 @@ final class BoitesDeDialogueTest extends TestFonctionnel
     }
 
     #[DataProvider('sessions')]
-    #[TestDox('RG-20, RG-44 — Envoi de plus de 8 Mo (limite totale du serveur) : message de RG-20 seul, session expirée ou non (C14)')]
-    public function testRG20EnvoiAuDessusDeLaLimiteDuServeur(bool $expiree): void
+    #[TestDox('RG-56, RG-44 — Envoi de plus de 8 Mo (limite totale du serveur) : message de RG-56 seul, session expirée ou non (C14)')]
+    public function testRG56EnvoiAuDessusDeLaLimiteDuServeur(bool $expiree): void
     {
         if ($expiree) {
             $this->expirerLaPage();
@@ -514,7 +514,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
         $crawler = $this->client->request('POST', '/import', [], [], ['CONTENT_LENGTH' => 9 * 1024 * 1024]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSame([ImportRefuse::FICHIER_TROP_VOLUMINEUX], self::messages($crawler));
+        self::assertSame([ImportRefuse::ENVOI_TROP_VOLUMINEUX], self::messages($crawler));
         self::assertSame(0, $this->nombreOperations());
     }
 
@@ -638,7 +638,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
         }
 
         if ('import' === $boite) {
-            return ['url' => '/import', 'titre' => 'Importer un export', 'action' => 'Importer', 'retour' => '/'];
+            return ['url' => '/import', 'titre' => 'Importer des exports', 'action' => 'Importer', 'retour' => '/'];
         }
 
         $ligne = F::ligne('NVIDIA Corp.', Jeu::NVIDIA, '150', '2026-11-28');

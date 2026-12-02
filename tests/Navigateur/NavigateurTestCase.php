@@ -382,7 +382,7 @@ abstract class NavigateurTestCase extends PantherTestCase
         }
 
         if ('import' === $boite) {
-            return ['page' => '/', 'ouvreur' => 'button.importer', 'titre' => 'Importer un export', 'action' => 'Importer', 'champ' => 'input[type=file]'];
+            return ['page' => '/', 'ouvreur' => 'button.importer', 'titre' => 'Importer des exports', 'action' => 'Importer', 'champ' => 'input[type=file]'];
         }
 
         [$ligne] = $this->enregistrerDivision();

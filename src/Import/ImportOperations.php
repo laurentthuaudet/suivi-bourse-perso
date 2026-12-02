@@ -16,7 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Lock\LockFactory;
 
 /**
- * Import tout ou rien d'un export du courtier (D4) : lecture et validation, taux de change, puis écriture.
+ * Import tout ou rien d'un envoi d'un ou plusieurs exports du courtier (D1) : lecture et validation de tous les fichiers,
+ * taux de change, tri (RG-54), puis écriture de l'envoi entier dans une seule transaction (RG-52).
  */
 final readonly class ImportOperations
 {
@@ -30,27 +31,64 @@ final readonly class ImportOperations
         private OperationRepository $operations,
         private EntityManagerInterface $entityManager,
         private LockFactory $verrous,
+        private OrdreDeTraitement $ordre,
     ) {
     }
 
     /**
-     * @throws ImportRefuse
+     * @param non-empty-list<FichierEnvoye> $fichiers fichiers de l'envoi, dans l'ordre reçu
+     *
+     * @throws EnvoiRefuse
      */
-    public function importer(string $chemin, string $nomFichier): ResultatImport
+    public function importer(array $fichiers): ResultatImport
     {
         $verrou = $this->verrous->createLock(self::VERROU);
         $verrou->acquire(true);
 
         try {
-            $export = $this->lecteur->lire($chemin);
-            $operations = array_map($this->avecMontantDeTransfert(...), $export->operations);
+            $ordonnes = $this->ordre->ordonner($this->lire($fichiers));
 
             return $this->entityManager->wrapInTransaction(
-                fn (): ResultatImport => $this->enregistrer($export->type, $operations, $nomFichier),
+                fn (): ResultatImport => $this->enregistrer($ordonnes),
             );
         } finally {
             $verrou->release();
         }
+    }
+
+    /**
+     * Phases 1 et 2 : lit chaque fichier sans refus ; tous les refus sont réunis, dans l'ordre reçu (RG-53).
+     *
+     * @param non-empty-list<FichierEnvoye> $fichiers
+     *
+     * @return list<FichierLu>
+     *
+     * @throws EnvoiRefuse
+     */
+    private function lire(array $fichiers): array
+    {
+        $lus = [];
+        $refus = [];
+        foreach ($fichiers as $fichier) {
+            if (null !== $fichier->refus) {
+                $refus[] = ['nom' => $fichier->nom, 'message' => $fichier->refus];
+                continue;
+            }
+
+            try {
+                $export = $this->lecteur->lire($fichier->chemin);
+                $operations = array_map($this->avecMontantDeTransfert(...), $export->operations);
+                $lus[] = new FichierLu($fichier->chemin, $fichier->nom, $export->type, $operations);
+            } catch (ImportRefuse $exception) {
+                $refus[] = ['nom' => $fichier->nom, 'message' => $exception->getMessage()];
+            }
+        }
+
+        if ([] !== $refus) {
+            throw EnvoiRefuse::depuis($refus, \count($fichiers));
+        }
+
+        return $lus;
     }
 
     /**
@@ -73,43 +111,69 @@ final readonly class ImportOperations
     }
 
     /**
-     * @param list<OperationLue> $operations
+     * Phase 3 : lignes et imports de tout l'envoi, puis opérations fichier par fichier (D3).
+     *
+     * @param list<FichierLu> $fichiers dans l'ordre de traitement
      */
-    private function enregistrer(TypeImport $type, array $operations, string $nomFichier): ResultatImport
+    private function enregistrer(array $fichiers): ResultatImport
     {
-        $import = new Import($type, $nomFichier, new \DateTimeImmutable());
-        $this->entityManager->persist($import);
+        // Un seul instant pour tout l'envoi : les identifiants croissants départagent RG-30, RG-34 et RG-14 (D2).
+        $importeLe = new \DateTimeImmutable();
 
-        $aImporter = TypeImport::Operations === $type
-            ? $this->nouvellesOperations($operations)
-            : $this->nouvellesOperationsSurTitres($operations);
-
-        $lignes = $this->lignesDesOperations($operations);
-        foreach ($aImporter as $operation) {
-            $this->entityManager->persist(new Operation(
-                ligne: $lignes[$operation->isin],
-                import: $import,
-                ligneFichier: $operation->ligneFichier,
-                type: $operation->type,
-                date: $operation->date,
-                idCourtier: $operation->idCourtier,
-                quantite: $operation->quantite,
-                cours: $operation->cours,
-                deviseCours: $operation->deviseCours,
-                montantEur: $operation->montantEur,
-                tauxChange: $operation->tauxChange,
-            ));
+        $isins = [];
+        foreach ($fichiers as $fichier) {
+            foreach ($fichier->operations as $operation) {
+                $isins[$operation->isin] = true;
+            }
         }
+        $lignes = $this->lignes->parIsin(array_map(strval(...), array_keys($isins)));
 
-        $resultat = new ResultatImport(\count($aImporter), \count($operations) - \count($aImporter));
-        $import->consigner($resultat->nbImportees, $resultat->nbIgnorees);
+        $imports = [];
+        foreach ($fichiers as $fichier) {
+            $import = new Import($fichier->type, $fichier->nom, $importeLe);
+            $this->entityManager->persist($import);
+            $imports[] = $import;
+            $lignes = $this->lignesDesOperations($fichier->operations, $lignes);
+        }
         $this->entityManager->flush();
 
-        return $resultat;
+        $nbImportees = 0;
+        $nbIgnorees = 0;
+        foreach ($fichiers as $i => $fichier) {
+            $aImporter = TypeImport::Operations === $fichier->type
+                ? $this->nouvellesOperations($fichier->operations)
+                : $this->nouvellesOperationsSurTitres($fichier->operations);
+
+            foreach (array_chunk($aImporter, OperationRepository::TAILLE_LOT) as $lot) {
+                $this->operations->inserer(array_map(static fn (OperationLue $operation): Operation => new Operation(
+                    ligne: $lignes[$operation->isin],
+                    import: $imports[$i],
+                    ligneFichier: $operation->ligneFichier,
+                    type: $operation->type,
+                    date: $operation->date,
+                    idCourtier: $operation->idCourtier,
+                    quantite: $operation->quantite,
+                    cours: $operation->cours,
+                    deviseCours: $operation->deviseCours,
+                    montantEur: $operation->montantEur,
+                    tauxChange: $operation->tauxChange,
+                ), $lot));
+            }
+
+            $importees = \count($aImporter);
+            $ignorees = $fichier->nbOperations - $importees;
+            $imports[$i]->consigner($importees, $ignorees);
+            $nbImportees += $importees;
+            $nbIgnorees += $ignorees;
+            $fichier->liberer();
+        }
+        $this->entityManager->flush();
+
+        return new ResultatImport($nbImportees, $nbIgnorees, \count($fichiers));
     }
 
     /**
-     * Opérations dont l'ID d'opération n'est pas déjà importé (RG-04).
+     * Opérations dont l'ID d'opération n'est pas déjà importé, fichiers précédents de l'envoi compris (RG-04).
      *
      * @param list<OperationLue> $operations
      *
@@ -145,9 +209,9 @@ final readonly class ImportOperations
     {
         $isins = array_values(array_unique(array_map(static fn (OperationLue $o): string => $o->isin, $operations)));
         $dejaImportees = [];
-        foreach ($this->operations->operationsSurTitres(array_values($this->lignes->parIsin($isins))) as $existante) {
-            $cle = OperationLue::cle($existante->date, $existante->ligne->isin, $existante->type, $existante->montantEur());
-            $dejaImportees[$cle] = ($dejaImportees[$cle] ?? 0) + 1;
+        foreach ($this->operations->operationsSurTitres($isins) as $existante) {
+            $cle = OperationLue::cle($existante['date'], $existante['isin'], TypeOperation::from($existante['type']), $existante['montant']);
+            $dejaImportees[$cle] = ($dejaImportees[$cle] ?? 0) + $existante['nombre'];
         }
 
         $nouvelles = [];
@@ -165,16 +229,15 @@ final readonly class ImportOperations
 
     /**
      * Ligne de chaque code ISIN, créée à sa première opération (RG-05) ;
-     * nom et symbole remplacés après une suppression d'import (RG-36, RG-39).
+     * nom et symbole remplacés après une suppression d'import (RG-36, RG-39, RG-40).
      *
-     * @param list<OperationLue> $operations
+     * @param list<OperationLue>   $operations
+     * @param array<string, Ligne> $lignes     lignes déjà connues, indexées par code ISIN
      *
-     * @return array<string, Ligne>
+     * @return array<string, Ligne> les mêmes lignes, complétées de celles créées
      */
-    private function lignesDesOperations(array $operations): array
+    private function lignesDesOperations(array $operations, array $lignes): array
     {
-        $isins = array_values(array_unique(array_map(static fn (OperationLue $o): string => $o->isin, $operations)));
-        $lignes = $this->lignes->parIsin($isins);
         $aRemplacer = array_fill_keys(array_keys(array_filter($lignes, static fn (Ligne $ligne): bool => $ligne->instrumentARemplacer())), true);
 
         $operationsARemplacer = [];

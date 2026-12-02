@@ -22,10 +22,14 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
     /** @var list<string> */
     private static array $demandes = [];
 
+    /** @var (\Closure(): void)|null appelé à chaque demande de taux : permet d'agir pendant la lecture d'un envoi (RG-52) */
+    private static ?\Closure $espion = null;
+
     public static function reinitialiser(): void
     {
         self::$publies = [];
         self::$demandes = [];
+        self::$espion = null;
     }
 
     public static function publier(string $devise, string $jour, string $taux): void
@@ -41,9 +45,20 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
         return self::$demandes;
     }
 
+    /**
+     * @param \Closure(): void $espion
+     */
+    public static function espionner(\Closure $espion): void
+    {
+        self::$espion = $espion;
+    }
+
     public function taux(string $devise, \DateTimeImmutable $jour): ?Number
     {
         self::$demandes[] = $devise.' '.$jour->format('Y-m-d');
+        if (null !== self::$espion) {
+            (self::$espion)();
+        }
 
         return SerieTaux::applicable(self::$publies[$devise] ?? [], $jour);
     }
