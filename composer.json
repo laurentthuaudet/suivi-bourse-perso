@@ -52,6 +52,7 @@
     },
     "require-dev": {
         "dama/doctrine-test-bundle": "^8.8",
+        "dbrekelmans/bdi": "^1.4",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.3.7",
@@ -63,6 +64,7 @@
         "symfony/css-selector": "8.1.*",
         "symfony/debug-bundle": "8.1.*",
         "symfony/maker-bundle": "^1.0",
+        "symfony/panther": "^2.4",
         "symfony/stopwatch": "8.1.*",
         "symfony/web-profiler-bundle": "8.1.*"
     },
@@ -120,6 +122,11 @@
         "cs:fix": "@php vendor/bin/php-cs-fixer fix",
         "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=1G",
         "test": "@php bin/phpunit",
+        "test:navigateur": [
+            "Composer\\Config::disableProcessTimeout",
+            "@putenv TEST_TOKEN=_navigateur",
+            "@php bin/phpunit --testsuite navigateur"
+        ],
         "quality": [
             "@lint",
             "@cs",
@@ -132,7 +139,8 @@
         "cs": "Vérifie le style de code (sans modifier)",
         "cs:fix": "Corrige le style de code",
         "phpstan": "Analyse statique PHPStan (niveau max)",
-        "test": "Lance PHPUnit",
+        "test": "Lance PHPUnit (suite par défaut, sans navigateur)",
+        "test:navigateur": "Lance les tests dans un vrai Chrome (Panther), sur la base app_test_navigateur",
         "quality": "Toutes les quality gates (à faire passer avant toute review)"
     },
     "conflict": {
