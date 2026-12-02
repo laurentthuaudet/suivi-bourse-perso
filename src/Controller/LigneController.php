@@ -24,6 +24,9 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class LigneController extends AbstractController
 {
+    public const string LIGNE_SUPPRIMEE = 'Cette ligne n\'existe plus. Consultez la liste des lignes.';
+    public const string DIVISION_SUPPRIMEE = 'Cette division d\'actions n\'existe plus. Aucun ratio n\'a été enregistré.';
+
     public function __construct(
         private readonly Portefeuille $portefeuille,
         private readonly FormFactoryInterface $formulaires,
@@ -50,19 +53,33 @@ final class LigneController extends AbstractController
      * Historique d'une ligne (RG-14, RG-25) et saisie des ratios de division (RG-24).
      */
     #[Route('/ligne/{id}', name: 'ligne_historique', methods: ['GET'], requirements: ['id' => '\d+'])]
-    public function historique(Ligne $ligne): Response
+    public function historique(?Ligne $ligne): Response
     {
+        if (null === $ligne) {
+            return $this->ligneSupprimee();
+        }
+
         return $this->afficherHistorique($ligne);
     }
 
     #[Route('/ligne/{id}/division/{division}', name: 'ligne_ratio_division', methods: ['POST'], requirements: ['id' => '\d+', 'division' => '\d+'])]
     public function ratioDivision(
-        Ligne $ligne,
+        ?Ligne $ligne,
         #[MapEntity(id: 'division')]
-        Operation $division,
+        ?Operation $division,
         Request $request,
         EntityManagerInterface $entityManager,
     ): Response {
+        if (null === $ligne) {
+            return $this->ligneSupprimee();
+        }
+
+        if (null === $division) {
+            $this->addFlash('erreur', self::DIVISION_SUPPRIMEE);
+
+            return $this->redirectToRoute('ligne_historique', ['id' => $ligne->getId()]);
+        }
+
         if ($division->ligne !== $ligne || TypeOperation::Division !== $division->type) {
             throw $this->createNotFoundException();
         }
@@ -79,6 +96,16 @@ final class LigneController extends AbstractController
         $this->addFlash('succes', 'Ratio de division enregistré.');
 
         return $this->redirectToRoute('ligne_historique', ['id' => $ligne->getId()]);
+    }
+
+    /**
+     * Page restée ouverte sur une ligne supprimée avec son import (RG-37).
+     */
+    private function ligneSupprimee(): Response
+    {
+        $this->addFlash('erreur', self::LIGNE_SUPPRIMEE);
+
+        return $this->redirectToRoute('ligne_liste');
     }
 
     /**

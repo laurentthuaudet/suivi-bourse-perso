@@ -14,6 +14,8 @@
         {{ form_end(formulaire_actualisation) }}
     </div>
 
+    <p><a id="lien-imports" href="{{ path('imports_liste') }}">Imports</a></p>
+
     {% if lignes is empty %}
         <p id="aucune-ligne">Aucune ligne. Importez un export de votre courtier.</p>
     {% else %}

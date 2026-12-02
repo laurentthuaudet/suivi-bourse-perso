@@ -58,6 +58,15 @@ final class FormatExtension
     }
 
     /**
+     * Date et heure de Paris, « 02/12/2026 14:05 » (RG-30, RG-31) ; les dates enregistrées sont en UTC.
+     */
+    #[AsTwigFilter('date_paris')]
+    public function dateParis(\DateTimeImmutable $date): string
+    {
+        return $date->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y H:i');
+    }
+
+    /**
      * Sépare les milliers par une espace et remplace le point décimal par une virgule.
      */
     private static function grouper(string $nombre): string

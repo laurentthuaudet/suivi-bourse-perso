@@ -20,8 +20,12 @@ class Ligne
     #[ORM\Column]
     private ?int $id = null;
 
+    /** Date conventionnelle posée par la suppression d'un import : plus ancienne que toute opération (RG-36). */
+    private const string DATE_A_REMPLACER = '0001-01-01';
+
     /**
      * Date de l'opération qui a fourni le nom et le symbole : seule une opération plus récente les remplace (RG-05).
+     * La date conventionnelle 0001-01-01 signale un nom et un symbole à remplacer au prochain import (RG-36).
      */
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     private \DateTimeImmutable $instrumentDate;
@@ -73,6 +77,20 @@ class Ligne
         $this->instrument = $instrument;
         $this->symbole = $symbole ?? $this->symbole;
         $this->instrumentDate = $dateOperation;
+    }
+
+    /**
+     * Après la suppression d'un import, le prochain import contenant la ligne remplace son nom et son symbole, quelle que
+     * soit la date de ses opérations (RG-36).
+     */
+    public function remplacerInstrumentAuProchainImport(): void
+    {
+        $this->instrumentDate = new \DateTimeImmutable(self::DATE_A_REMPLACER);
+    }
+
+    public function instrumentARemplacer(): bool
+    {
+        return self::DATE_A_REMPLACER === $this->instrumentDate->format('Y-m-d');
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
@@ -39,6 +40,51 @@ class OperationRepository extends ServiceEntityRepository
     public function deLaLigne(Ligne $ligne): array
     {
         return $this->findBy(['ligne' => $ligne], self::ORDRE);
+    }
+
+    public function nombreDeLImport(Import $import): int
+    {
+        return $this->count(['import' => $import]);
+    }
+
+    /**
+     * Divisions d'un import dont le ratio est saisi (RG-31).
+     */
+    public function nombreRatiosDeLImport(Import $import): int
+    {
+        return (int) $this->createQueryBuilder('o')
+            ->select('COUNT(o.id)')
+            ->where('o.import = :import')
+            ->andWhere('o.ratioDivision IS NOT NULL')
+            ->setParameter('import', $import)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    /**
+     * @return list<int> identifiants des lignes ayant au moins une opération de l'import
+     */
+    public function idsLignesDeLImport(Import $import): array
+    {
+        $ids = $this->getEntityManager()->createQuery(
+            'SELECT DISTINCT l.id FROM '.Ligne::class.' l WHERE EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l AND o.import = :import)',
+        )->setParameter('import', $import)->getSingleColumnResult();
+
+        $entiers = array_values(array_filter($ids, is_int(...)));
+
+        return \count($entiers) === \count($ids) ? $entiers : throw new \UnexpectedValueException('Identifiant de ligne illisible.');
+    }
+
+    /**
+     * Supprime les opérations de l'import (leurs ratios avec elles) ; renvoie leur nombre (RG-32).
+     */
+    public function supprimerDeLImport(Import $import): int
+    {
+        $supprimees = $this->getEntityManager()->createQuery('DELETE '.Operation::class.' o WHERE o.import = :import')
+            ->setParameter('import', $import)
+            ->execute();
+
+        return \is_int($supprimees) ? $supprimees : throw new \UnexpectedValueException('Nombre d\'opérations supprimées illisible.');
     }
 
     /**

@@ -1,0 +1,37 @@
+# Tasks
+
+Aucune migration (design D1). Chaque test cite sa RG et son scénario ou cas limite (`#[TestDox]`). Aucune base n'est supprimée ni recréée.
+
+## 1. Ligne : date sentinelle (RG-36, RG-39, RG-40)
+
+- [x] 1.1 Dans `Ligne`, ajouter la constante privée, `remplacerInstrumentAuProchainImport()` (seule à écrire la sentinelle) et `instrumentARemplacer(): bool` (seule à la reconnaître) ; documenter la sentinelle dans le docblock de `$instrumentDate` ; `renseignerInstrument()` inchangée. Vérifier : test unitaire `tests/Unit/` (RG-36 : sentinelle posée, reconnue, jamais exposée ; RG-36 : appels successifs sans effet supplémentaire ; RG-40 : opération plus ancienne que la date du nom sans effet, de même date ou plus récente remplace, symbole conservé si absent).
+
+## 2. Import : ajustement du choix du symbole (RG-36, RG-39, RG-40)
+
+- [x] 2.1 Dans `ImportOperations::lignesDesOperations()` : relever avant la boucle les ISIN des lignes à remplacer, appliquer `renseignerInstrument()` à leurs opérations triées par date croissante (tri stable), garder l'ordre du fichier pour les autres lignes (design D1). Vérifier : tâche 2.2 verte, tests d'import existants (RG-04, RG-05) toujours verts.
+- [x] 2.2 Tests RG-36, RG-39, RG-40 (`tests/Unit/Import/` ou `tests/Functional/ImportTest.php`), un test ou un jeu de données par cas, fichier trié dans les deux sens quand indiqué : RG-36 prochain import plus ancien (« Sanofi X » puis « Sanofi »), plusieurs opérations (nom de la plus récente, deux ordres), opérations toutes ignorées, suppression d'un import sans opération sur la ligne (RG-05 inchangé) ; RG-39 symbole de la plus ancienne si la plus récente n'en a pas (deux ordres), plusieurs symboles (le plus récent), aucun symbole (nom remplacé, symbole conservé) ; RG-40 reste 2024 puis imports 2020 et 2022 (2022 l'emporte), import suivant plus ancien (inchangé), plus récent sans symbole (nom remplacé, symbole conservé) ; fichier refusé (sentinelle conservée) ; non-régression : import ordinaire, ordre du fichier toujours appliqué au symbole (RG-05).
+
+## 3. Dépôts : requêtes de lecture et de suppression (RG-30 à RG-34)
+
+- [x] 3.1 Dans les Repository : liste des imports triée `(importe_le, id)` décroissant, nombre d'opérations par import, comptes de la confirmation (opérations, ratios saisis, lignes touchées devenant vides), recherche d'imports plus récents du même export ayant ignoré des opérations, `DELETE` DQL des opérations d'un import et des lignes touchées sans opération (`NOT EXISTS`). Vérifier : couvert par les tests des tâches 4.2, 5.2 et 6.2 (RG-30 tri et égalité de date, RG-31 comptes 0 et division sans ratio non comptée, RG-33 ligne déjà vide non touchée, RG-34 les quatre cas sans avertissement).
+
+## 4. Service SuppressionImport (RG-32, RG-33, RG-35, RG-36)
+
+- [x] 4.1 Créer `src/Import/SuppressionImport` : verrou partagé `import-operations` (constante commune avec `ImportOperations`) pris avant la transaction et relâché dans `finally`, `wrapInTransaction()`, ordre fixe de design D2, résultat « supprimé (n, l) » ou « déjà supprimé ». Vérifier : tâche 4.2 verte, `composer phpstan` sans erreur.
+- [x] 4.2 Tests RG-32, RG-33, RG-35 (`tests/Functional/`, KernelTestCase) : RG-32 suppression avec ratios, opérations des autres imports et leurs ratios conservés, import sans opération (0 et 0), incident via écouteur `preRemove` sur `Import` (tout conservé, relecture par un entity manager neuf), réimport après suppression (9 opérations, 4 lignes, ratios à ressaisir), achats supprimés et ventes conservées (quantité négative, « Soldée », performance sur les flux restants) ; RG-33 ligne alimentée par deux imports conservée avec son cours, ligne avec seul dividende conservée « Soldée », ligne vide supprimée avec son cours, ligne déjà sans opération non touchée ni comptée ; RG-35 import absent (rien écrit) ; RG-36 nom et symbole conservés après suppression, ligne non touchée si l'import n'avait pas d'opération sur elle.
+
+## 5. Page « Imports » et confirmation (RG-30, RG-31, RG-32, RG-34, RG-35)
+
+- [x] 5.1 Contrôleur, Form (CSRF, `PageExpiree::MESSAGE`, modèle `ActualiserCoursType`), gabarits Twig « Imports » et confirmation, lien « Imports » sur la liste des lignes, filtre Twig de date Europe/Paris dans `FormatExtension`, messages des deltas mot pour mot. GET de confirmation sans effet, suppression en POST puis redirection vers « Imports » ; le contrôleur ne charge pas l'import avant le service (design D3, D4). Vérifier : tâches 5.2 et 5.3 vertes, `composer lint` vert.
+- [x] 5.2 Tests RG-30 : unitaire du filtre de date (01/12/2026 23:30 UTC donne « 02/12/2026 00:30 », 01/07/2026 12:00 UTC donne « 01/07/2026 14:00 ») ; fonctionnels : scénario Deux imports (ordre, boutons « Supprimer », colonnes, « Export »), aucun import (message), import à 0 opération listé et supprimable, fichier refusé (RG-02, RG-03, RG-20) absent, deux imports du même fichier distincts, même date et heure (le dernier importé d'abord), scénario Heure de Paris (« 02/12/2026 14:05 »).
+- [x] 5.3 Tests RG-31, RG-34, RG-35 et parcours (`tests/Functional/`) : RG-31 texte de confirmation avec n, r, l et date de Paris, 0 affiché, division sans ratio non comptée, « Annuler » (rien supprimé, retour « Imports », scénario Suppression annulée), jeton expiré (rien supprimé, « La page a expiré : rechargez-la puis recommencez. ») ; RG-32 message final après confirmation, message « 0 opération(s) et 0 ligne(s) », redirection vers « Imports » ; RG-33 plus aucune ligne : « Aucune ligne. Importez un export de votre courtier. » (RG-08) ; RG-34 avertissement affiché (scénario 3 opérations ignorées) et absent dans les quatre cas limites (0 ignorée, autre export, import plus ancien, import à supprimer sans opération) ; RG-35 import supprimé dans un autre onglet, à l'ouverture comme à la validation (message sur « Imports », rien d'autre supprimé), plus scénario Suppression puis réimport de bout en bout (RG-32).
+
+## 6. Ligne ou division supprimée (RG-37, RG-38)
+
+- [x] 6.1 Dans `LigneController`, arguments `?Ligne` et `#[MapEntity(id: 'division')] ?Operation` ; contrôles dans l'ordre de design D5 : ligne absente, message d'erreur RG-37 et redirection vers `ligne_liste` ; division absente d'une ligne conservée, message RG-38 et redirection vers `ligne_historique` ; opération d'une autre ligne ou non division : 404 conservée. Vérifier : tâche 6.2 verte.
+- [x] 6.2 Tests RG-37, RG-38 (`tests/Functional/HistoriqueTest.php`) : remplacer `testRG14LigneInconnue` (404 sur `/ligne/999999`) par un test RG-37 (redirection vers `/`, message exact) ; RG-37 historique rechargé sur ligne supprimée (scénario Historique resté ouvert), ratio enregistré sur ligne supprimée (rien enregistré), ligne supprimée puis recréée par réimport (ancienne page : message RG-37) ; RG-38 ratio sur division supprimée d'une ligne conservée (scénario NVIDIA : historique et message, aucun ratio modifié, ratios des autres divisions inchangés) ; non-régression : opération d'une autre ligne ou non division, toujours 404.
+
+## 7. Contrôle final
+
+- [x] 7.1 Relire les 37 cas limites de `proposal.md` et les 13 scénarios des deltas : chacun est couvert par un test qui cite sa RG (tâches 1.1, 2.2, 4.2, 5.2, 5.3, 6.2). Vérifier : tableau de correspondance dans le rapport final, aucun cas sans test.
+- [x] 7.2 Lancer `php "$LOCALAPPDATA/ComposerBin/composer.phar" quality` et `openspec validate supprimer-import-errone --strict` ; corriger jusqu'à sortie en code 0 (lint, cs, phpstan niveau max, phpunit sans dépréciation).

@@ -8,6 +8,8 @@ use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
+use App\Import\ResultatSuppression;
+use App\Import\SuppressionImport;
 use App\Tests\Double\CoursEnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport;
@@ -108,6 +110,30 @@ abstract class TestFonctionnel extends WebTestCase
     protected static function nouvelImport(): Import
     {
         return new Import(TypeImport::Operations, 'test.xlsx', new \DateTimeImmutable('2026-01-01'));
+    }
+
+    /**
+     * Import le plus récent enregistré.
+     */
+    protected function dernierImport(): Import
+    {
+        $import = $this->entityManager()->getRepository(Import::class)->findOneBy([], ['id' => 'DESC']);
+        self::assertNotNull($import, 'Aucun import.');
+
+        return $import;
+    }
+
+    /**
+     * Supprime un import par le service, comme le ferait la confirmation (RG-32) ; l'entity manager du test est vidé.
+     */
+    protected function supprimerImport(Import $import): ?ResultatSuppression
+    {
+        $id = $import->getId();
+        self::assertNotNull($id);
+        $resultat = static::getContainer()->get(SuppressionImport::class)->supprimer($id);
+        $this->entityManager()->clear();
+
+        return $resultat;
     }
 
     protected function nombreOperations(): int

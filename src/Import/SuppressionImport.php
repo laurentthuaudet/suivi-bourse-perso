@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Import;
+
+use App\Repository\ImportRepository;
+use App\Repository\LigneRepository;
+use App\Repository\OperationRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Lock\LockFactory;
+
+/**
+ * Suppression tout ou rien d'un import, de ses opérations et de leurs ratios, des lignes devenues vides (RG-32, RG-33).
+ * Sérialisée avec les imports par le même verrou (D3).
+ */
+final readonly class SuppressionImport
+{
+    public const string DEJA_SUPPRIME = 'Cet import a déjà été supprimé.';
+
+    public function __construct(
+        private ImportRepository $imports,
+        private OperationRepository $operations,
+        private LigneRepository $lignes,
+        private EntityManagerInterface $entityManager,
+        private LockFactory $verrous,
+    ) {
+    }
+
+    /**
+     * @return ResultatSuppression|null null si l'import n'existe plus (RG-35)
+     */
+    public function supprimer(int $idImport): ?ResultatSuppression
+    {
+        $verrou = $this->verrous->createLock(ImportOperations::VERROU);
+        $verrou->acquire(true);
+
+        try {
+            return $this->entityManager->wrapInTransaction(fn (): ?ResultatSuppression => $this->retirer($idImport));
+        } finally {
+            $verrou->release();
+        }
+    }
+
+    /**
+     * Ordre fixe, sans charger d'opération ni de ligne avant l'étape finale : le DQL ignore les entités déjà chargées (D2).
+     */
+    private function retirer(int $idImport): ?ResultatSuppression
+    {
+        $import = $this->imports->find($idImport);
+        if (null === $import) {
+            return null;
+        }
+
+        $idsLignes = $this->operations->idsLignesDeLImport($import);
+        $nbOperations = $this->operations->supprimerDeLImport($import);
+        $nbLignes = $this->lignes->supprimerSansOperation($idsLignes);
+
+        foreach ($this->lignes->parIds($idsLignes) as $ligne) {
+            $ligne->remplacerInstrumentAuProchainImport();
+        }
+
+        $this->entityManager->remove($import);
+        $this->entityManager->flush();
+
+        return new ResultatSuppression($nbOperations, $nbLignes);
+    }
+}

@@ -8,7 +8,9 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Form\PageExpiree;
 use App\Form\RatioDivisionType;
+use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\Fabrique as F;
+use App\Tests\Support\JeuDEssai as Jeu;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\DomCrawler\Crawler;
@@ -373,12 +375,96 @@ final class HistoriqueTest extends TestFonctionnel
         ];
     }
 
-    #[TestDox('RG-14 — Ligne inconnue : page introuvable')]
-    public function testRG14LigneInconnue(): void
+    #[TestDox('RG-37 — Ligne inconnue : retour à la liste des lignes avec le message « Cette ligne n\'existe plus… »')]
+    public function testRG37LigneInconnue(): void
     {
         $this->client->request('GET', '/ligne/999999');
 
+        self::assertResponseRedirects('/');
+        self::assertSame(["Cette ligne n'existe plus. Consultez la liste des lignes."], self::messages($this->client->followRedirect()));
+    }
+
+    #[TestDox('RG-37 — Historique resté ouvert, ligne supprimée avec son import, page rechargée (scénario)')]
+    public function testRG37HistoriqueRecharge(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+        $adresse = '/ligne/'.$ligne->getId();
+        $this->historique($ligne);
+
+        $this->supprimerImport($this->dernierImport());
+        $this->client->request('GET', $adresse);
+
+        self::assertResponseRedirects('/');
+        self::assertSame(["Cette ligne n'existe plus. Consultez la liste des lignes."], self::messages($this->client->followRedirect()));
+        self::assertNull($this->entityManager()->find(Operation::class, $division->getId()));
+    }
+
+    #[TestDox('RG-37 — Ratio enregistré sur une ligne supprimée : liste des lignes avec le message, rien enregistré')]
+    public function testRG37RatioSurLigneSupprimee(): void
+    {
+        [$ligne, $division] = $this->nvidia('10');
+        $formulaire = $this->historique($ligne)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
+        $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = '5';
+        $this->supprimerImport($this->dernierImport());
+
+        $this->client->submit($formulaire);
+
+        self::assertResponseRedirects('/');
+        self::assertSame(["Cette ligne n'existe plus. Consultez la liste des lignes."], self::messages($this->client->followRedirect()));
+        self::assertSame(0, $this->nombreOperations());
+    }
+
+    #[TestDox('RG-37 — Ligne supprimée puis recréée par un réimport : l\'ancienne page donne aussi le message')]
+    public function testRG37LigneRecreeParReimport(): void
+    {
+        $fichier = Classeur::operations([Classeur::operation('1001', '05/01/2021', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'EUR', 'Acheter', 3, '80.00 EUR', -240)]);
+        $this->importer($fichier);
+        $ancienneAdresse = '/ligne/'.$this->ligne(Jeu::SANOFI)->getId();
+        $this->supprimerImport($this->dernierImport());
+        $this->importer($fichier);
+        self::assertNotSame($ancienneAdresse, '/ligne/'.$this->ligne(Jeu::SANOFI)->getId());
+
+        $this->client->request('GET', $ancienneAdresse);
+
+        self::assertResponseRedirects('/');
+        self::assertSame(["Cette ligne n'existe plus. Consultez la liste des lignes."], self::messages($this->client->followRedirect()));
+    }
+
+    #[TestDox('RG-38 — Ratio saisi après la suppression de l\'import de la division, ligne conservée : historique avec le message (scénario)')]
+    public function testRG38DivisionSupprimee(): void
+    {
+        $ligne = F::ligne('NVIDIA Corp.', 'US67066G1040', '150', '2026-11-28');
+        $importAchat = self::nouvelImport();
+        $importDivision = self::nouvelImport();
+        $autreDivision = F::division($ligne, '2022-06-10', '4', $importAchat);
+        $division = F::division($ligne, '2024-06-10', null, $importDivision);
+        $this->enregistrer($ligne, [F::achat($ligne, '2023-01-10', '5', '-925.30', $importAchat), $autreDivision, $division]);
+        $idLigne = $ligne->getId();
+        $formulaire = $this->historique($ligne)->filter(\sprintf('form[name="ratio_%d"]', $division->getId()))->form();
+        $formulaire[\sprintf('ratio_%d[ratio]', $division->getId())] = '10';
+        $this->supprimerImport($importDivision);
+
+        $this->client->submit($formulaire);
+
+        self::assertResponseRedirects('/ligne/'.$idLigne);
+        self::assertSame(["Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré."], self::messages($this->client->followRedirect()));
+        self::assertSame('4.000000', $this->rafraichir($autreDivision)->ratioDivision()?->value);
+    }
+
+    #[TestDox('RG-37 / RG-38 — Division d\'une autre ligne ou opération qui n\'est pas une division : 404 conservée')]
+    public function testRG38AdresseForgee(): void
+    {
+        [$ligne, $division] = $this->nvidia(null);
+        $autre = F::ligne('Autre', 'FR0000000002');
+        $achatAutre = F::achat($autre, '2023-01-10', '1', '-10');
+        $this->enregistrer($autre, [$achatAutre]);
+
+        $this->client->request('POST', \sprintf('/ligne/%d/division/%d', $autre->getId(), $division->getId()));
         self::assertResponseStatusCodeSame(404);
+
+        $this->client->request('POST', \sprintf('/ligne/%d/division/%d', $autre->getId(), $achatAutre->getId()));
+        self::assertResponseStatusCodeSame(404);
+        self::assertNotNull($ligne->getId());
     }
 
     private function historique(Ligne $ligne): Crawler
