@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Twig;
 
 use App\Tests\Support\Fabrique;
 use App\Twig\FormatExtension;
+use BcMath\Number;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -83,5 +84,57 @@ final class FormatExtensionTest extends TestCase
         yield 'RG-30 — hiver, passage au jour suivant' => ['2026-12-01 23:30:00', '02/12/2026 00:30'];
         yield 'RG-30 — été' => ['2026-07-01 12:00:00', '01/07/2026 14:00'];
         yield 'RG-30 — scénario Heure de Paris' => ['2026-12-02 13:05:00', '02/12/2026 14:05'];
+    }
+
+    #[TestDox('RG-59 / RG-62 — Gain : « + » s\'il est positif une fois arrondi, « - » s\'il est négatif, ni signe ni « + » à zéro (même après arrondi), « — » sans gain')]
+    #[DataProvider('gains')]
+    public function testRG62Gain(?string $gain, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->gain(null === $gain ? null : Fabrique::nombre($gain)));
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function gains(): iterable
+    {
+        yield 'RG-62 — positif' => ['226', '+226,00 €'];
+        yield 'RG-62 — positif avec milliers' => ['1234.5', '+1 234,50 €'];
+        yield 'RG-62 — négatif' => ['-74', '-74,00 €'];
+        yield 'RG-62 — zéro' => ['0', '0,00 €'];
+        yield 'RG-62 — positif arrondi à zéro' => ['0.004', '0,00 €'];
+        yield 'RG-62 — négatif arrondi à zéro' => ['-0.004', '0,00 €'];
+        yield 'RG-62 — non calculable' => [null, '—'];
+    }
+
+    #[TestDox('RG-62 — Couleur décidée sur la valeur affichée : vert si positive, rouge si négative, aucune à zéro ou « — »')]
+    #[DataProvider('tendances')]
+    public function testRG62Tendance(Number|float|null $valeur, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->tendance($valeur));
+    }
+
+    /**
+     * @return iterable<string, array{Number|float|null, string}>
+     */
+    public static function tendances(): iterable
+    {
+        yield 'RG-62 — gain positif' => [Fabrique::nombre('226'), 'positif'];
+        yield 'RG-62 — gain négatif' => [Fabrique::nombre('-120'), 'negatif'];
+        yield 'RG-62 — gain à 0,00 €' => [Fabrique::nombre('0'), ''];
+        yield 'RG-62 — gain de -0,004 € affiché 0,00 €' => [Fabrique::nombre('-0.004'), ''];
+        yield 'RG-62 — gain de 0,004 € affiché 0,00 €' => [Fabrique::nombre('0.004'), ''];
+        yield 'RG-62 — performance positive' => [0.1, 'positif'];
+        yield 'RG-62 — performance négative' => [-0.085, 'negatif'];
+        yield 'RG-62 — performance de -0,001 % affichée 0,00 %' => [-0.00001, ''];
+        yield 'RG-62 — performance nulle' => [0.0, ''];
+        yield 'RG-62 — « — »' => [null, ''];
+    }
+
+    #[TestDox('RG-62 — Performance positive : pas de « + », format inchangé (RG-12) ; -0,001 % affiché « 0,00 % » sans signe')]
+    public function testRG62PerformanceSansPlus(): void
+    {
+        self::assertSame('10,00 %', new FormatExtension()->pourcentage(0.1));
+        self::assertSame('0,00 %', new FormatExtension()->pourcentage(-0.00001));
     }
 }

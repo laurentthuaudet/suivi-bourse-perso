@@ -1,58 +1,488 @@
+/*
+ * Présentation commune (RG-65 à RG-68) : une seule feuille, aucune police ni ressource externe.
+ * Le thème suit le réglage de l'appareil ; tout texte a un contraste d'au moins 4,5 pour 1 avec son fond, au repos comme au survol,
+ * sauf le libellé d'un bouton inactif et la page située derrière une boîte de dialogue ouverte (RG-68).
+ */
+
+:root {
+    color-scheme: light dark;
+
+    --fond: #f3f5f8;
+    --surface: #fff;
+    --texte: #1f2933;
+    --discret: #52606d;
+    --bordure: #d9e2ec;
+    --survol: #eef2f7;
+    --accent: #1d4ed8;
+    --sur-accent: #fff;
+    --accent-doux: #e0e9ff;
+    --sur-accent-doux: #12338f;
+    --accent-survol: #1a44bd;
+    --danger: #b42318;
+    --danger-survol: #9b1c12;
+    --sur-danger: #fff;
+    --positif: #0b6b34;
+    --negatif: #b42318;
+    --succes-fond: #e3f9e5;
+    --succes-texte: #124d1f;
+    --avertissement-fond: #fff3c4;
+    --avertissement-texte: #5c4300;
+    --erreur-fond: #ffe3e3;
+    --erreur-texte: #7a1212;
+    --voile: rgba(31, 41, 51, .55);
+    --ombre: 0 1px 2px rgba(31, 41, 51, .08);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --fond: #11151b;
+        --surface: #1a212b;
+        --texte: #e6ebf1;
+        --discret: #a6b3c3;
+        --bordure: #333f4d;
+        --survol: #222b37;
+        --accent: #8db0ff;
+        --sur-accent: #0b1220;
+        --accent-doux: #243a6b;
+        --sur-accent-doux: #dbe6ff;
+        --accent-survol: #a3c0ff;
+        --danger: #d8362a;
+        --danger-survol: #c22d22;
+        --sur-danger: #fff;
+        --positif: #4ade80;
+        --negatif: #ff9b92;
+        --succes-fond: #12351d;
+        --succes-texte: #b7f0c4;
+        --avertissement-fond: #3d3210;
+        --avertissement-texte: #f7e08a;
+        --erreur-fond: #411a1a;
+        --erreur-texte: #ffc4bf;
+        --voile: rgba(0, 0, 0, .65);
+        --ombre: none;
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
 body {
-    font-family: system-ui, sans-serif;
-    margin: 1.5rem;
-    color: #1f2933;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    max-width: 76rem;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 0 1.25rem 3rem;
+    background: var(--fond);
+    color: var(--texte);
+}
+
+h1 {
+    margin: 1.5rem 0 .25rem;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+a {
+    color: var(--accent);
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Menu commun (RG-65) */
+.entete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1.5rem;
+    padding: .9rem 0;
+    border-bottom: 1px solid var(--bordure);
+}
+
+.marque {
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.entete nav {
+    display: flex;
+    gap: .25rem;
+}
+
+.entete nav a {
+    padding: .4rem .9rem;
+    border-radius: 999px;
+    color: var(--texte);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.entete nav a:hover {
+    background: var(--survol);
+}
+
+.entete nav a[aria-current="page"] {
+    background: var(--accent-doux);
+    color: var(--sur-accent-doux);
+    font-weight: 700;
+}
+
+/* Titre de page et actions */
+.titre-page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .75rem 2rem;
+    margin-bottom: 1.25rem;
+}
+
+.titre-page > div:first-child {
+    min-width: 0;
+}
+
+.titre-page h1 {
+    margin-bottom: 0;
+}
+
+.sous-titre {
+    margin: .25rem 0 0;
+    color: var(--discret);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+
+.actions form {
+    margin: 0;
+}
+
+/* Boutons (RG-66) */
+button,
+input[type="file"]::file-selector-button {
+    font: inherit;
+    font-weight: 600;
+    padding: .5rem 1rem;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--texte);
+    cursor: pointer;
+    box-shadow: var(--ombre);
+}
+
+button:hover,
+input[type="file"]::file-selector-button:hover {
+    background: var(--survol);
+}
+
+button.principal {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--sur-accent);
+}
+
+button.danger {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--sur-danger);
+}
+
+button.principal:hover {
+    background: var(--accent-survol);
+}
+
+button.danger:hover {
+    background: var(--danger-survol);
+}
+
+button:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+input[type="file"]::file-selector-button {
+    margin-right: .75rem;
+}
+
+input[type="file"] {
+    width: 100%;
+}
+
+input,
+select,
+textarea {
+    max-width: 100%;
+    font: inherit;
+    padding: .45rem .6rem;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--texte);
+}
+
+label {
+    display: block;
+    margin-bottom: .35rem;
+    font-weight: 600;
+}
+
+/* Chiffres clés (RG-61) */
+.chiffres {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: .75rem;
+    margin: 0 0 1.5rem;
+}
+
+.chiffre {
+    min-width: 0;
+    padding: .9rem 1.1rem;
+    border: 1px solid var(--bordure);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--ombre);
+}
+
+.chiffre dt {
+    color: var(--discret);
+    font-size: .875rem;
+}
+
+.chiffre dd {
+    margin: .15rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.chiffre dd.moins-d-un-an {
+    margin-top: .1rem;
+}
+
+/* Gains et performances (RG-62) */
+.positif {
+    color: var(--positif);
+}
+
+.negatif {
+    color: var(--negatif);
+}
+
+/* Mentions en petit : « moins d'un an » (RG-19), « Cours du … » (RG-64) */
+.moins-d-un-an,
+.cours-ancien {
+    display: block;
+    color: var(--discret);
+    font-size: .8rem;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+.resume .moins-d-un-an {
+    display: inline;
+}
+
+/* Tableaux (RG-67) : le cadre défile, pas la page */
+.tableau-defilant {
+    overflow-x: auto;
+    border: 1px solid var(--bordure);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--ombre);
 }
 
 table {
+    width: 100%;
     border-collapse: collapse;
-    margin: 1rem 0;
 }
 
-th, td {
-    border-bottom: 1px solid #d9e2ec;
-    padding: .4rem .7rem;
+th,
+td {
+    padding: .65rem .9rem;
+    border-bottom: 1px solid var(--bordure);
     text-align: left;
+    vertical-align: top;
+}
+
+/* Seuls les noms (instrument, fichier) se coupent n'importe où : les autres colonnes gardent leur largeur. */
+td.instrument,
+td.fichier {
+    overflow-wrap: anywhere;
+}
+
+.nombre .a-renseigner {
+    display: block;
+    max-width: 9rem;
+    margin-left: auto;
+    color: var(--discret);
+    font-size: .8125rem;
+    white-space: normal;
+}
+
+td.importe-le,
+td.export {
+    white-space: nowrap;
+}
+
+th {
+    color: var(--discret);
+    font-size: .8125rem;
+    font-weight: 600;
+    background: var(--surface);
+}
+
+tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+tbody tr:hover td {
+    background: var(--survol);
 }
 
 .nombre {
     text-align: right;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.total {
-    font-weight: bold;
+th.nombre {
+    white-space: normal;
 }
 
-/* Performance sur moins d'un an (RG-19) : opacité réduite, sans texte au survol. */
-.attenuee {
-    opacity: .45;
+td.fichier {
+    min-width: 9rem;
+    max-width: min(24rem, 60vw);
 }
 
-.actions {
+/* Liste des lignes : le nom de l'instrument reste visible pendant le défilement */
+#lignes th:first-child,
+#lignes td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 9rem;
+    max-width: min(16rem, 55vw);
+    background: var(--surface);
+    border-right: 1px solid var(--bordure);
+}
+
+#lignes tbody tr:hover td:first-child {
+    background: var(--survol);
+}
+
+#lignes td.instrument a {
+    font-weight: 600;
+}
+
+.details {
+    display: block;
+    color: var(--discret);
+    font-size: .8125rem;
+}
+
+.valeur-actuelle .cours-ancien {
+    margin-top: .1rem;
+}
+
+.vide {
+    padding: 2rem 1rem;
+    border: 1px dashed var(--bordure);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--discret);
+}
+
+/* Résumé d'une ligne */
+.resume {
     display: flex;
-    gap: 2rem;
-    align-items: end;
+    flex-wrap: wrap;
+    gap: .4rem 1.5rem;
+    margin: .5rem 0 1.5rem;
+    padding: .9rem 1.1rem;
+    border: 1px solid var(--bordure);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--ombre);
+    color: var(--discret);
 }
 
+.resume .champ {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.resume .champ > span {
+    color: var(--texte);
+    font-weight: 600;
+}
+
+.resume .champ > span.positif {
+    color: var(--positif);
+}
+
+.resume .champ > span.negatif {
+    color: var(--negatif);
+}
+
+.resume .champ > .moins-d-un-an {
+    color: var(--discret);
+    font-weight: 400;
+}
+
+td.type .libelle {
+    margin-right: .5rem;
+}
+
+/* Messages */
 .message {
-    padding: .5rem .8rem;
-    margin: .3rem 0;
-    border-radius: 4px;
+    padding: .6rem .9rem;
+    margin: .75rem 0 0;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    overflow-wrap: anywhere;
 }
 
-.message-succes { background: #e3f9e5; }
-.message-avertissement { background: #fff3c4; }
-.message-erreur { background: #ffe3e3; }
+.message-succes {
+    background: var(--succes-fond);
+    color: var(--succes-texte);
+}
+
+.message-avertissement {
+    background: var(--avertissement-fond);
+    color: var(--avertissement-texte);
+}
+
+.message-erreur {
+    background: var(--erreur-fond);
+    color: var(--erreur-texte);
+}
 
 /* Boîte de dialogue commune (RG-41) : hauteur bornée à la fenêtre, contenu défilant, boutons toujours accessibles. */
 dialog[data-controller="boite"] {
-    box-sizing: border-box;
     width: min(36rem, calc(100vw - 2rem));
     max-height: calc(100vh - 2rem);
-    padding: 1.2rem 1.5rem;
-    border: 1px solid #9fb3c8;
-    border-radius: 8px;
+    max-height: calc(100dvh - 2rem);
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--bordure);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--texte);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
     overflow: hidden;
 }
 
@@ -62,18 +492,30 @@ dialog[data-controller="boite"][open] {
 }
 
 dialog[data-controller="boite"]::backdrop {
-    background: rgba(31, 41, 51, .55);
+    background: var(--voile);
+}
+
+dialog[data-controller="boite"] turbo-frame#boite,
+body > turbo-frame#boite {
+    overflow-wrap: anywhere;
 }
 
 dialog[data-controller="boite"] turbo-frame#boite {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    overflow-wrap: anywhere;
 }
 
-dialog[data-controller="boite"] turbo-frame#boite[inert] {
+/* Pendant « Traitement en cours. » (RG-49) : seuls les boutons, dont celui du choix des fichiers, sont estompés ; le nom du fichier choisi non ; le texte reste lisible (RG-68). */
+turbo-frame#boite[inert] button,
+turbo-frame#boite[inert] input[type="file"]::file-selector-button {
     opacity: .55;
+}
+
+dialog h1,
+turbo-frame#boite h1 {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
 }
 
 .boite-formulaire {
@@ -85,12 +527,20 @@ dialog[data-controller="boite"] turbo-frame#boite[inert] {
 .boite-contenu {
     overflow-y: auto;
     min-height: 0;
+    /* Marge intérieure compensée : le contour de sélection d'un champ n'est pas rogné par le défilement. */
+    padding: .4rem;
+    margin: -.4rem;
+}
+
+.boite-contenu p {
+    margin-top: 0;
 }
 
 .boite-actions {
     display: flex;
-    gap: .8rem;
-    margin-top: 1rem;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 1.25rem;
 }
 
 .boite-actions form {
@@ -110,4 +560,36 @@ dialog[data-controller="boite"] turbo-frame#boite[inert] {
 body > turbo-frame#boite {
     display: block;
     max-width: 36rem;
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--bordure);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+@media (max-width: 40rem) {
+    body {
+        padding: 0 .9rem 2rem;
+    }
+
+    h1 {
+        font-size: 1.5rem;
+    }
+
+    th,
+    td {
+        padding: .55rem .65rem;
+    }
+
+    .chiffres {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .chiffre dd {
+        font-size: 1.25rem;
+    }
+
+    dialog[data-controller="boite"] {
+        padding: 1rem;
+    }
 }

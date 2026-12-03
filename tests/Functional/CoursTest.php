@@ -18,7 +18,7 @@ final class CoursTest extends TestFonctionnel
     private const string NVIDIA = 'US67066G1040';
     private const string SANOFI = 'FR0000120578';
 
-    #[TestDox('RG-16 — 3 lignes détenues dont les 3 cours sont obtenus : « Cours actualisés : 3 sur 3. », « Cours du » renseigné')]
+    #[TestDox('RG-16 — 3 lignes détenues dont les 3 cours sont obtenus : « Cours actualisés : 3 sur 3. », la date sous le titre est celle du plus récent')]
     public function testRG16TousLesCoursObtenus(): void
     {
         $this->detenue('Air Liquide SA', self::AIR_LIQUIDE);
@@ -32,9 +32,12 @@ final class CoursTest extends TestFonctionnel
         $crawler = $this->actualiserLesCours();
 
         self::assertSame(['Cours actualisés : 3 sur 3.'], self::messages($crawler));
-        self::assertSame('30/11/2026', self::cellule($crawler, self::AIR_LIQUIDE, 'cours-du'));
-        self::assertSame('01/12/2026', self::cellule($crawler, self::LVMH, 'cours-du'));
-        self::assertSame('30/11/2026', self::cellule($crawler, self::NVIDIA, 'cours-du'));
+        self::assertSame('Derniers cours : 01/12/2026', $crawler->filter('#derniers-cours')->text());
+        foreach ([self::AIR_LIQUIDE, self::NVIDIA] as $isin) {
+            self::assertSame('Cours du 30/11/2026', $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .cours-ancien', $isin))->text());
+        }
+        self::assertCount(0, $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .cours-ancien', self::LVMH)));
+        self::assertCount(2, $crawler->filter('.cours-ancien'));
     }
 
     #[TestDox('RG-17 — Échec pour NVIDIA Corp. dont le dernier cours connu date du 28/11/2026 : message, valeur actuelle conservée')]
@@ -46,7 +49,7 @@ final class CoursTest extends TestFonctionnel
 
         self::assertSame(['Cours actualisés : 0 sur 1.', 'Cours indisponible pour NVIDIA Corp. : dernier cours connu du 28/11/2026 conservé.'], self::messages($crawler));
         self::assertSame('750,00 €', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
-        self::assertSame('28/11/2026', self::cellule($crawler, self::NVIDIA, 'cours-du'));
+        self::assertSame('Derniers cours : 28/11/2026', $crawler->filter('#derniers-cours')->text());
     }
 
     #[TestDox('RG-18 — NVIDIA Corp. à 180,00 USD, taux de 0,90 € pour 1 USD : cours retenu 162,00 €')]

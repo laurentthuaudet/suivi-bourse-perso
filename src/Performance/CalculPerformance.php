@@ -60,13 +60,14 @@ final class CalculPerformance
             dateValeurActuelle: $dateValeur,
             coursDu: $detenue ? $ligne->coursDate() : null,
             performance: $performance,
-            attenuee: null !== $performance && self::moinsDUnAn($flux),
+            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux),
+            gain: self::gain($detenue, $quantite->divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
             flux: $flux,
         );
     }
 
     /**
-     * « Total portefeuille » (RG-15, RG-19).
+     * Chiffres clés du portefeuille (RG-15, RG-19, RG-27, RG-60, RG-63).
      *
      * @param list<PerformanceLigne> $lignes
      */
@@ -83,29 +84,38 @@ final class CalculPerformance
 
         $detenues = array_values(array_filter($lignes, static fn (PerformanceLigne $l): bool => $l->estDetenue()));
         $toutesValorisees = array_all($detenues, static fn (PerformanceLigne $l): bool => null !== $l->valeurActuelle);
+        $divisionARenseigner = array_any($lignes, static fn (PerformanceLigne $l): bool => $l->divisionARenseigner);
+        $calculable = $toutesValorisees && !$divisionARenseigner;
 
-        $valeurActuelle = null;
-        if ([] !== $detenues && $toutesValorisees) {
-            $valeurActuelle = array_reduce(
+        $valeurActuelle = $calculable
+            ? array_reduce(
                 $detenues,
                 static fn (Number $somme, PerformanceLigne $l): Number => $somme->add($l->valeurActuelle ?? new Number(0)),
-                new Number(0),
-            );
-        }
+                new Number('0.00'),
+            )
+            : null;
 
-        $performance = $toutesValorisees ? Xirr::calculer($flux) : null;
+        $gainTotal = array_all($lignes, static fn (PerformanceLigne $l): bool => null !== $l->gain)
+            ? array_reduce($lignes, static fn (Number $somme, PerformanceLigne $l): Number => $somme->add($l->gain ?? new Number(0)), new Number('0.00'))
+            : null;
+
+        $performance = $calculable ? Xirr::calculer($flux) : null;
+        $datesDeCours = array_filter(array_map(static fn (PerformanceLigne $l): ?\DateTimeImmutable => $l->coursDu, $detenues));
 
         return new PerformancePortefeuille(
             totalInvesti: $totalInvesti,
             totalPercu: $totalPercu,
             valeurActuelle: $valeurActuelle,
+            gainTotal: $gainTotal,
             performance: $performance,
-            attenuee: null !== $performance && self::moinsDUnAn($flux),
+            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux),
+            aDesLignesDetenues: [] !== $detenues,
+            dateDerniersCours: [] === $datesDeCours ? null : max($datesDeCours),
         );
     }
 
     /**
-     * Tri de la liste (RG-26) : performance décroissante, « — » en fin, puis nom d'instrument.
+     * Tri de la liste (RG-26) : lignes détenues d'abord, puis performance décroissante, « — » en fin, puis nom d'instrument.
      *
      * @param list<PerformanceLigne> $lignes
      *
@@ -115,6 +125,10 @@ final class CalculPerformance
     {
         $collator = new \Collator('fr_FR');
         usort($lignes, static function (PerformanceLigne $a, PerformanceLigne $b) use ($collator): int {
+            if ($a->estDetenue() !== $b->estDetenue()) {
+                return $a->estDetenue() ? -1 : 1;
+            }
+
             $parPerformance = match (true) {
                 null === $a->performance && null === $b->performance => 0,
                 null === $a->performance => 1,
@@ -126,6 +140,19 @@ final class CalculPerformance
         });
 
         return $lignes;
+    }
+
+    /**
+     * RG-59 : total perçu + valeur actuelle − total investi, la valeur actuelle d'une ligne soldée comptant pour 0 ;
+     * `null` si une ligne détenue n'a pas de valeur actuelle ou si une division est sans ratio.
+     */
+    private static function gain(bool $detenue, bool $divisionARenseigner, Number $totalInvesti, Number $totalPercu, ?Number $valeurActuelle): ?Number
+    {
+        if ($divisionARenseigner || ($detenue && null === $valeurActuelle)) {
+            return null;
+        }
+
+        return $totalPercu->add($valeurActuelle ?? new Number(0))->sub($totalInvesti);
     }
 
     /**

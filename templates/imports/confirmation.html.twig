@@ -12,7 +12,7 @@
 
 {% block actions %}
     {{ form_start(formulaire, {attr: {id: 'formulaire-suppression'}}) }}
-        {{ form_row(formulaire.confirmer, {attr: {'data-boite-action': ''}}) }}
+        {{ form_row(formulaire.confirmer, {attr: {'data-boite-action': '', class: 'danger'}}) }}
     {{ form_end(formulaire) }}
     {{ include('boite/_annuler.html.twig', {selection: true}) }}
 {% endblock %}

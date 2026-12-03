@@ -7,7 +7,7 @@ namespace App\Performance;
 use BcMath\Number;
 
 /**
- * Ligne « Total portefeuille » (RG-15, RG-19).
+ * Chiffres clés du portefeuille (RG-15, RG-19, RG-27, RG-60, RG-61, RG-63).
  */
 final readonly class PerformancePortefeuille
 {
@@ -15,8 +15,11 @@ final readonly class PerformancePortefeuille
         public Number $totalInvesti,
         public Number $totalPercu,
         public ?Number $valeurActuelle,
+        public ?Number $gainTotal,
         public ?float $performance,
-        public bool $attenuee,
+        public bool $moinsDUnAn,
+        public bool $aDesLignesDetenues,
+        public ?\DateTimeImmutable $dateDerniersCours,
     ) {
     }
 }

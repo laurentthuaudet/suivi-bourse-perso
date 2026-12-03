@@ -155,7 +155,7 @@ final class HistoriqueTest extends TestFonctionnel
         $crawler = $this->saisirRatio($ligne, $division, '0,5');
 
         self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
-        self::assertStringContainsString('Quantité détenue : 3 —', $crawler->filter('#resume')->text());
+        self::assertStringContainsString('Quantité détenue : 3', $crawler->filter('#resume')->text());
         self::assertSame('0.500000', $this->rafraichir($division)->ratioDivision()?->value);
     }
 
@@ -203,7 +203,7 @@ final class HistoriqueTest extends TestFonctionnel
 
         self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
         self::assertSame('1.500000', $this->rafraichir($division)->ratioDivision()?->value);
-        self::assertStringContainsString('Quantité détenue : 9 —', $crawler->filter('#resume')->text());
+        self::assertStringContainsString('Quantité détenue : 9', $crawler->filter('#resume')->text());
     }
 
     /**
@@ -223,7 +223,7 @@ final class HistoriqueTest extends TestFonctionnel
         $crawler = $this->saisirRatio($ligne, $division, '1');
 
         self::assertSame(['Ratio de division enregistré.'], self::messages($crawler));
-        self::assertStringContainsString('Quantité détenue : 5 —', $crawler->filter('#resume')->text());
+        self::assertStringContainsString('Quantité détenue : 5', $crawler->filter('#resume')->text());
     }
 
     #[TestDox('RG-24 — Champ vidé puis « Enregistrer » : ratio effacé, « (division à renseigner) » et « — »')]
@@ -253,7 +253,7 @@ final class HistoriqueTest extends TestFonctionnel
         self::assertSame('100', self::cellule($apres, 'US67066G1040', 'quantite'));
         self::assertSame('15 000,00 €', self::cellule($apres, 'US67066G1040', 'valeur-actuelle'));
         self::assertNotSame($performanceAvant, self::cellule($apres, 'US67066G1040', 'performance'));
-        self::assertNotSame($performanceAvant, $apres->filter('#total-portefeuille td.performance')->text());
+        self::assertNotSame($performanceAvant, $apres->filter('#chiffre-performance dd')->first()->text());
     }
 
     #[TestDox('RG-24 — Formulaire du ratio : champ « Nombre d\'actions obtenues pour 1 action » et bouton « Enregistrer »')]
@@ -320,10 +320,13 @@ final class HistoriqueTest extends TestFonctionnel
             F::vente($ligne, '2024-03-01', '30', '2696.50', $import),
         ]);
 
-        $resume = self::resume($this->historique($ligne));
+        $historique = $this->historique($ligne);
+        $resume = self::resume($historique);
         $liste = $this->client->request('GET', '/');
 
         self::assertSame(['Sanofi', 'FR0000120578', 'Soldée', '0', self::cellule($liste, 'FR0000120578', 'performance')], $resume);
+        self::assertCount(0, $historique->filter('#resume .dernier-cours'), 'RG-28 : pas de « Dernier cours » pour une ligne soldée.');
+        self::assertStringNotContainsString('Dernier cours', $historique->filter('#resume')->text());
         self::assertMatchesRegularExpression('/^\d+,\d{2} %$/', $resume[4]);
     }
 
@@ -338,16 +341,61 @@ final class HistoriqueTest extends TestFonctionnel
         self::assertSame('—', $resume[4]);
     }
 
-    #[TestDox('RG-28 — Résumé d\'une ligne de moins d\'un an : performance atténuée')]
-    public function testRG28ResumeAttenue(): void
+    #[TestDox('RG-19 / RG-28 / RG-62 — Résumé d\'une ligne de moins d\'un an : mention « moins d\'un an », performance sans opacité réduite et colorée')]
+    public function testRG28ResumeMoinsDUnAn(): void
     {
         $ligne = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
         $this->enregistrer($ligne, [F::achat($ligne, '2026-06-01', '2', '-1300', self::nouvelImport())]);
 
-        $performance = $this->historique($ligne)->filter('#resume .performance');
+        $crawler = $this->historique($ligne);
+        $performance = $crawler->filter('#resume .performance');
 
-        self::assertContains('attenuee', explode(' ', $performance->attr('class') ?? ''));
+        self::assertSame('moins d\'un an', $crawler->filter('#resume .moins-d-un-an')->text());
+        self::assertContains('positif', explode(' ', $performance->attr('class') ?? ''));
+        self::assertCount(0, $crawler->filter('.attenuee'));
         self::assertNull($performance->attr('title'));
+    }
+
+    #[TestDox('RG-19 — Performance « — » ou d\'un an et plus : pas de mention dans le résumé')]
+    public function testRG19ResumeSansMention(): void
+    {
+        $sansCours = F::ligne('LVMH', 'FR0000121014');
+        $this->enregistrer($sansCours, [F::achat($sansCours, '2026-06-01', '2', '-1300', self::nouvelImport())]);
+        $ancienne = F::ligne('Ancienne', 'FR0000000002', '150', '2026-12-01');
+        $this->enregistrer($ancienne, [F::achat($ancienne, '2024-01-01', '1', '-100', self::nouvelImport())]);
+
+        self::assertCount(0, $this->historique($sansCours)->filter('#resume .moins-d-un-an'));
+        self::assertCount(0, $this->historique($ancienne)->filter('#resume .moins-d-un-an'));
+    }
+
+    #[TestDox('RG-28 — Dernier cours : « Dernier cours : 700,00 € (01/12/2026) » ; « — » sans cours ; division sans ratio avec cours : affiché ; plus de 2 décimales conservées')]
+    public function testRG28DernierCours(): void
+    {
+        $lvmh = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
+        $this->enregistrer($lvmh, [F::achat($lvmh, '2026-06-01', '2', '-1300', self::nouvelImport())]);
+        $sansCours = F::ligne('Sans cours', 'FR0000000002');
+        $this->enregistrer($sansCours, [F::achat($sansCours, '2026-06-01', '1', '-10', self::nouvelImport())]);
+        $decimales = F::ligne('Décimales', 'FR0000000003', '12.3456', '2026-11-30');
+        $this->enregistrer($decimales, [F::achat($decimales, '2026-06-01', '1', '-10', self::nouvelImport())]);
+        [$nvidia] = $this->nvidia(null);
+
+        self::assertStringContainsString('Dernier cours : 700,00 € (01/12/2026)', $this->historique($lvmh)->filter('#resume')->text());
+        self::assertSame('—', $this->historique($sansCours)->filter('#resume .dernier-cours')->text());
+        self::assertSame('12,3456 € (30/11/2026)', $this->historique($decimales)->filter('#resume .dernier-cours')->text());
+        self::assertSame('150,00 € (28/11/2026)', $this->historique($nvidia)->filter('#resume .dernier-cours')->text());
+    }
+
+    #[TestDox('RG-11 / RG-28 — Cours antérieur au dernier achat : dernier cours daté du 30/11/2026, valeur actuelle datée du 01/12/2026')]
+    public function testRG28CoursAnterieurAuDernierAchat(): void
+    {
+        $ligne = F::ligne('LVMH', 'FR0000121014', '100', '2026-11-30');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [F::achat($ligne, '2026-06-01', '1', '-90', $import), F::achat($ligne, '2026-12-01', '1', '-100', $import)]);
+
+        $crawler = $this->historique($ligne);
+
+        self::assertSame('100,00 € (30/11/2026)', $crawler->filter('#resume .dernier-cours')->text());
+        self::assertSame('01/12/2026', array_last(array_column(self::elements($crawler), 0)));
     }
 
     #[TestDox('RG-28 — Résumé d\'une ligne détenue sans valeur actuelle : performance « — »')]

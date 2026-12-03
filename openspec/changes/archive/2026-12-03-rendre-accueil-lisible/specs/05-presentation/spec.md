@@ -1,0 +1,39 @@
+# Spec Delta
+
+## Purpose
+
+Donner à toutes les pages de l'application une présentation commune et lisible, sur ordinateur comme sur téléphone, en thème clair comme en thème sombre.
+
+## ADDED Requirements
+
+### Requirement: RG-65 Menu commun
+Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec les liens « Lignes » (liste des lignes) et « Imports » (RG-30). Le lien de la page en cours est signalé ; sur la page d'historique d'une ligne, c'est « Lignes ».
+
+#### Scenario: Passer d'une ligne aux imports
+- **WHEN** l'utilisateur consulte l'historique de la ligne Sanofi et clique sur « Imports » dans le menu
+- **THEN** la page « Imports » est affichée avec le même menu, où « Imports » est signalé
+
+### Requirement: RG-66 Boutons mis en avant
+Le bouton « Importer » de la liste des lignes et le bouton de l'action de chaque boîte de dialogue (RG-41) SHALL être mis en avant par rapport aux autres boutons. « Confirmer la suppression » est affiché en rouge.
+
+#### Scenario: Boutons de la liste des lignes
+- **WHEN** l'utilisateur ouvre la liste des lignes
+- **THEN** « Importer » est mis en avant par rapport à « Actualiser les cours »
+
+### Requirement: RG-67 Affichage sur écran étroit
+À partir de 360 pixels de large, les pages et les boîtes de dialogue MUST NOT défiler horizontalement. Un tableau plus large que l'écran défile dans son propre cadre, toutes ses colonnes restant accessibles ; dans la liste des lignes, le nom de l'instrument reste visible pendant ce défilement.
+
+#### Scenario: Liste des lignes sur téléphone
+- **WHEN** l'utilisateur ouvre la liste des lignes sur un écran de 360 pixels de large et fait défiler le tableau jusqu'à « Performance annualisée »
+- **THEN** la page elle-même ne défile pas horizontalement et le nom de chaque instrument reste visible
+
+### Requirement: RG-68 Thème clair ou sombre
+Les pages et les boîtes de dialogue SHALL s'afficher en thème sombre si l'appareil est réglé ainsi, en thème clair sinon. Dans les deux thèmes, tout texte, y compris en vert ou en rouge (RG-62), a un contraste d'au moins 4,5 pour 1 avec son fond, sauf le libellé d'un bouton inactif et la page située derrière une boîte de dialogue ouverte.
+
+#### Scenario: Appareil en thème sombre
+- **WHEN** l'appareil est réglé en thème sombre et l'utilisateur ouvre la liste des lignes
+- **THEN** le texte est clair sur un fond sombre et les gains restent lisibles en vert ou en rouge
+
+#### Scenario: Boîte de dialogue pendant un traitement
+- **WHEN** « Traitement en cours. » est affiché dans la boîte de suppression d'un import (RG-49)
+- **THEN** ce message, le titre et le texte de la boîte gardent un contraste d'au moins 4,5 pour 1 et seuls les boutons sont estompés

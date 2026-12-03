@@ -250,6 +250,51 @@ final class PannesEtTraitementTest extends NavigateurTestCase
         self::assertNotSame($avant, $this->etat());
     }
 
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function pannesEtThemes(): iterable
+    {
+        foreach (['light', 'dark'] as $theme) {
+            yield \sprintf('RG-44 — saisie refusée, boîte d\'import, thème %s', $theme) => ['import', 'refus', $theme];
+            foreach (['suppression', 'import', 'ratio'] as $boite) {
+                yield \sprintf('RG-48 — absence de réponse, boîte %s, thème %s', $boite, $theme) => [$boite, 'injoignable', $theme];
+                yield \sprintf('RG-50 — erreur interne, boîte %s, thème %s', $boite, $theme) => [$boite, 'erreur', $theme];
+            }
+        }
+    }
+
+    #[DataProvider('pannesEtThemes')]
+    #[TestDox('RG-68 — Boutons de nouveau actifs après un refus (RG-44), une absence de réponse (RG-48) ou une erreur interne (RG-50) : contraste d\'au moins 4,5 pour 1 dans les deux thèmes')]
+    public function testRG68BoutonsRedevenusActifs(string $boite, string $panne, string $theme): void
+    {
+        $b = $this->preparerBoite($boite);
+        $this->theme($theme);
+        $this->ouvrir($b);
+
+        if ('refus' === $panne) {
+            // Import sans fichier : refusé par l'application, la boîte reste ouverte avec son message (RG-44).
+            $this->agir();
+            $this->attendre(fn (): bool => true === $this->script('return (document.querySelector("dialog[open] #erreurs")?.textContent ?? "").includes("Choisissez un fichier à importer.")'), 'Refus absent de la boîte.');
+        } else {
+            $this->saisirSelonLaBoite($boite);
+            $this->pannes->demarrer();
+            $this->rediriger('injoignable' === $panne ? ServeurPannes::adresseInjoignable() : ServeurPannes::adresse('/erreur-500'));
+            $this->agir();
+            $this->attendreMessageBoite('injoignable' === $panne ? self::MESSAGE_ABSENCE : self::MESSAGE_ERREUR);
+        }
+
+        if ('refus' === $panne) {
+            $this->attendre(fn (): bool => !$this->cadreInerte(), 'La boîte reste verrouillée après le refus.');
+            self::assertTrue($this->boutonActionActif());
+            self::assertTrue($this->boutonAnnulerActif());
+        } else {
+            $this->controlerBoutonsActifs();
+        }
+        $textes = ['dialog[open] [data-boite-action]', 'dialog[open] #annuler', 'dialog[open] h1', 'refus' === $panne ? 'dialog[open] #erreurs' : 'dialog[open] [role=status]'];
+        self::assertSame([], $this->contrastesInsuffisants($textes), 'Contraste après le retour à l\'état actif.');
+    }
+
     // Aides
 
     private function saisirSelonLaBoite(string $boite): void

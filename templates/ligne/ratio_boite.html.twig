@@ -10,7 +10,7 @@
             {{ form_widget(formulaire.ratio, {attr: {autofocus: 'autofocus'}}) }}
         </div>
         <div class="boite-actions">
-            {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': ''}}) }}
+            {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': '', class: 'principal'}}) }}
             {{ include('boite/_annuler.html.twig') }}
         </div>
     {{ form_end(formulaire) }}

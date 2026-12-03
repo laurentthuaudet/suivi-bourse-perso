@@ -34,7 +34,7 @@ final class LigneController extends AbstractController
     }
 
     /**
-     * Liste des lignes et « Total portefeuille » (RG-08, RG-15, RG-26).
+     * Liste des lignes et chiffres clés du portefeuille (RG-08, RG-15, RG-26, RG-61).
      */
     #[Route('/', name: 'ligne_liste', methods: ['GET'])]
     public function liste(): Response
@@ -43,7 +43,7 @@ final class LigneController extends AbstractController
 
         return $this->render('ligne/liste.html.twig', [
             'lignes' => $lignes,
-            'total' => CalculPerformance::portefeuille($lignes),
+            'chiffres' => CalculPerformance::portefeuille($lignes),
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser')]),
         ]);
     }

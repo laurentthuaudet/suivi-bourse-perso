@@ -2,6 +2,8 @@
 <html lang="fr">
     <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
         <title>{% block title %}Performance des lignes{% endblock %}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
         {% block stylesheets %}
@@ -19,6 +21,17 @@
         {% endif %}
     </head>
     <body>
+        {# Menu commun (RG-65) : l'entrée de la page en cours porte aria-current ; aucune entrée sur les pages de secours. #}
+        {% set courant %}{% block menu_courant %}{% endblock %}{% endset %}
+        {% set courant = courant|trim %}
+        <header class="entete">
+            <span class="marque">Portefeuille</span>
+            <nav aria-label="Menu">
+                <a id="menu-lignes" href="{{ path('ligne_liste') }}"{% if 'lignes' == courant %} aria-current="page"{% endif %}>Lignes</a>
+                <a id="menu-imports" href="{{ path('imports_liste') }}"{% if 'imports' == courant %} aria-current="page"{% endif %}>Imports</a>
+            </nav>
+        </header>
+
         <div id="messages">
             {% for type, messages in app.flashes %}
                 {% for message in messages %}
