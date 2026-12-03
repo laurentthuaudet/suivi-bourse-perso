@@ -17,6 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
  * Parcours de l'interface ; chaque test s'exécute dans une transaction annulée (DAMA).
@@ -40,14 +41,29 @@ abstract class TestFonctionnel extends WebTestCase
 
     protected function importer(string $chemin): Crawler
     {
+        return $this->importerPlusieurs([self::fichier($chemin)]);
+    }
+
+    /**
+     * Envoi de plusieurs fichiers d'un coup (RG-51) : le formulaire de la boîte fournit le jeton, les fichiers sont joints à la requête.
+     *
+     * @param list<UploadedFile> $fichiers
+     */
+    protected function importerPlusieurs(array $fichiers): Crawler
+    {
         $crawler = $this->client->request('GET', '/import');
         $formulaire = $crawler->filter('#formulaire-import')->form();
-        $champ = $formulaire['import[fichier]'];
-        self::assertInstanceOf(\Symfony\Component\DomCrawler\Field\FileFormField::class, $champ);
-        $champ->upload($chemin);
-        $this->client->submit($formulaire);
+        $this->client->request('POST', '/import', $formulaire->getPhpValues(), ['import' => ['fichiers' => $fichiers]]);
 
         return $this->resultatDeLImport();
+    }
+
+    /**
+     * Fichier reçu, sous le nom donné (celui du fichier par défaut) ; `$erreur` simule une erreur de réception de PHP.
+     */
+    protected static function fichier(string $chemin, ?string $nom = null, int $erreur = \UPLOAD_ERR_OK): UploadedFile
+    {
+        return new UploadedFile($chemin, $nom ?? basename($chemin), null, $erreur, true);
     }
 
     /**

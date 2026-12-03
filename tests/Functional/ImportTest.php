@@ -163,7 +163,7 @@ final class ImportTest extends TestFonctionnel
         $formulaire = $crawler->filter('#formulaire-import')->form();
         $fichier = new \Symfony\Component\HttpFoundation\File\UploadedFile(Classeur::operations([Jeu::operations()[1]]), 'export.xlsx', null, \UPLOAD_ERR_INI_SIZE, true);
 
-        $this->client->request('POST', '/import', $formulaire->getPhpValues(), ['import' => ['fichier' => $fichier]]);
+        $this->client->request('POST', '/import', $formulaire->getPhpValues(), ['import' => ['fichiers' => [$fichier]]]);
 
         self::assertResponseStatusCodeSame(422);
         self::assertSame([ImportRefuse::FICHIER_TROP_VOLUMINEUX], self::messages($this->client->getCrawler()));

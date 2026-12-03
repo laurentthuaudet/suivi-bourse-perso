@@ -16,6 +16,9 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class OperationRepository extends ServiceEntityRepository
 {
+    /** Taille maximale d'un lot d'insertion (D3). */
+    public const int TAILLE_LOT = 1000;
+
     /** Ordre chronologique, puis ordre du fichier (RG-09, RG-14). */
     private const array ORDRE = ['date' => 'ASC', 'import' => 'ASC', 'ligneFichier' => 'ASC'];
 
@@ -88,7 +91,7 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
-     * ID d'opération du courtier déjà importés parmi ceux donnés (RG-04).
+     * ID d'opération du courtier déjà importés parmi ceux donnés (RG-04) ; un seul paramètre JSON, sans charger d'entités.
      *
      * @param list<string> $ids
      *
@@ -100,29 +103,95 @@ class OperationRepository extends ServiceEntityRepository
             return [];
         }
 
-        $existants = [];
-        foreach ($this->findBy(['idCourtier' => $ids]) as $operation) {
-            if (null !== $operation->idCourtier) {
-                $existants[] = $operation->idCourtier;
-            }
-        }
+        $existants = $this->getEntityManager()->getConnection()->fetchFirstColumn(
+            'SELECT id_courtier FROM operation WHERE id_courtier IN (SELECT json_array_elements_text(CAST(:ids AS json)))',
+            ['ids' => json_encode($ids, \JSON_THROW_ON_ERROR)],
+        );
 
-        return $existants;
+        $chaines = array_values(array_filter($existants, is_string(...)));
+
+        return \count($chaines) === \count($existants) ? $chaines : throw new \UnexpectedValueException('ID d\'opération illisible.');
     }
 
     /**
-     * Opérations sur titres déjà importées pour les lignes données (RG-04).
+     * Opérations sur titres déjà importées pour les codes ISIN donnés, regroupées par date, ISIN, type et montant (RG-04).
      *
-     * @param list<Ligne> $lignes
+     * @param list<string> $isins
      *
-     * @return list<Operation>
+     * @return list<array{date: string, isin: string, type: string, montant: numeric-string|null, nombre: int}>
      */
-    public function operationsSurTitres(array $lignes): array
+    public function operationsSurTitres(array $isins): array
     {
-        if ([] === $lignes) {
+        if ([] === $isins) {
             return [];
         }
 
-        return $this->findBy(['ligne' => $lignes, 'type' => [TypeOperation::Dividende, TypeOperation::Division]]);
+        $lignes = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT o.date AS date, l.isin AS isin, o.type AS type, o.montant_eur AS montant, COUNT(*) AS nombre
+            FROM operation o JOIN ligne l ON l.id = o.ligne_id
+            WHERE o.type IN (:dividende, :division) AND l.isin IN (SELECT json_array_elements_text(CAST(:isins AS json)))
+            GROUP BY o.date, l.isin, o.type, o.montant_eur',
+            ['dividende' => TypeOperation::Dividende->value, 'division' => TypeOperation::Division->value, 'isins' => json_encode($isins, \JSON_THROW_ON_ERROR)],
+        );
+
+        $resultat = [];
+        foreach ($lignes as $ligne) {
+            $date = $ligne['date'] ?? null;
+            $isin = $ligne['isin'] ?? null;
+            $type = $ligne['type'] ?? null;
+            $montant = $ligne['montant'] ?? null;
+            $nombre = $ligne['nombre'] ?? null;
+            if (!\is_string($date) || !\is_string($isin) || !\is_string($type) || !is_numeric($nombre)) {
+                throw new \UnexpectedValueException('Opération sur titres illisible.');
+            }
+            if (null !== $montant && !(\is_string($montant) && is_numeric($montant))) {
+                throw new \UnexpectedValueException('Montant d\'une opération sur titres illisible.');
+            }
+            $resultat[] = ['date' => $date, 'isin' => $isin, 'type' => $type, 'montant' => $montant, 'nombre' => (int) $nombre];
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Enregistre les opérations d'un lot par une seule requête, hors de l'ORM : un paramètre JSON unique, les nombres en chaînes.
+     * Les arrondis et contrôles restent ceux de l'entité, dont les accesseurs fournissent les valeurs (RG-04).
+     * Les lignes et l'import des opérations doivent déjà être enregistrés.
+     *
+     * @param list<Operation> $operations au plus TAILLE_LOT opérations
+     */
+    public function inserer(array $operations): void
+    {
+        if ([] === $operations) {
+            return;
+        }
+
+        $lignes = [];
+        foreach ($operations as $operation) {
+            $lignes[] = [
+                'ligne_id' => $operation->ligne->getId(),
+                'import_id' => $operation->import->getId(),
+                'ligne_fichier' => $operation->ligneFichier,
+                'type' => $operation->type->value,
+                'date' => $operation->date->format('Y-m-d'),
+                'id_courtier' => $operation->idCourtier,
+                'quantite' => $operation->quantite()?->value,
+                'cours' => $operation->cours()?->value,
+                'devise_cours' => $operation->deviseCours,
+                'montant_eur' => $operation->montantEur()?->value,
+                'taux_change' => $operation->tauxChange()?->value,
+            ];
+        }
+
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'INSERT INTO operation (ligne_id, import_id, ligne_fichier, type, date, id_courtier, quantite, cours, devise_cours, montant_eur, taux_change)
+            SELECT o.ligne_id, o.import_id, o.ligne_fichier, o.type, o.date, o.id_courtier, o.quantite, o.cours, o.devise_cours, o.montant_eur, o.taux_change
+            FROM json_to_recordset(CAST(:operations AS json)) AS o(
+                ligne_id integer, import_id integer, ligne_fichier integer, type varchar(20), date date, id_courtier varchar(32),
+                quantite numeric(18, 6), cours numeric(18, 6), devise_cours varchar(3), montant_eur numeric(14, 2), taux_change numeric(18, 8)
+            )
+            ORDER BY o.ligne_fichier',
+            ['operations' => json_encode($lignes, \JSON_THROW_ON_ERROR)],
+        );
     }
 }

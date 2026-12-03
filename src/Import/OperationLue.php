@@ -41,11 +41,15 @@ final readonly class OperationLue
      */
     public function cleOperationSurTitres(): string
     {
-        return self::cle($this->date, $this->isin, $this->type, $this->montantEur);
+        return self::cle($this->date->format('Y-m-d'), $this->isin, $this->type, $this->montantEur?->value);
     }
 
-    public static function cle(\DateTimeImmutable $date, string $isin, TypeOperation $type, ?Number $montant): string
+    /**
+     * @param string              $date    jour au format AAAA-MM-JJ
+     * @param numeric-string|null $montant montant en euros, arrondi au centime pour la comparaison
+     */
+    public static function cle(string $date, string $isin, TypeOperation $type, ?string $montant): string
     {
-        return implode('|', [$date->format('Y-m-d'), $isin, $type->value, $montant?->round(2)->value ?? '']);
+        return implode('|', [$date, $isin, $type->value, null === $montant ? '' : new Number($montant)->round(2)->value]);
     }
 }

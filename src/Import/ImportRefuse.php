@@ -11,6 +11,15 @@ final class ImportRefuse extends \RuntimeException
 {
     public const string FICHIER_NON_RECONNU = 'Fichier non reconnu : seuls les exports « Opérations » et « Opérations sur titres » du courtier au format Excel sont acceptés.';
     public const string FICHIER_TROP_VOLUMINEUX = 'Import refusé : le fichier dépasse 2 Mo ou 10 000 lignes.';
+    public const string FICHIER_MAL_RECU = 'Import refusé : le fichier n\'a pas pu être reçu. Recommencez l\'import. Aucune opération n\'a été importée.';
+    public const string TROP_DE_FICHIERS = 'Import refusé : plus de 15 fichiers choisis. Choisissez 15 fichiers au maximum. Aucune opération n\'a été importée.';
+    public const string ENVOI_TROP_VOLUMINEUX = 'Import refusé : l\'envoi dépasse 8 Mo au total. Choisissez moins de fichiers, de 2 Mo au maximum chacun. Aucune opération n\'a été importée.';
+
+    /** Nombre maximal de fichiers d'un envoi (RG-55). */
+    public const int FICHIERS_MAX = 15;
+
+    /** Taille maximale d'un envoi entier, données de transmission comprises (RG-56). */
+    public const int ENVOI_MAX_OCTETS = 8_388_608;
 
     public static function fichierNonReconnu(?\Throwable $cause = null): self
     {
