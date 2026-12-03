@@ -13,9 +13,9 @@ Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPEN
 
 ## A. Initialisation
 
-- **Si l'argument est le nom d'un dossier `openspec/changes/<change>/`** : reprends ce changement à l'étape qui correspond à son état (proposition au statut BROUILLON → B ; VALIDÉE sans tâches cochées → E ; etc.). Bascule sur sa branche si besoin.
+- **Si l'argument est le nom d'un dossier `openspec/changes/<change>/`** : reprends ce changement à l'étape qui correspond à son état (`besoin.md` sans `proposal.md`, par exemple après `/explorer` → B ; proposition au statut BROUILLON → B ; VALIDÉE sans tâches cochées → E ; etc.). Bascule sur sa branche si besoin.
 - **Sinon** :
-  1. Si le besoin tient en quelques mots, demande au donneur d'ordre de le décrire : qui, quoi, pourquoi.
+  1. Si le besoin tient en quelques mots, demande au donneur d'ordre de le décrire : qui, quoi, pourquoi. S'il hésite encore sur ce qu'il veut, propose `/explorer`.
   2. Vérifie l'état git : aucune modification de fichier suivi (`git status --porcelain --untracked-files=no` vide), sinon arrête-toi et demande quoi en faire — ne mets jamais rien de côté toi-même. Si la branche courante n'est pas `main`, demande depuis quelle branche partir (AskUserQuestion), en proposant la branche courante en premier : c'est elle qui porte le workflow tant qu'il n'est pas mergé.
   3. Choisis un nom de changement en kebab-case, à l'impératif, qui décrit le travail (`exporter-commandes-csv`) et crée la branche `git switch -c feat/<change>`.
   4. `openspec new change <change>`, puis écris `openspec/changes/<change>/besoin.md` : le besoin **mot pour mot**, daté.
