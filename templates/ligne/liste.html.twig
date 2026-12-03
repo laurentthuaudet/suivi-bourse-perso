@@ -21,11 +21,11 @@
             {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
                 {{ form_widget(formulaire_actualisation.actualiser) }}
             {{ form_end(formulaire_actualisation) }}
-            {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer principal'}) }}
+            {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer principal', parametres: etat.parametres}) }}
         </div>
     </div>
 
-    {% if lignes is empty %}
+    {% if 0 == total %}
         <p id="aucune-ligne" class="vide">Aucune ligne. Importez un export de votre courtier.</p>
     {% else %}
         <dl id="chiffres-cles" class="chiffres">
@@ -52,44 +52,75 @@
             </div>
         </dl>
 
-        <div class="tableau-defilant">
-            <table id="lignes">
-                <thead>
-                    <tr>
-                        <th>Instrument</th>
-                        <th class="nombre">Quantité détenue</th>
-                        <th class="nombre">Total investi</th>
-                        <th class="nombre">Total perçu</th>
-                        <th class="nombre">Valeur actuelle</th>
-                        <th class="nombre">Gain</th>
-                        <th class="nombre">Performance annualisée</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ligne in lignes %}
-                        <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
-                            <td class="instrument">
-                                <a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a>
-                                <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span></span>
-                            </td>
-                            <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
-                            <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
-                            <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
-                            <td class="valeur-actuelle nombre">
-                                {%- if ligne.estDetenue -%}
-                                    {{ ligne.valeurActuelle|montant|default('—') }}
-                                    {%- if ligne.coursPlusAncienQue(chiffres.dateDerniersCours) %}<small class="cours-ancien">Cours du {{ ligne.coursDu|date('d/m/Y') }}</small>{% endif -%}
-                                {%- endif -%}
-                            </td>
-                            <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
-                            <td class="performance nombre {{ ligne.performance|tendance }}">
-                                {{- ligne.performance|pourcentage -}}
-                                {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        {% set compte = etat.filtreActif and lignes is not empty
+            ? lignes|length ~ (lignes|length > 1 ? ' lignes' : ' ligne') ~ ' sur ' ~ total
+            : '' %}
+        {% set annonce = compte ?: (etat.filtreActif ? 'Aucune ligne ne correspond à votre recherche.' : '') %}
+        <div id="liste-lignes" data-controller="liste" data-liste-annonce-value="{{ annonce }}">
+            <form id="recherche" class="recherche" method="get" action="{{ path('ligne_liste') }}" role="search" data-turbo-action="replace" data-liste-target="formulaire">
+                {# Bouton par défaut de la touche Entrée : il garde le tri en cours (sinon le premier en-tête serait « cliqué »). #}
+                <button type="submit"{% if etat.estTrie %} name="tri" value="{{ etat.ordre }}"{% endif %} hidden data-liste-target="defaut">Lancer la recherche</button>
+                <label for="recherche-texte">Rechercher une ligne</label>
+                <div class="recherche-champ">
+                    <input id="recherche-texte" type="text" name="q" value="{{ etat.recherche }}" maxlength="100" placeholder="Nom ou code ISIN" autocomplete="off" spellcheck="false" enterkeyhint="search"
+                        data-liste-target="champ" data-action="input->liste#saisie keydown->liste#touche">
+                    <a id="effacer-recherche" class="bouton" href="{{ path('ligne_liste', etat.sansRecherche.parametres) }}" data-turbo-action="replace"
+                        data-liste-target="effacer" data-action="click->liste#effacer"{% if '' == etat.recherche %} hidden{% endif %}>Effacer la recherche</a>
+                </div>
+                {% if compte or etat.estTrie %}
+                    <div class="recherche-etat">
+                        {% if compte %}<p id="compte-lignes" class="compte">{{ compte }}</p>{% endif %}
+                        {% if etat.estTrie %}<a id="retablir-ordre" class="bouton" href="{{ path('ligne_liste', etat.sansTri.parametres) }}" data-turbo-action="replace" data-action="click->liste#retablir">Rétablir l'ordre par défaut</a>{% endif %}
+                    </div>
+                {% endif %}
+                <p id="annonce-liste" class="sr-only" role="status"></p>
+            </form>
+
+            {% if lignes is empty %}
+                <p id="aucun-resultat" class="vide">Aucune ligne ne correspond à votre recherche.</p>
+            {% else %}
+                <div class="tableau-defilant">
+                    <table id="lignes">
+                        <thead>
+                            <tr>
+                                {% for colonne in colonnes %}
+                                    {% set sens = etat.sensDe(colonne) %}
+                                    <th{% if colonne.estChiffree %} class="nombre"{% endif %}{% if sens %} aria-sort="{{ sens.ariaSort }}"{% endif %}>
+                                        <button type="submit" form="recherche" name="tri" value="{{ etat.ordreSuivant(colonne) }}" data-colonne="{{ colonne.value }}">
+                                            {{- colonne.libelle -}}
+                                            {%- if sens %} <span class="fleche" aria-hidden="true">{{ sens.fleche }}</span>{% endif -%}
+                                        </button>
+                                    </th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ligne in lignes %}
+                                <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
+                                    <td class="instrument">
+                                        <a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a>
+                                        <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span></span>
+                                    </td>
+                                    <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
+                                    <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
+                                    <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
+                                    <td class="valeur-actuelle nombre">
+                                        {%- if ligne.estDetenue -%}
+                                            {{ ligne.valeurActuelle|montant|default('—') }}
+                                            {%- if ligne.coursPlusAncienQue(chiffres.dateDerniersCours) %}<small class="cours-ancien">Cours du {{ ligne.coursDu|date('d/m/Y') }}</small>{% endif -%}
+                                        {%- endif -%}
+                                    </td>
+                                    <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
+                                    <td class="performance nombre {{ ligne.performance|tendance }}">
+                                        {{- ligne.performance|pourcentage -}}
+                                        {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
         </div>
     {% endif %}
 {% endblock %}

@@ -12,7 +12,11 @@ use App\Form\ActualiserCoursType;
 use App\Form\ErreursFormulaire;
 use App\Form\RatioDivisionType;
 use App\Performance\CalculPerformance;
+use App\Performance\ColonneTri;
+use App\Performance\EtatListe;
 use App\Performance\Portefeuille;
+use App\Performance\RechercheLignes;
+use App\Performance\TriLignes;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -34,17 +38,23 @@ final class LigneController extends AbstractController
     }
 
     /**
-     * Liste des lignes et chiffres clés du portefeuille (RG-08, RG-15, RG-26, RG-61).
+     * Liste des lignes et chiffres clés du portefeuille (RG-08, RG-15, RG-26, RG-61) ; tri par colonne et recherche viennent
+     * de l'adresse (RG-69 à RG-77), les chiffres clés et la date des cours portent toujours sur toutes les lignes (RG-76).
      */
     #[Route('/', name: 'ligne_liste', methods: ['GET'])]
-    public function liste(): Response
+    public function liste(Request $request): Response
     {
-        $lignes = $this->portefeuille->lignes();
+        $etat = EtatListe::depuisRequete($request);
+        $toutes = $this->portefeuille->lignes();
+        $triees = null === $etat->colonne ? $toutes : TriLignes::trier($toutes, $etat->colonne, $etat->sens);
 
         return $this->render('ligne/liste.html.twig', [
-            'lignes' => $lignes,
-            'chiffres' => CalculPerformance::portefeuille($lignes),
-            'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser')]),
+            'lignes' => RechercheLignes::filtrer($triees, $etat->mots()),
+            'total' => \count($toutes),
+            'etat' => $etat,
+            'colonnes' => ColonneTri::cases(),
+            'chiffres' => CalculPerformance::portefeuille($toutes),
+            'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
         ]);
     }
 

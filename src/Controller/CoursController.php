@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Cours\ActualisationCours;
 use App\Form\ActualiserCoursType;
+use App\Performance\EtatListe;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +35,7 @@ final class CoursController extends AbstractController
             }
         }
 
-        return $this->redirectToRoute('ligne_liste');
+        // RG-77 : le tri et la recherche en cours sont conservés.
+        return $this->redirectToRoute('ligne_liste', EtatListe::depuisRequete($request)->parametres());
     }
 }
