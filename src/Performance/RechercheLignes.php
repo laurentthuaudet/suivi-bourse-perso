@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Performance;
+
+use Symfony\Component\String\UnicodeString;
+
+/**
+ * Recherche dans la liste des lignes (RG-73) : chaque mot doit figurer dans le nom de l'instrument ou le code ISIN,
+ * sans distinction de casse ni d'accents ; ponctuation et caractères spéciaux sont cherchés tels quels.
+ */
+final class RechercheLignes
+{
+    /**
+     * @param list<PerformanceLigne> $lignes
+     * @param list<string>           $mots
+     *
+     * @return list<PerformanceLigne>
+     */
+    public static function filtrer(array $lignes, array $mots): array
+    {
+        if ([] === $mots) {
+            return $lignes;
+        }
+
+        $mots = array_map(self::normaliser(...), $mots);
+
+        return array_values(array_filter($lignes, static function (PerformanceLigne $ligne) use ($mots): bool {
+            $texte = self::normaliser($ligne->ligne->instrument).' '.self::normaliser($ligne->ligne->isin);
+
+            foreach ($mots as $mot) {
+                if (!str_contains($texte, $mot)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+    }
+
+    private static function normaliser(string $texte): string
+    {
+        return new UnicodeString($texte)
+            ->normalize(UnicodeString::NFD)
+            ->replaceMatches('/\p{Mn}+/u', '')
+            ->lower()
+            ->toString();
+    }
+}

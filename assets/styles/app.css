@@ -171,6 +171,7 @@ a {
 
 /* Boutons (RG-66) */
 button,
+a.bouton,
 input[type="file"]::file-selector-button {
     font: inherit;
     font-weight: 600;
@@ -183,7 +184,13 @@ input[type="file"]::file-selector-button {
     box-shadow: var(--ombre);
 }
 
+a.bouton {
+    display: inline-block;
+    text-decoration: none;
+}
+
 button:hover,
+a.bouton:hover,
 input[type="file"]::file-selector-button:hover {
     background: var(--survol);
 }
@@ -295,6 +302,81 @@ label {
 
 .resume .moins-d-un-an {
     display: inline;
+}
+
+/* Recherche et tri de la liste des lignes (RG-69 à RG-75) */
+[hidden] {
+    display: none !important;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.recherche {
+    margin: 0 0 1rem;
+}
+
+.recherche-champ {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    max-width: 38rem;
+}
+
+.recherche-champ input {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.recherche input::placeholder {
+    color: var(--discret);
+    opacity: 1;
+}
+
+.recherche-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-top: .6rem;
+}
+
+.compte {
+    margin: 0;
+    color: var(--discret);
+}
+
+th button {
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font-size: inherit;
+    text-align: inherit;
+}
+
+th button:hover {
+    background: none;
+    text-decoration: underline;
+}
+
+th[aria-sort] button {
+    color: var(--texte);
+    font-weight: 700;
+}
+
+.fleche {
+    font-size: .75em;
 }
 
 /* Tableaux (RG-67) : le cadre défile, pas la page */
