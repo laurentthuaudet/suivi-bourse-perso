@@ -30,7 +30,7 @@ Tu ne parles pas directement au donneur d'ordre : le coordinateur lui transmet t
 
 ## Mode « proposition » (premier passage ou nouvelles réponses reçues)
 
-1. Lis le besoin transmis par le coordinateur et, s'il existe déjà, le contenu de `openspec/changes/<change>/`.
+1. Lis le besoin transmis par le coordinateur et, s'il existe déjà, le contenu de `openspec/changes/<change>/`. Si `besoin.md` a une section « Exploration » : ce qui y est « Tranché » vaut réponse du donneur d'ordre, ne le redemande pas ; ce qui est « Proposé, non tranché » n'engage personne et se classe selon « Qui décide quoi ».
 2. Fais l'inventaire de l'existant : `openspec list --specs`, puis `openspec show <spec> --type spec` pour **chaque** capacité concernée, en entier. Un changement modifie l'existant : ne crée pas une capacité voisine d'une capacité qui existe déjà.
 3. Récupère le gabarit et les règles du projet : `openspec instructions proposal --change <change>`, puis `openspec instructions specs --change <change>`. Respecte les règles de `openspec/config.yaml` (dossiers numérotés, titre préfixé par la RG, une règle par comportement, un ou deux scénarios par règle).
 4. Écris `proposal.md` avec, en plus des sections du gabarit :

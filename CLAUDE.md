@@ -22,6 +22,12 @@ Deux circuits selon la nature de la demande :
 | **Complet** | `/besoin <description>` | Tout ajout ou changement de comportement : nouvelle fonctionnalité, règle, calcul, message |
 | **Court** | `/feature <description>` | Bug (le code s'écarte de `openspec/specs/`), refacto, ajustement technique ou cosmétique : **aucun changement de comportement** |
 
+### Avant les circuits — `/explorer` (facultatif)
+
+Pour une idée encore floue : `/explorer <idée>` ouvre une conversation (pistes, maquettes, une question à la fois) sans rien écrire. Sur accord du donneur d'ordre, elle crée la branche et `besoin.md`, que `/besoin <change>` reprend à l'étape B. Une idée claire va directement à `/besoin` ou `/feature`.
+
+Elle se mène dans la conversation principale, sans sous-agent, avec le modèle de la session : Opus conseillé.
+
 ### Circuit complet — `/besoin`
 
 ```
