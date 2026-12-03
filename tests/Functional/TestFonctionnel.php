@@ -111,7 +111,7 @@ abstract class TestFonctionnel extends WebTestCase
      */
     protected static function cellule(Crawler $crawler, string $isin, string $colonne): string
     {
-        return $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] td.%s', $isin, $colonne))->text();
+        return $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .%s', $isin, $colonne))->text();
     }
 
     protected function entityManager(): EntityManagerInterface

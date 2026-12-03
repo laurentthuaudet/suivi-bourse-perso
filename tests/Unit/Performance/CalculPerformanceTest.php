@@ -330,25 +330,25 @@ final class CalculPerformanceTest extends TestCase
         self::assertNull(self::calculer($ligne, $operations)->performance);
     }
 
-    // RG-19 — Atténuation
+    // RG-19 — Mention « moins d\'un an »
 
-    #[TestDox('RG-19 — Ligne achetée le 01/06/2026, cours du 01/12/2026 : performance affichée telle quelle, atténuée')]
+    #[TestDox('RG-19 — Ligne achetée le 01/06/2026, cours du 01/12/2026 : performance affichée telle quelle, avec la mention « moins d\'un an »')]
     public function testRG19LigneAcheteeRecemment(): void
     {
         $ligne = F::ligne('LVMH', coursEur: '700', coursDate: '2026-12-01');
         $performance = self::calculer($ligne, [F::achat($ligne, '2026-06-01', '2', '-1300')]);
 
         self::assertNotNull($performance->performance);
-        self::assertTrue($performance->attenuee);
+        self::assertTrue($performance->moinsDUnAn);
     }
 
-    #[TestDox('RG-19 — Premier flux 364 jours avant la valeur actuelle : atténuée ; 365 jours ou plus : normale')]
+    #[TestDox('RG-19 — Premier flux 364 jours avant la valeur actuelle : avec la mention « moins d\'un an » ; 365 jours ou plus : normale')]
     #[DataProvider('anciennetes')]
-    public function testRG19SeuilDUnAn(string $dateCours, bool $attenuee): void
+    public function testRG19SeuilDUnAn(string $dateCours, bool $moinsDUnAn): void
     {
         $ligne = F::ligne(coursEur: '110', coursDate: $dateCours);
 
-        self::assertSame($attenuee, self::calculer($ligne, [F::achat($ligne, '2025-01-01', '1', '-100')])->attenuee);
+        self::assertSame($moinsDUnAn, self::calculer($ligne, [F::achat($ligne, '2025-01-01', '1', '-100')])->moinsDUnAn);
     }
 
     /**
@@ -361,27 +361,27 @@ final class CalculPerformanceTest extends TestCase
         yield 'RG-19 — plus de 365 jours' => ['2026-06-01', false];
     }
 
-    #[TestDox('RG-19 — Ligne soldée dont premier et dernier flux sont à moins de 365 jours : atténuée, même vente ancienne')]
+    #[TestDox('RG-19 — Ligne soldée dont premier et dernier flux sont à moins de 365 jours : avec la mention « moins d\'un an », même vente ancienne')]
     public function testRG19LigneSoldeeSurMoinsDUnAn(): void
     {
         $ligne = F::ligne();
         $performance = self::calculer($ligne, [F::achat($ligne, '2019-01-01', '1', '-100'), F::vente($ligne, '2019-06-01', '1', '110')]);
 
         self::assertNotNull($performance->performance);
-        self::assertTrue($performance->attenuee);
+        self::assertTrue($performance->moinsDUnAn);
     }
 
-    #[TestDox('RG-19 — Performance « — » : jamais atténuée')]
-    public function testRG19PerformanceNonCalculableJamaisAttenuee(): void
+    #[TestDox('RG-19 — Performance « — » : jamais avec la mention « moins d\'un an »')]
+    public function testRG19PerformanceNonCalculableJamaisDeMention(): void
     {
         $ligne = F::ligne();
 
-        self::assertFalse(self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')])->attenuee);
+        self::assertFalse(self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')])->moinsDUnAn);
     }
 
-    // RG-15 — Total portefeuille
+    // RG-15 / RG-27 — Chiffres clés du portefeuille
 
-    #[TestDox('RG-15 / RG-27 — Ligne détenue non valorisée : performance du « Total portefeuille » à « — », valeur actuelle vide')]
+    #[TestDox('RG-15 / RG-27 — Ligne détenue non valorisée : performance du portefeuille à « — », valeur actuelle vide')]
     public function testRG15LigneDetenueNonValorisee(): void
     {
         $total = CalculPerformance::portefeuille([self::soldee(), self::detenue(cours: null)]);
@@ -390,7 +390,7 @@ final class CalculPerformanceTest extends TestCase
         self::assertNull($total->valeurActuelle);
     }
 
-    #[TestDox('RG-15 — Ligne détenue avec division sans ratio (valorisée) : « Total portefeuille » à « — »')]
+    #[TestDox('RG-15 — Ligne détenue avec division sans ratio (valorisée) : performance du portefeuille à « — »')]
     public function testRG15DivisionSansRatio(): void
     {
         $ligne = F::ligne('NVIDIA Corp.', coursEur: '150', coursDate: '2026-11-30');
@@ -418,25 +418,25 @@ final class CalculPerformanceTest extends TestCase
         self::assertEqualsWithDelta(0.10, $total->performance, 1e-9);
     }
 
-    #[TestDox('RG-27 — Toutes les lignes soldées : « Valeur actuelle » du « Total portefeuille » vide')]
-    public function testRG27ValeurActuelleVideSansLigneDetenue(): void
+    #[TestDox('RG-27 — Toutes les lignes soldées : « Valeur actuelle » du portefeuille à 0,00 €')]
+    public function testRG27ValeurActuelleNulleSansLigneDetenue(): void
     {
-        self::assertNull(CalculPerformance::portefeuille([self::soldee()])->valeurActuelle);
+        self::assertSame('0.00', CalculPerformance::portefeuille([self::soldee()])->valeurActuelle?->value);
     }
 
-    #[TestDox('RG-19 — « Total portefeuille » dont le premier flux a moins de 365 jours : atténué')]
-    public function testRG19TotalAttenue(): void
+    #[TestDox('RG-19 — Portefeuille dont le premier flux a moins de 365 jours : mention « moins d\'un an »')]
+    public function testRG19TotalMoinsDUnAn(): void
     {
         $ligne = F::ligne(coursEur: '110', coursDate: '2026-11-30');
         $recente = self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')]);
 
-        self::assertTrue(CalculPerformance::portefeuille([$recente])->attenuee);
-        self::assertFalse(CalculPerformance::portefeuille([$recente, self::soldee()])->attenuee);
+        self::assertTrue(CalculPerformance::portefeuille([$recente])->moinsDUnAn);
+        self::assertFalse(CalculPerformance::portefeuille([$recente, self::soldee()])->moinsDUnAn);
     }
 
     // RG-26 — Tri
 
-    #[TestDox('RG-26 — Deux lignes sans performance : en fin de liste, « LVMH… » avant « NVIDIA Corp. »')]
+    #[TestDox('RG-26 — Deux lignes détenues sans performance : en fin des détenues, « LVMH… » avant « NVIDIA Corp. », puis la soldée')]
     public function testRG26DeuxLignesSansPerformance(): void
     {
         $nvidia = self::detenue(cours: null, instrument: 'NVIDIA Corp.');
@@ -444,7 +444,7 @@ final class CalculPerformanceTest extends TestCase
         $soldee = self::soldee();
 
         self::assertSame(
-            ['Soldée fictive', 'LVMH Moët Hennessy Louis Vuitton SE', 'NVIDIA Corp.'],
+            ['LVMH Moët Hennessy Louis Vuitton SE', 'NVIDIA Corp.', 'Soldée fictive'],
             self::noms(CalculPerformance::trier([$nvidia, $lvmh, $soldee])),
         );
     }

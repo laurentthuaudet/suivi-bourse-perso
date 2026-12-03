@@ -25,6 +25,39 @@ final class FormatExtension
     }
 
     /**
+     * Gain en euros à 2 décimales, précédé de « + » s'il est positif une fois arrondi (RG-59, RG-62) ; « — » si non calculable.
+     */
+    #[AsTwigFilter('gain')]
+    public function gain(?Number $gain): string
+    {
+        if (null === $gain) {
+            return self::NON_CALCULABLE;
+        }
+
+        return ($gain->round(2)->compare(0) > 0 ? '+' : '').$this->montant($gain);
+    }
+
+    /**
+     * Classe de couleur d'un gain ou d'une performance, décidée sur la valeur affichée après arrondi (RG-62) :
+     * « positif », « negatif », ou vide pour zéro et « — ».
+     */
+    #[AsTwigFilter('tendance')]
+    public function tendance(Number|float|null $valeur): string
+    {
+        $signe = match (true) {
+            null === $valeur => 0,
+            $valeur instanceof Number => $valeur->round(2)->compare(0),
+            default => round($valeur * 100, 2) <=> 0.0,
+        };
+
+        return match (true) {
+            $signe > 0 => 'positif',
+            $signe < 0 => 'negatif',
+            default => '',
+        };
+    }
+
+    /**
      * Performance annualisée en pourcentage à 2 décimales (RG-12) ; « — » si non calculable (RG-13).
      */
     #[AsTwigFilter('pourcentage')]

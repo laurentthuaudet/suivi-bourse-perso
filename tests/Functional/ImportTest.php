@@ -88,7 +88,7 @@ final class ImportTest extends TestFonctionnel
         $crawler = $this->importer(Classeur::operations([Jeu::operations()[1], Jeu::operations()[2]]));
 
         self::assertCount(1, $crawler->filter('tr.ligne'));
-        self::assertSame('Air Liquide SA', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'instrument'));
+        self::assertSame('Air Liquide SA', $crawler->filter('tr.ligne[data-isin="'.Jeu::AIR_LIQUIDE.'"] td.instrument a')->text());
         self::assertCount(2, $this->operations(Jeu::AIR_LIQUIDE));
     }
 
@@ -333,7 +333,7 @@ final class ImportTest extends TestFonctionnel
         $crawler = $this->importer($ancien);
 
         self::assertCount(1, $crawler->filter('tr.ligne'));
-        self::assertSame('Air Liquide SA', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'instrument'));
+        self::assertSame('Air Liquide SA', $crawler->filter('tr.ligne[data-isin="'.Jeu::AIR_LIQUIDE.'"] td.instrument a')->text());
     }
 
     #[TestDox('RG-05 — Ligne soldée puis rachetée : reste une seule ligne')]

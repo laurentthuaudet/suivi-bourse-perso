@@ -1,60 +1,95 @@
 {% extends 'base.html.twig' %}
 
+{% block menu_courant %}lignes{% endblock %}
+
 {% block body %}
-    <h1>Performance des lignes</h1>
+    <div class="titre-page">
+        <div>
+            <h1>Performance des lignes</h1>
+            {% if chiffres.aDesLignesDetenues %}
+                <p id="derniers-cours" class="sous-titre">
+                    {%- if chiffres.dateDerniersCours -%}
+                        Derniers cours : {{ chiffres.dateDerniersCours|date('d/m/Y') }}
+                    {%- else -%}
+                        Aucun cours connu. Actualisez les cours.
+                    {%- endif -%}
+                </p>
+            {% endif %}
+        </div>
 
-    <div class="actions">
-        {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer'}) }}
-
-        {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
-            {{ form_row(formulaire_actualisation.actualiser) }}
-        {{ form_end(formulaire_actualisation) }}
+        <div class="actions">
+            {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
+                {{ form_widget(formulaire_actualisation.actualiser) }}
+            {{ form_end(formulaire_actualisation) }}
+            {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer principal'}) }}
+        </div>
     </div>
 
-    <p><a id="lien-imports" href="{{ path('imports_liste') }}">Imports</a></p>
-
     {% if lignes is empty %}
-        <p id="aucune-ligne">Aucune ligne. Importez un export de votre courtier.</p>
+        <p id="aucune-ligne" class="vide">Aucune ligne. Importez un export de votre courtier.</p>
     {% else %}
-        <table id="lignes">
-            <thead>
-                <tr>
-                    <th>Instrument</th>
-                    <th>Code ISIN</th>
-                    <th>Statut</th>
-                    <th>Quantité détenue</th>
-                    <th>Total investi</th>
-                    <th>Total perçu</th>
-                    <th>Valeur actuelle</th>
-                    <th>Cours du</th>
-                    <th>Performance annualisée</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for ligne in lignes %}
-                    <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
-                        <td class="instrument"><a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a></td>
-                        <td class="isin">{{ ligne.ligne.isin }}</td>
-                        <td class="statut">{{ ligne.statut }}</td>
-                        <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %} (division à renseigner){% endif %}</td>
-                        <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
-                        <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
-                        <td class="valeur-actuelle nombre">{{ ligne.valeurActuelle|montant }}</td>
-                        <td class="cours-du">{{ ligne.coursDu ? ligne.coursDu|date('d/m/Y') : '' }}</td>
-                        <td class="performance nombre{% if ligne.attenuee %} attenuee{% endif %}">{{ ligne.performance|pourcentage }}</td>
+        <dl id="chiffres-cles" class="chiffres">
+            <div class="chiffre" id="chiffre-total-investi">
+                <dt>Total investi</dt>
+                <dd>{{ chiffres.totalInvesti|montant }}</dd>
+            </div>
+            <div class="chiffre" id="chiffre-total-percu">
+                <dt>Total perçu</dt>
+                <dd>{{ chiffres.totalPercu|montant }}</dd>
+            </div>
+            <div class="chiffre" id="chiffre-valeur-actuelle">
+                <dt>Valeur actuelle</dt>
+                <dd>{{ chiffres.valeurActuelle|montant|default('—') }}</dd>
+            </div>
+            <div class="chiffre" id="chiffre-gain-total">
+                <dt>Gain total</dt>
+                <dd class="{{ chiffres.gainTotal|tendance }}">{{ chiffres.gainTotal|gain }}</dd>
+            </div>
+            <div class="chiffre" id="chiffre-performance">
+                <dt>Performance annualisée</dt>
+                <dd class="{{ chiffres.performance|tendance }}">{{ chiffres.performance|pourcentage }}</dd>
+                {% if chiffres.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
+            </div>
+        </dl>
+
+        <div class="tableau-defilant">
+            <table id="lignes">
+                <thead>
+                    <tr>
+                        <th>Instrument</th>
+                        <th class="nombre">Quantité détenue</th>
+                        <th class="nombre">Total investi</th>
+                        <th class="nombre">Total perçu</th>
+                        <th class="nombre">Valeur actuelle</th>
+                        <th class="nombre">Gain</th>
+                        <th class="nombre">Performance annualisée</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot>
-                <tr class="total" id="total-portefeuille">
-                    <td class="instrument" colspan="4">Total portefeuille</td>
-                    <td class="total-investi nombre">{{ total.totalInvesti|montant }}</td>
-                    <td class="total-percu nombre">{{ total.totalPercu|montant }}</td>
-                    <td class="valeur-actuelle nombre">{{ total.valeurActuelle|montant }}</td>
-                    <td class="cours-du"></td>
-                    <td class="performance nombre{% if total.attenuee %} attenuee{% endif %}">{{ total.performance|pourcentage }}</td>
-                </tr>
-            </tfoot>
-        </table>
+                </thead>
+                <tbody>
+                    {% for ligne in lignes %}
+                        <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
+                            <td class="instrument">
+                                <a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a>
+                                <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span></span>
+                            </td>
+                            <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
+                            <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
+                            <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
+                            <td class="valeur-actuelle nombre">
+                                {%- if ligne.estDetenue -%}
+                                    {{ ligne.valeurActuelle|montant|default('—') }}
+                                    {%- if ligne.coursPlusAncienQue(chiffres.dateDerniersCours) %}<small class="cours-ancien">Cours du {{ ligne.coursDu|date('d/m/Y') }}</small>{% endif -%}
+                                {%- endif -%}
+                            </td>
+                            <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
+                            <td class="performance nombre {{ ligne.performance|tendance }}">
+                                {{- ligne.performance|pourcentage -}}
+                                {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     {% endif %}
 {% endblock %}

@@ -22,7 +22,7 @@ final class ParcoursCompletTest extends TestFonctionnel
         $crawler = $this->importer(Classeur::titres(Jeu::titres()));
         self::assertSame(['2 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], self::messages($crawler));
         self::assertSame('7 (division à renseigner)', self::cellule($crawler, Jeu::NVIDIA, 'quantite'));
-        self::assertSame('—', $crawler->filter('#total-portefeuille td.performance')->text());
+        self::assertSame('—', $crawler->filter('#chiffre-performance dd')->first()->text());
 
         $historique = $this->client->click($crawler->selectLink('NVIDIA Corp.')->link());
         $boite = $this->client->submit($historique->selectButton('Saisir le ratio')->form(), []);
@@ -47,13 +47,21 @@ final class ParcoursCompletTest extends TestFonctionnel
         self::assertSame('2 797,30 €', self::cellule($crawler, Jeu::SANOFI, 'total-percu'));
         self::assertSame('7', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'quantite'));
         self::assertSame('1 190,00 €', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'valeur-actuelle'));
-        self::assertMatchesRegularExpression('/^-?[\d ]+,\d{2} %$/', $crawler->filter('#total-portefeuille td.performance')->text());
-        self::assertSame('11 014,00 €', $crawler->filter('#total-portefeuille td.valeur-actuelle')->text());
+        self::assertMatchesRegularExpression('/^-?[\d ]+,\d{2} %$/', $crawler->filter('#chiffre-performance dd')->first()->text());
+        self::assertSame('11 014,00 €', $crawler->filter('#chiffre-valeur-actuelle dd')->text());
 
-        $performances = $crawler->filter('tr.ligne td.performance')->each(static fn (Crawler $td): string => $td->text());
-        $valeurs = array_map(static fn (string $p): float => (float) str_replace([' ', ',', '%'], ['', '.', ''], $p), $performances);
-        $tries = $valeurs;
-        rsort($tries);
-        self::assertSame($tries, $valeurs, 'RG-26 : performances décroissantes.');
+        $lignes = $crawler->filter('tr.ligne')->each(static fn (Crawler $tr): array => [$tr->filter('.statut')->text(), $tr->filter('td.performance')->text()]);
+        $statuts = array_column($lignes, 0);
+        $soldeesApres = $statuts;
+        usort($soldeesApres, static fn (string $a, string $b): int => ('Soldée' === $a) <=> ('Soldée' === $b));
+        self::assertSame($soldeesApres, $statuts, 'RG-26 : lignes détenues avant lignes soldées.');
+
+        foreach (['Détenue', 'Soldée'] as $statut) {
+            $performances = array_column(array_filter($lignes, static fn (array $l): bool => $statut === $l[0]), 1);
+            $valeurs = array_map(static fn (string $p): float => (float) str_replace([' ', ',', '%'], ['', '.', ''], $p), $performances);
+            $tries = $valeurs;
+            rsort($tries);
+            self::assertSame($tries, $valeurs, 'RG-26 : performances décroissantes dans le groupe '.$statut.'.');
+        }
     }
 }

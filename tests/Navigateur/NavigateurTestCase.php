@@ -18,6 +18,7 @@ use App\Tests\Support\ServeurPannes;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Facebook\WebDriver\Interactions\WebDriverActions;
 use Facebook\WebDriver\Remote\RemoteWebDriver;
 use Facebook\WebDriver\WebDriverBy;
 use Facebook\WebDriver\WebDriverDimension;
@@ -460,5 +461,80 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function attendreMessageDeLaPage(string $texte): void
     {
         $this->attendre(fn (): bool => str_contains($this->messagesDeLaPage(), $texte), \sprintf('Bandeau « %s » absent de la page.', $texte));
+    }
+
+    protected function theme(string $theme): void
+    {
+        $this->cdp('Emulation.setEmulatedMedia', ['features' => [['name' => 'prefers-color-scheme', 'value' => $theme]]]);
+    }
+
+    /**
+     * Éléments dont le contraste entre la couleur du texte et le fond réel est inférieur à 4,5 pour 1.
+     *
+     * @param list<string> $selecteurs
+     *
+     * @return list<string>
+     */
+    protected function contrastesInsuffisants(array $selecteurs): array
+    {
+        $resultat = $this->script(\sprintf(<<<'JS'
+            const luminance = ([r, g, b]) => {
+                const [lr, lg, lb] = [r, g, b].map((v) => {
+                    const c = v / 255;
+                    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+            };
+            const canaux = (css) => css.match(/[\d.]+/g).map(Number);
+            const fondReel = (element) => {
+                for (let e = element; e; e = e.parentElement) {
+                    const c = canaux(getComputedStyle(e).backgroundColor);
+                    if ((c.length < 4 ? 1 : c[3]) > 0.99) { return c.slice(0, 3); }
+                }
+                return [255, 255, 255];
+            };
+            const faibles = [];
+            for (const selecteur of %s) {
+                const elements = document.querySelectorAll(selecteur);
+                if (elements.length === 0) { faibles.push(selecteur + ' : absent'); }
+                for (const element of elements) {
+                    // L'estompage (opacité de l'élément et de ses ancêtres) compte dans la mesure : le texte est mélangé au fond.
+                    let opacite = 1;
+                    for (let e = element; e; e = e.parentElement) { opacite *= Number(getComputedStyle(e).opacity); }
+                    const fond = fondReel(element);
+                    const brut = canaux(getComputedStyle(element).color).slice(0, 3);
+                    const texte = brut.map((v, i) => opacite * v + (1 - opacite) * fond[i]);
+                    const [a, b] = [luminance(texte), luminance(fond)];
+                    const rapport = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+                    if (rapport < 4.5) { faibles.push(selecteur + ' : ' + rapport.toFixed(2)); }
+                }
+            }
+            return faibles;
+            JS, json_encode($selecteurs, \JSON_THROW_ON_ERROR)));
+        self::assertIsArray($resultat);
+
+        return array_values(array_map(static fn (mixed $ligne): string => \is_string($ligne) ? $ligne : '', $resultat));
+    }
+
+    /**
+     * Contraste d'au moins 4,5 pour 1 de chaque élément désigné, une fois survolé par la souris (RG-68).
+     *
+     * @param list<string> $selecteurs
+     *
+     * @return list<string>
+     */
+    protected function contrastesInsuffisantsAuSurvol(array $selecteurs): array
+    {
+        $insuffisants = [];
+        foreach ($selecteurs as $selecteur) {
+            $element = $this->pilote()->findElement(WebDriverBy::cssSelector($selecteur));
+            new WebDriverActions($this->pilote())->moveToElement($element)->perform();
+            self::assertTrue((bool) $this->script(\sprintf('return document.querySelector(%s).matches(":hover")', json_encode($selecteur, \JSON_THROW_ON_ERROR))), $selecteur.' est survolé.');
+            foreach ($this->contrastesInsuffisants([$selecteur]) as $ligne) {
+                $insuffisants[] = $ligne.' (survol)';
+            }
+        }
+
+        return $insuffisants;
     }
 }

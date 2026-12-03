@@ -2,37 +2,39 @@
 
 {% block title %}Imports{% endblock %}
 
-{% block body %}
-    <p><a href="{{ path('ligne_liste') }}">Retour à la liste des lignes</a></p>
+{% block menu_courant %}imports{% endblock %}
 
+{% block body %}
     <h1>Imports</h1>
 
     {% if imports is empty %}
         <p id="aucun-import">Aucun import. Importez un export de votre courtier.</p>
     {% else %}
-        <table id="imports">
-            <thead>
-                <tr>
-                    <th>Importé le</th>
-                    <th>Fichier</th>
-                    <th>Export</th>
-                    <th>Opérations importées</th>
-                    <th>Opérations ignorées</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for import in imports %}
-                    <tr class="import" data-id="{{ import.id }}">
-                        <td class="importe-le">{{ import.importeLe|date_paris }}</td>
-                        <td class="fichier">{{ import.nomFichier }}</td>
-                        <td class="export">{{ import.type.libelle }}</td>
-                        <td class="nombre importees">{{ import.nbImportees }}</td>
-                        <td class="nombre ignorees">{{ import.nbIgnorees }}</td>
-                        <td>{{ include('boite/_ouvrir.html.twig', {url: path('import_suppression_confirmation', {id: import.id}), libelle: 'Supprimer', classe: 'supprimer'}) }}</td>
+        <div class="tableau-defilant">
+            <table id="imports">
+                <thead>
+                    <tr>
+                        <th>Importé le</th>
+                        <th>Fichier</th>
+                        <th>Export</th>
+                        <th class="nombre">Opérations importées</th>
+                        <th class="nombre">Opérations ignorées</th>
+                        <th></th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {% for import in imports %}
+                        <tr class="import" data-id="{{ import.id }}">
+                            <td class="importe-le">{{ import.importeLe|date_paris }}</td>
+                            <td class="fichier">{{ import.nomFichier }}</td>
+                            <td class="export">{{ import.type.libelle }}</td>
+                            <td class="nombre importees">{{ import.nbImportees }}</td>
+                            <td class="nombre ignorees">{{ import.nbIgnorees }}</td>
+                            <td>{{ include('boite/_ouvrir.html.twig', {url: path('import_suppression_confirmation', {id: import.id}), libelle: 'Supprimer', classe: 'supprimer'}) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     {% endif %}
 {% endblock %}

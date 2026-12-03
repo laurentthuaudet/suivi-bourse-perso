@@ -16,7 +16,7 @@ final class ListeLignesTest extends TestFonctionnel
     private const string NVIDIA = 'US67066G1040';
     private const string SANOFI = 'FR0000120578';
 
-    #[TestDox('RG-08 — Aucune opération importée : « Aucune ligne. Importez un export de votre courtier. » et bouton « Importer »')]
+    #[TestDox('RG-08 — Aucune opération importée : message et bouton « Importer », ni chiffres clés, ni date des cours, ni tableau')]
     public function testRG08AucuneOperationImportee(): void
     {
         $crawler = $this->client->request('GET', '/');
@@ -24,9 +24,12 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertResponseIsSuccessful();
         self::assertSame('Aucune ligne. Importez un export de votre courtier.', $crawler->filter('#aucune-ligne')->text());
         self::assertCount(1, $crawler->selectButton('Importer'));
+        self::assertCount(0, $crawler->filter('#chiffres-cles'));
+        self::assertCount(0, $crawler->filter('#derniers-cours'));
+        self::assertCount(0, $crawler->filter('table'));
     }
 
-    #[TestDox('RG-08 — Colonnes de la liste des lignes')]
+    #[TestDox('RG-08 — Sept colonnes ; ISIN et statut sous le nom ; plus de « Total portefeuille » ni de colonne « Cours du »')]
     public function testRG08Colonnes(): void
     {
         $this->sanofiSoldee();
@@ -34,10 +37,37 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Instrument', 'Code ISIN', 'Statut', 'Quantité détenue', 'Total investi', 'Total perçu', 'Valeur actuelle', 'Cours du', 'Performance annualisée'],
+            ['Instrument', 'Quantité détenue', 'Total investi', 'Total perçu', 'Valeur actuelle', 'Gain', 'Performance annualisée'],
             $crawler->filter('#lignes thead th')->each(static fn (Crawler $th): string => $th->text()),
         );
+        self::assertSame('Sanofi', $crawler->filter('tr.ligne td.instrument a')->text());
+        self::assertSame(self::SANOFI, $crawler->filter('tr.ligne td.instrument .isin')->text());
+        self::assertSame('Soldée', $crawler->filter('tr.ligne td.instrument .statut')->text());
+        self::assertCount(0, $crawler->filter('#lignes tfoot, #total-portefeuille, td.cours-du'));
+        self::assertStringNotContainsString('Total portefeuille', $crawler->text());
+        self::assertStringNotContainsString('Cours du', $crawler->filter('#lignes thead')->text());
         self::assertCount(1, $crawler->selectButton('Actualiser les cours'));
+    }
+
+    #[TestDox('RG-61 — Cinq chiffres clés au-dessus du tableau, dans l\'ordre : investi, perçu, valeur actuelle, gain total, performance')]
+    public function testRG61ChiffresCles(): void
+    {
+        $this->sanofiSoldee();
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame(
+            ['Total investi', 'Total perçu', 'Valeur actuelle', 'Gain total', 'Performance annualisée'],
+            $crawler->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()),
+        );
+        self::assertSame('3 700,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('2 797,30 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('1 400,00 €', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('+497,30 €', self::chiffre($crawler, 'gain-total'));
+        self::assertMatchesRegularExpression('/^-?\d+,\d{2} %$/', self::chiffre($crawler, 'performance'));
+        $position = static fn (string $selecteur): int => (int) strpos($crawler->html(), $selecteur);
+        self::assertLessThan($position('id="lignes"'), $position('id="chiffres-cles"'));
     }
 
     #[TestDox('RG-09 — Division d\'actions renseignée : quantité détenue affichée 50')]
@@ -48,7 +78,7 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertSame('50', self::cellule($this->client->request('GET', '/'), self::NVIDIA, 'quantite'));
     }
 
-    #[TestDox('RG-09 — Division sans ratio : quantité « 5 (division à renseigner) », valeur actuelle vide, « — »')]
+    #[TestDox('RG-09 / RG-11 / RG-59 — Division sans ratio : quantité « 5 (division à renseigner) », valeur actuelle et gain « — », performance « — »')]
     public function testRG09DivisionSansRatio(): void
     {
         $this->nvidia(ratio: null);
@@ -56,12 +86,12 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('5 (division à renseigner)', self::cellule($crawler, self::NVIDIA, 'quantite'));
-        self::assertSame('', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
-        self::assertSame('28/11/2026', self::cellule($crawler, self::NVIDIA, 'cours-du'));
+        self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
+        self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'gain'));
         self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'performance'));
     }
 
-    #[TestDox('RG-10 / RG-23 — Ligne Sanofi soldée : « Soldée », investi 2 400,00 €, perçu 2 797,30 €, « Cours du » vide')]
+    #[TestDox('RG-10 / RG-11 / RG-23 — Ligne Sanofi soldée : « Soldée », investi 2 400,00 €, perçu 2 797,30 €, valeur actuelle : case vide')]
     public function testRG10RG23LigneSoldee(): void
     {
         $this->sanofiSoldee();
@@ -72,10 +102,9 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertSame('2 400,00 €', self::cellule($crawler, self::SANOFI, 'total-investi'));
         self::assertSame('2 797,30 €', self::cellule($crawler, self::SANOFI, 'total-percu'));
         self::assertSame('', self::cellule($crawler, self::SANOFI, 'valeur-actuelle'));
-        self::assertSame('', self::cellule($crawler, self::SANOFI, 'cours-du'));
     }
 
-    #[TestDox('RG-11 — LVMH : 2 actions au dernier cours de 700,00 € le 01/12/2026 → 1 400,00 €, « Cours du » 01/12/2026')]
+    #[TestDox('RG-11 / RG-59 — LVMH : 2 actions au dernier cours de 700,00 € le 01/12/2026 → 1 400,00 €, gain +100,00 €')]
     public function testRG11ValorisationAuDernierCours(): void
     {
         $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
@@ -83,11 +112,11 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('1 400,00 €', self::cellule($crawler, self::LVMH, 'valeur-actuelle'));
-        self::assertSame('01/12/2026', self::cellule($crawler, self::LVMH, 'cours-du'));
         self::assertSame('0,00 €', self::cellule($crawler, self::LVMH, 'total-percu'));
+        self::assertSame('+100,00 €', self::cellule($crawler, self::LVMH, 'gain'));
     }
 
-    #[TestDox('RG-12 — Ligne soldée sur un an : performance annualisée « 10,00 % »')]
+    #[TestDox('RG-12 — Ligne soldée sur un an : performance annualisée « 10,00 % », sans mention « moins d\'un an »')]
     public function testRG12LigneSoldeeSurUnAn(): void
     {
         $ligne = F::ligne('Soldée fictive', 'FR0000000009');
@@ -97,10 +126,10 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('10,00 %', self::cellule($crawler, 'FR0000000009', 'performance'));
-        self::assertFalse(self::estAttenuee($crawler, 'FR0000000009'));
+        self::assertFalse(self::aLaMention($crawler, 'FR0000000009'));
     }
 
-    #[TestDox('RG-13 — Ligne LVMH détenue jamais valorisée : « — »')]
+    #[TestDox('RG-11 / RG-13 / RG-59 — LVMH détenue jamais valorisée : valeur actuelle, gain et performance « — », aucune mention « Cours du »')]
     public function testRG13LigneDetenueJamaisValorisee(): void
     {
         $this->lvmh(coursEur: null, coursDate: null);
@@ -108,60 +137,164 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('—', self::cellule($crawler, self::LVMH, 'performance'));
-        self::assertSame('', self::cellule($crawler, self::LVMH, 'valeur-actuelle'));
-        self::assertSame('', self::cellule($crawler, self::LVMH, 'cours-du'));
-        self::assertFalse(self::estAttenuee($crawler, self::LVMH), 'RG-19 : « — » jamais atténuée.');
+        self::assertSame('—', self::cellule($crawler, self::LVMH, 'valeur-actuelle'));
+        self::assertSame('—', self::cellule($crawler, self::LVMH, 'gain'));
+        self::assertFalse(self::aLaMention($crawler, self::LVMH), 'RG-19 : « — » sans mention.');
     }
 
-    #[TestDox('RG-15 / RG-27 — Ligne détenue non valorisée : « Total portefeuille » à « — », valeur actuelle vide')]
+    #[TestDox('RG-15 / RG-27 — Ligne détenue non valorisée : valeur actuelle, gain total et performance « — » ; investi et perçu affichés')]
     public function testRG15LigneDetenueNonValorisee(): void
     {
         $this->sanofiSoldee();
         $this->lvmh(coursEur: null, coursDate: null);
 
-        $total = $this->client->request('GET', '/')->filter('#total-portefeuille');
+        $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('—', $total->filter('td.performance')->text());
-        self::assertSame('', $total->filter('td.valeur-actuelle')->text());
+        self::assertSame('—', self::chiffre($crawler, 'performance'));
+        self::assertSame('—', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('—', self::chiffre($crawler, 'gain-total'));
+        self::assertSame('3 700,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('2 797,30 €', self::chiffre($crawler, 'total-percu'));
+        self::assertCount(0, $crawler->filter('#chiffre-performance .moins-d-un-an'), 'RG-19 : « — » sans mention.');
     }
 
-    #[TestDox('RG-15 — NVIDIA Corp. détenue avec une division sans ratio : « Total portefeuille » à « — »')]
+    #[TestDox('RG-15 — NVIDIA Corp. détenue avec une division sans ratio : performance du portefeuille « — »')]
     public function testRG15DivisionSansRatio(): void
     {
         $this->sanofiSoldee();
         $this->nvidia(ratio: null);
 
-        self::assertSame('—', $this->client->request('GET', '/')->filter('#total-portefeuille td.performance')->text());
+        self::assertSame('—', self::chiffre($this->client->request('GET', '/'), 'performance'));
     }
 
-    #[TestDox('RG-27 / RG-15 — « Total portefeuille » : totaux de toutes les lignes, valeur actuelle des lignes détenues, performance globale')]
+    #[TestDox('RG-15 / RG-27 / RG-60 — Ligne soldée avec une division sans ratio : valeur actuelle, gain total et performance « — » ; investi et perçu affichés')]
+    public function testRG15RG27RG60SoldeeAvecDivisionSansRatio(): void
+    {
+        $ligne = F::ligne('Soldée à ratio', 'FR0000000008');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2025-01-01', '2', '-1000', $import),
+            F::division($ligne, '2025-06-01', null, $import),
+            F::vente($ligne, '2026-01-01', '2', '1200', $import),
+        ]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('—', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('—', self::chiffre($crawler, 'gain-total'));
+        self::assertSame('—', self::chiffre($crawler, 'performance'));
+        self::assertSame('1 000,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('1 200,00 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('—', self::cellule($crawler, 'FR0000000008', 'gain'));
+    }
+
+    #[TestDox('RG-27 / RG-60 / RG-15 — Chiffres clés : totaux de toutes les lignes, valeur actuelle des détenues, gain total, performance globale')]
     public function testRG27Totaux(): void
     {
         $this->sanofiSoldee();
         $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
 
-        $total = $this->client->request('GET', '/')->filter('#total-portefeuille');
+        $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('Total portefeuille', $total->filter('td.instrument')->text());
-        self::assertSame('3 700,00 €', $total->filter('td.total-investi')->text());
-        self::assertSame('2 797,30 €', $total->filter('td.total-percu')->text());
-        self::assertSame('1 400,00 €', $total->filter('td.valeur-actuelle')->text());
-        self::assertMatchesRegularExpression('/^-?\d+,\d{2} %$/', $total->filter('td.performance')->text());
+        self::assertSame('3 700,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('2 797,30 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('1 400,00 €', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('+497,30 €', self::chiffre($crawler, 'gain-total'));
+        self::assertMatchesRegularExpression('/^-?\d+,\d{2} %$/', self::chiffre($crawler, 'performance'));
     }
 
-    #[TestDox('RG-27 — Scénario « Toutes les lignes soldées » : « Valeur actuelle » vide, totaux affichés')]
+    #[TestDox('RG-27 — Scénario « Toutes les lignes soldées » : « Valeur actuelle » à « 0,00 € », gain total = perçu − investi, totaux affichés')]
     public function testRG27ToutesLesLignesSoldees(): void
     {
         $this->sanofiSoldee();
 
-        $total = $this->client->request('GET', '/')->filter('#total-portefeuille');
+        $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('', $total->filter('td.valeur-actuelle')->text());
-        self::assertSame('2 400,00 €', $total->filter('td.total-investi')->text());
-        self::assertSame('2 797,30 €', $total->filter('td.total-percu')->text());
+        self::assertSame('0,00 €', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('2 400,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('2 797,30 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('+397,30 €', self::chiffre($crawler, 'gain-total'));
+        self::assertSame('+397,30 €', self::cellule($crawler, self::SANOFI, 'gain'));
     }
 
-    #[TestDox('RG-19 — LVMH achetée le 01/06/2026, cours du 01/12/2026 : performance telle quelle, atténuée, sans texte au survol')]
+    #[TestDox('RG-60 — Deux lignes de gains +226,00 € et -300,00 € : « Gain total » à « -74,00 € » ; une ligne sans gain : « — »')]
+    public function testRG60GainTotalDeDeuxLignes(): void
+    {
+        $gagnante = F::ligne('Gagnante', 'FR0000000011', '700', '2026-12-01');
+        $perdante = F::ligne('Perdante', 'FR0000000012', '500', '2026-12-01');
+        $import = self::nouvelImport();
+        $this->enregistrer($gagnante, [F::achat($gagnante, '2026-06-01', '2', '-1200', $import), F::dividende($gagnante, '2026-09-01', '26', $import)]);
+        $this->enregistrer($perdante, [F::achat($perdante, '2026-06-01', '2', '-1300', $import)]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('+226,00 €', self::cellule($crawler, 'FR0000000011', 'gain'));
+        self::assertSame('-300,00 €', self::cellule($crawler, 'FR0000000012', 'gain'));
+        self::assertSame('-74,00 €', self::chiffre($crawler, 'gain-total'));
+
+        $this->nvidia(ratio: null);
+        self::assertSame('—', self::chiffre($this->client->request('GET', '/'), 'gain-total'));
+    }
+
+    #[TestDox('RG-59 — Ligne soldée : gain +397,30 € ; ligne détenue sans cours : « — »')]
+    public function testRG59GainSoldee(): void
+    {
+        $this->sanofiSoldee();
+        $this->lvmh(coursEur: null, coursDate: null);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('+397,30 €', self::cellule($crawler, self::SANOFI, 'gain'));
+        self::assertSame('—', self::cellule($crawler, self::LVMH, 'gain'));
+    }
+
+    #[TestDox('RG-62 — Ligne en perte : gain et performance en rouge ; ligne en gain : en vert ; « — » et zéro sans couleur')]
+    public function testRG62Couleurs(): void
+    {
+        $this->lvmh(coursEur: '500', coursDate: '2026-12-01');
+        $this->sanofiSoldee();
+        $this->nvidia(ratio: null);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('-300,00 €', self::cellule($crawler, self::LVMH, 'gain'));
+        self::assertContains('negatif', self::classes($crawler, self::LVMH, 'gain'));
+        self::assertContains('negatif', self::classes($crawler, self::LVMH, 'performance'));
+        self::assertContains('positif', self::classes($crawler, self::SANOFI, 'gain'));
+        self::assertContains('positif', self::classes($crawler, self::SANOFI, 'performance'));
+        self::assertNotContains('positif', self::classes($crawler, self::NVIDIA, 'gain'));
+        self::assertNotContains('negatif', self::classes($crawler, self::NVIDIA, 'gain'));
+        self::assertNotContains('positif', self::classes($crawler, self::NVIDIA, 'performance'));
+        self::assertNotContains('negatif', self::classes($crawler, self::NVIDIA, 'performance'));
+    }
+
+    #[TestDox('RG-62 — Chiffres clés : gain total et performance colorés selon leur signe')]
+    public function testRG62CouleursDesChiffresCles(): void
+    {
+        $this->lvmh(coursEur: '500', coursDate: '2026-12-01');
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('-300,00 €', self::chiffre($crawler, 'gain-total'));
+        self::assertSame('negatif', $crawler->filter('#chiffre-gain-total dd')->attr('class'));
+        self::assertSame('negatif', $crawler->filter('#chiffre-performance dd')->first()->attr('class'));
+    }
+
+    #[TestDox('RG-62 — Gain nul : « 0,00 € » sans signe ni couleur')]
+    public function testRG62GainNul(): void
+    {
+        $this->lvmh(coursEur: '650', coursDate: '2026-12-01');
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('0,00 €', self::cellule($crawler, self::LVMH, 'gain'));
+        self::assertNotContains('positif', self::classes($crawler, self::LVMH, 'gain'));
+        self::assertNotContains('negatif', self::classes($crawler, self::LVMH, 'gain'));
+        self::assertSame('0,00 €', self::chiffre($crawler, 'gain-total'));
+        self::assertSame('', $crawler->filter('#chiffre-gain-total dd')->attr('class'));
+    }
+
+    #[TestDox('RG-19 — LVMH achetée le 01/06/2026, cours du 01/12/2026 : performance sans opacité réduite, mention « moins d\'un an », aussi sur les chiffres clés')]
     public function testRG19LigneAcheteeRecemment(): void
     {
         $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
@@ -169,14 +302,15 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
         $performance = $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] td.performance', self::LVMH));
 
-        self::assertMatchesRegularExpression('/^\d+,\d{2} %$/', $performance->text());
-        self::assertTrue(self::estAttenuee($crawler, self::LVMH));
+        self::assertMatchesRegularExpression('/^\d+,\d{2} %moins d\'un an$/', $performance->text());
+        self::assertTrue(self::aLaMention($crawler, self::LVMH));
         self::assertNull($performance->attr('title'));
         self::assertCount(0, $crawler->filter('#lignes [title]'));
-        self::assertStringContainsString('attenuee', $crawler->filter('#total-portefeuille td.performance')->attr('class') ?? '');
+        self::assertCount(0, $crawler->filter('.attenuee'));
+        self::assertSame('moins d\'un an', $crawler->filter('#chiffre-performance .moins-d-un-an')->text());
     }
 
-    #[TestDox('RG-26 — « LVMH… » et « NVIDIA Corp. » à « — » : en fin de liste, LVMH avant NVIDIA')]
+    #[TestDox('RG-26 — Détenues avant soldées, « — » en fin de groupe, « LVMH… » avant « NVIDIA Corp. », sans intertitre')]
     public function testRG26DeuxLignesSansPerformance(): void
     {
         $this->nvidia(ratio: null);
@@ -186,16 +320,125 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Sanofi', 'LVMH Moët Hennessy Louis Vuitton SE', 'NVIDIA Corp.'],
-            $crawler->filter('tr.ligne td.instrument')->each(static fn (Crawler $td): string => $td->text()),
+            ['LVMH Moët Hennessy Louis Vuitton SE', 'NVIDIA Corp.', 'Sanofi'],
+            $crawler->filter('tr.ligne td.instrument a')->each(static fn (Crawler $a): string => $a->text()),
         );
+        self::assertCount(3, $crawler->filter('#lignes tbody tr'));
     }
 
-    private static function estAttenuee(Crawler $crawler, string $isin): bool
+    #[TestDox('RG-63 — Cours de dates différentes : « Derniers cours : 01/12/2026 » sous le titre ; cours d\'une ligne soldée plus récent ignoré')]
+    public function testRG63DateDesDerniersCours(): void
     {
-        $classe = $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] td.performance', $isin))->attr('class') ?? '';
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+        $this->nvidia(ratio: '10');
+        $soldee = F::ligne('Soldée récente', 'FR0000000007', '10', '2026-12-05');
+        $this->enregistrer($soldee, [F::achat($soldee, '2025-01-01', '1', '-10', self::nouvelImport()), F::vente($soldee, '2025-06-01', '1', '12', self::nouvelImport())]);
 
-        return \in_array('attenuee', explode(' ', $classe), true);
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('Derniers cours : 01/12/2026', $crawler->filter('#derniers-cours')->text());
+    }
+
+    #[TestDox('RG-63 — Détenues toutes sans cours : « Aucun cours connu. Actualisez les cours. » ; aucune ligne détenue : rien')]
+    public function testRG63SansCoursOuSansDetenue(): void
+    {
+        $this->sanofiSoldee();
+        $crawler = $this->client->request('GET', '/');
+        self::assertCount(0, $crawler->filter('#derniers-cours'));
+
+        $this->lvmh(coursEur: null, coursDate: null);
+        $crawler = $this->client->request('GET', '/');
+        self::assertSame('Aucun cours connu. Actualisez les cours.', $crawler->filter('#derniers-cours')->text());
+    }
+
+    #[TestDox('RG-63 — Cours d\'une ligne détenue avec une division sans ratio : pris en compte')]
+    public function testRG63DivisionSansRatioPriseEnCompte(): void
+    {
+        $this->nvidia(ratio: null);
+
+        self::assertSame('Derniers cours : 28/11/2026', $this->client->request('GET', '/')->filter('#derniers-cours')->text());
+    }
+
+    #[TestDox('RG-64 — Cours plus ancien : « Cours du 28/11/2026 » sous la valeur actuelle ; même date, sans cours, soldée : aucune mention')]
+    public function testRG64CoursPlusAncien(): void
+    {
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+        $this->nvidia(ratio: '10');
+        $this->sanofiSoldee();
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('Cours du 28/11/2026', $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .cours-ancien', self::NVIDIA))->text());
+        self::assertSame('7 500,00 €Cours du 28/11/2026', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
+        self::assertCount(0, $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .cours-ancien', self::LVMH)));
+        self::assertCount(0, $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .cours-ancien', self::SANOFI)));
+        self::assertCount(1, $crawler->filter('.cours-ancien'));
+    }
+
+    #[TestDox('RG-64 — Cours plus ancien et division sans ratio : « — » avec le signalement ; ligne sans cours : aucun signalement')]
+    public function testRG64DivisionSansRatioEtSansCours(): void
+    {
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+        $this->nvidia(ratio: null);
+        $sansCours = F::ligne('Sans cours', 'FR0000000006');
+        $this->enregistrer($sansCours, [F::achat($sansCours, '2026-06-01', '1', '-10', self::nouvelImport())]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('—Cours du 28/11/2026', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
+        self::assertSame('—', self::cellule($crawler, 'FR0000000006', 'valeur-actuelle'));
+    }
+
+    #[TestDox('RG-15 — Performance globale sans solution : « — » ; valeur actuelle, gain total, investi et perçu ne sont pas touchés')]
+    public function testRG15PerformanceGlobaleSansSolution(): void
+    {
+        $ligne = F::ligne('Sans solution', 'FR0000000005');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::dividende($ligne, '2023-01-01', '100', $import),
+            F::achat($ligne, '2024-01-01', '1', '-300', $import),
+            F::vente($ligne, '2025-01-01', '1', '250', $import),
+        ]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('—', self::chiffre($crawler, 'performance'));
+        self::assertSame('—', self::cellule($crawler, 'FR0000000005', 'performance'));
+        self::assertSame('300,00 €', self::chiffre($crawler, 'total-investi'));
+        self::assertSame('350,00 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('0,00 €', self::chiffre($crawler, 'valeur-actuelle'));
+        self::assertSame('+50,00 €', self::chiffre($crawler, 'gain-total'));
+    }
+
+    #[TestDox('RG-64 — Cours antérieur au dernier achat : la mention porte la date du cours (28/11/2026), pas celle de la valeur actuelle (01/12/2026)')]
+    public function testRG64CoursAnterieurAuDernierFlux(): void
+    {
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+        $ligne = F::ligne('Achat du jour', 'FR0000000004', '150', '2026-11-28');
+        $this->enregistrer($ligne, [F::achat($ligne, '2026-12-01', '2', '-290', self::nouvelImport())]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('Cours du 28/11/2026', $crawler->filter('tr.ligne[data-isin="FR0000000004"] .cours-ancien')->text());
+        self::assertSame('300,00 €Cours du 28/11/2026', self::cellule($crawler, 'FR0000000004', 'valeur-actuelle'));
+    }
+
+    private static function chiffre(Crawler $crawler, string $nom): string
+    {
+        return $crawler->filter(\sprintf('#chiffre-%s dd', $nom))->first()->text();
+    }
+
+    private static function aLaMention(Crawler $crawler, string $isin): bool
+    {
+        return \count($crawler->filter(\sprintf('tr.ligne[data-isin="%s"] td.performance .moins-d-un-an', $isin))) > 0;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function classes(Crawler $crawler, string $isin, string $colonne): array
+    {
+        return explode(' ', $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] td.%s', $isin, $colonne))->attr('class') ?? '');
     }
 
     private function sanofiSoldee(): Ligne

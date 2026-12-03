@@ -39,7 +39,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         self::assertSame($b['action'], $this->elementBoite('[data-boite-action]')->getText());
         self::assertSame('Annuler', $this->elementBoite('#annuler')->getText());
         self::assertTrue((bool) $this->script('return document.querySelector("dialog[data-controller=boite]").matches(":modal")'));
-        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > p, body > table") !== null'), 'La page en cours reste dans le document.');
+        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > .titre-page, body > .tableau-defilant, body > p") !== null'), 'La page en cours reste dans le document.');
     }
 
     #[DataProvider('boites')]
@@ -230,11 +230,11 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
     {
         $this->enregistrerImport();
         $this->navigateur->request('GET', '/');
-        $this->cliquer('#lien-imports');
+        $this->cliquer('#menu-imports');
         $this->attendre(fn (): bool => str_ends_with($this->navigateur->getCurrentURL(), '/imports'), 'Page « Imports ».');
         $this->cliquer('button.supprimer');
         $this->attendreBoiteOuverte();
-        $this->script('document.querySelector("body > p a").click()');
+        $this->script('document.querySelector("#menu-lignes").click()');
         $this->attendre(fn (): bool => !str_ends_with($this->navigateur->getCurrentURL(), '/imports'), 'Retour à la liste.');
 
         $this->navigateur->back();
