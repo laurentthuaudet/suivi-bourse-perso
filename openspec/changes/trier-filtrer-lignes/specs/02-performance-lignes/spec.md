@@ -32,11 +32,11 @@ Dans un tri par colonne, les lignes affichant « — » SHALL être placées apr
 - **THEN** NVIDIA Corp. est affichée en dernier
 
 ### Requirement: RG-71 Retour à l'ordre par défaut
-Pendant un tri par colonne, un bouton « Rétablir l'ordre par défaut » SHALL être affiché ; il remet les lignes dans l'ordre par défaut (RG-26) et disparaît. Il n'est pas affiché dans l'ordre par défaut.
+Pendant un tri par colonne, un bouton « Rétablir l'ordre par défaut » SHALL être affiché ; il remet les lignes dans l'ordre par défaut (RG-26) et disparaît, la sélection clavier passant sur l'en-tête « Instrument ». Il n'est pas affiché dans l'ordre par défaut.
 
 #### Scenario: Rétablir l'ordre
 - **WHEN** la liste est triée par « Total investi » et l'utilisateur clique sur « Rétablir l'ordre par défaut »
-- **THEN** les lignes détenues sont affichées avant les lignes soldées, par performance annualisée décroissante
+- **THEN** les lignes détenues sont affichées avant les lignes soldées, par performance annualisée décroissante, et la sélection clavier est sur l'en-tête « Instrument »
 
 ### Requirement: RG-72 Signalement du tri
 L'en-tête de la colonne triée SHALL indiquer le sens du tri par une flèche, et ce sens est annoncé par les lecteurs d'écran. Chaque en-tête triable est atteint au clavier et trie avec la touche Entrée ou Espace.
@@ -91,3 +91,10 @@ Le tri par colonne, son sens et la recherche SHALL être conservés au rechargem
 #### Scenario: Retour par le menu
 - **WHEN** la recherche « lvmh » est active, l'utilisateur ouvre l'historique de LVMH puis clique sur « Lignes » dans le menu
 - **THEN** toutes les lignes sont affichées dans l'ordre par défaut et le champ « Rechercher une ligne » est vide
+
+### Requirement: RG-78 Message d'une action pendant le tri et la recherche
+Le message affiché après « Importer » ou « Actualiser les cours », avertissements compris, SHALL rester affiché pendant que l'utilisateur recherche, trie, efface la recherche ou rétablit l'ordre par défaut. Il disparaît au rechargement de la page ou quand l'utilisateur quitte la liste.
+
+#### Scenario: Recherche après une actualisation
+- **WHEN** « Actualiser les cours » a affiché « Cours indisponible pour NVIDIA Corp. : dernier cours connu du 28/11/2026 conservé. » et l'utilisateur saisit « nv » dans le champ « Rechercher une ligne »
+- **THEN** ce message reste affiché, à la même place, pendant que la liste est filtrée

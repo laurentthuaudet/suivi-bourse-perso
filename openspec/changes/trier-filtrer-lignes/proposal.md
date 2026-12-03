@@ -28,7 +28,7 @@ Aucune.
 
 ### Modified Capabilities
 
-- `02-performance-lignes` : RG-26 modifiée (elle devient l'ordre par défaut) ; RG-69 à RG-77 ajoutées.
+- `02-performance-lignes` : RG-26 modifiée (elle devient l'ordre par défaut) ; RG-69 à RG-78 ajoutées.
 
 ## Impact
 
@@ -52,6 +52,8 @@ Aucune.
 - RG-70 — Deux lignes de même nom : départagées par code ISIN, en tri par « Instrument » comme en cas d'égalité.
 - RG-71 — « Rétablir l'ordre par défaut » absent tant qu'aucun tri par colonne n'est choisi ; il disparaît après usage.
 - RG-71 — Rétablir l'ordre par défaut conserve le filtre.
+- RG-71 — Après « Rétablir l'ordre par défaut », au clavier comme à la souris, la sélection clavier est sur l'en-tête « Instrument », qui n'est pas signalé comme trié ; un lecteur d'écran l'annonce. Sans JavaScript, la page est rechargée et la sélection repart du haut de la page.
+- RG-71 — Recherche sans résultat (tableau remplacé, RG-75) au moment du clic : la sélection clavier passe sur le champ « Rechercher une ligne ».
 - RG-72 — Ordre par défaut : aucun en-tête signalé comme trié.
 - RG-72 — Chaque en-tête triable est atteint avec la touche Tab et trié avec Entrée ou Espace ; après le tri, la sélection clavier reste sur l'en-tête.
 - RG-72 — Un lecteur d'écran annonce le nom de la colonne triée et le sens (croissant ou décroissant).
@@ -84,6 +86,12 @@ Aucune.
 - RG-77 — Lien « Lignes » du menu, depuis n'importe quelle page : ordre par défaut, sans filtre.
 - RG-77 — Retour à la liste après « Cette ligne n'existe plus. Consultez la liste des lignes. » (RG-37) : ordre par défaut, sans filtre.
 - RG-77 — Tri ou filtre inconnu ou invalide dans l'adresse de la page (colonne inexistante, sens inconnu, recherche de plus de 100 caractères) : ignoré, ordre par défaut ou recherche coupée à 100 caractères, sans message.
+- RG-78 — Message de succès, avertissements « Cours indisponible pour … » et compte rendu d'un import, y compris l'avertissement sur les opérations ignorées (RG-34) : tous restent affichés pendant la recherche et les tris, à l'identique.
+- RG-78 — Chaque frappe, tri, effacement ou rétablissement ne fait ni réapparaître, ni dupliquer, ni annoncer de nouveau le message.
+- RG-78 — Recherche sans résultat : le message de l'action reste affiché au-dessus de « Aucune ligne ne correspond à votre recherche. »
+- RG-78 — Rechargement de la page, lien « Lignes » du menu, ouverture d'une ligne puis « Précédent » : le message n'est plus affiché ; tri et filtre suivent RG-77.
+- RG-78 — Sans JavaScript, chaque recherche ou tri recharge la page : le message n'est plus affiché.
+- RG-78 — Message « Cette ligne n'existe plus. Consultez la liste des lignes. » (RG-37) : même comportement que le message d'une action.
 - RG-67 — À 360 pixels : le champ de recherche, le bouton « Effacer la recherche », le nombre de lignes et « Rétablir l'ordre par défaut » tiennent dans la largeur ; la page ne défile pas horizontalement ; les en-têtes triables défilent avec le tableau, le nom de l'instrument restant visible.
 - RG-68 — Thème sombre et clair : champ, texte d'exemple du champ, indicateur de sens du tri, nombre de lignes et message d'absence de résultat lisibles à 4,5 pour 1.
 - RG-61 — Chiffres clés inchangés par le tri.
@@ -103,6 +111,8 @@ Aucune.
 - RG-76 — Date des derniers cours et mention « Cours du » sur tout le portefeuille, comme les chiffres clés.
 - RG-77 — Tri et filtre conservés au rechargement, au retour par « Précédent » et après une action de la liste ; remis à zéro par le lien « Lignes » du menu.
 - RG-77 — Tri et filtre disponibles sans JavaScript, par rechargement de la page.
+- RG-71 — Après « Rétablir l'ordre par défaut », sélection clavier sur l'en-tête « Instrument » (sur le champ de recherche si le tableau est masqué).
+- RG-78 — Le message d'une action reste affiché pendant la recherche et les tris, jusqu'au rechargement ou à la sortie de la page.
 
 ## Questions ouvertes
 
@@ -112,3 +122,5 @@ Aucune.
 
 - 03/12/2026 — les cinq chiffres clés ne suivent pas le filtre : ils portent toujours sur tout le portefeuille (donneur d'ordre).
 - 03/12/2026 — pendant un tri par colonne, lignes détenues et soldées mêlées ; l'ordre par défaut garde les détenues en tête (donneur d'ordre).
+- 03/12/2026 — message d'une action conservé pendant la recherche et les tris, effacé au rechargement ou en quittant la liste (RG-78, analyste, écart E1 du contrôle).
+- 03/12/2026 — sélection clavier sur l'en-tête « Instrument » après « Rétablir l'ordre par défaut » (RG-71, analyste, remarque C2 du contrôle).
