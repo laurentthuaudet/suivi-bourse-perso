@@ -80,11 +80,15 @@ La liste des lignes est un tableau brut : l'essentiel (combien j'ai investi, com
 - RG-64 — Cours antérieur au dernier flux (RG-11) : c'est la date du cours qui est comparée et affichée, pas celle de la valeur actuelle.
 - RG-65 — Page d'une ligne : « Lignes » signalée comme page en cours ; page de secours : aucune entrée signalée.
 - RG-65 — Boîte de dialogue : pas de menu dans la boîte.
+- RG-65 — « Performance des lignes » n'apparaît qu'une fois dans le contenu de la liste des lignes : son titre. Le texte du haut de page, « Portefeuille », est le même partout, pages de secours comprises.
 - RG-66 — Boîte de suppression : « Annuler » reste sélectionné à l'ouverture (RG-45), et la sélection au clavier est visible.
 - RG-67 — Nom d'instrument ou de fichier de 255 caractères sans espace : coupé sur plusieurs lignes, la page ne défile pas horizontalement.
 - RG-67 — Boîtes de dialogue à 360 pixels de large : contenu et boutons accessibles.
 - RG-68 — Changement de thème de l'appareil, page ouverte : la page suit, sans rechargement.
-- RG-68 — Messages de succès, d'avertissement et d'erreur, boîtes de dialogue, champs et boutons : lisibles dans les deux thèmes.
+- RG-68 — Messages de succès, d'avertissement et d'erreur, boîtes de dialogue, champs et boutons : lisibles dans les deux thèmes (4,5 pour 1), hors exceptions ci-dessous.
+- RG-68 — Pendant « Traitement en cours. », dans les trois boîtes et les deux thèmes : message, titre, texte, libellés et valeurs des champs gardent 4,5 pour 1 ; l'estompage compte dans la mesure.
+- RG-68 — Bouton inactif (« Annuler », bouton de l'action, choix des fichiers) : estompé, sans contraste minimal ; il retrouve 4,5 pour 1 dès qu'il redevient actif (RG-44, RG-48, RG-50).
+- RG-68 — Page derrière une boîte de dialogue ouverte : sans contraste minimal, mais toujours visible (RG-41).
 
 ## Choix par défaut
 
@@ -101,6 +105,7 @@ La liste des lignes est un tableau brut : l'essentiel (combien j'ai investi, com
 - RG-66 — Bouton principal mis en avant ; « Confirmer la suppression » en rouge.
 - RG-67 — Largeur minimale de 360 pixels ; un tableau trop large défile dans son cadre, le nom de l'instrument restant visible.
 - RG-68 — Le thème suit le réglage de l'appareil, sans bouton pour en changer.
+- RG-68 — Pendant un traitement, seuls les boutons sont estompés, pas le texte de la boîte : il reste lisible. Le contraste minimal ne vise ni les boutons inactifs, ni la page derrière une boîte ouverte.
 
 ## Questions ouvertes
 
@@ -116,3 +121,5 @@ Aucune.
 - 03/12/2026 — forme du signalement d'un cours ancien : RG-64 (analyste, sur délégation du donneur d'ordre).
 - 03/12/2026 — division sans ratio, même sur une ligne soldée : « — » pour la valeur actuelle, le gain total et la performance du portefeuille (donneur d'ordre).
 - 03/12/2026 — plus de ventes que d'achats connus : gain = total perçu − total investi, comme toute ligne soldée (donneur d'ordre).
+- 03/12/2026 — contraste (E1) : exception limitée aux boutons inactifs et à la page derrière une boîte ouverte ; le texte de la boîte reste lisible pendant un traitement (analyste, choix par défaut).
+- 03/12/2026 — texte du haut de page : « Portefeuille » (analyste).
