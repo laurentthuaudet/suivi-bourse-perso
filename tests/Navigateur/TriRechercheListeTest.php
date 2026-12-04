@@ -483,6 +483,29 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
     }
 
+    #[TestDox('RG-73 (C11) — Saisie avant la connexion du contrôleur : à la connexion, le filtre s\'applique (lignes, nombre, annonce, « Effacer la recherche », adresse) et le tri présent dans l\'adresse est conservé')]
+    public function testRG73SaisieAvantLaConnexion(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?tri=gain.desc');
+        $this->script('document.getElementById("liste-lignes").removeAttribute("data-controller")');
+        $champ = $this->champ();
+        $champ->click();
+
+        $champ->sendKeys('fr00');
+
+        self::assertSame([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE], $this->lignes(), 'Le contrôleur n\'est pas connecté : rien n\'est encore filtré.');
+        $this->script('document.getElementById("liste-lignes").setAttribute("data-controller", "liste")');
+
+        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
+        self::assertSame('3 lignes sur 4', $this->texte('#compte-lignes'));
+        $this->attendreAnnonce('3 lignes sur 4');
+        self::assertFalse($this->script('return document.getElementById("effacer-recherche").hidden'));
+        self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri de l\'adresse est conservé.');
+        self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
+        self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+    }
+
     #[TestDox('RG-73 (C1) — Entrée dans le champ sans JavaScript : le formulaire est soumis par le bouton par défaut, adresse « tri=… & q=… », lignes filtrées, tri conservé')]
     public function testRG73EntreeSansJavaScript(): void
     {
