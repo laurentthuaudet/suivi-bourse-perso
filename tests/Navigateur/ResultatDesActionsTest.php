@@ -65,7 +65,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $em->persist(Fabrique::achat($existante->ligne, '2024-03-10', '1', '-100', $existante->import));
         $em->flush();
 
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
 
         self::assertStringContainsString('3 opération(s)', $this->elementBoite('#confirmation')->getText());
@@ -75,14 +75,14 @@ final class ResultatDesActionsTest extends NavigateurTestCase
     public function testRG45ImportSansOperation(): void
     {
         $this->navigateur->request('GET', '/');
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
         $this->choisirFichier(Classeur::operations([]));
         $this->agir();
         $this->attendreMessageDeLaPage('0 opération(s) importée(s)');
         $this->navigateur->request('GET', '/imports');
 
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
 
         self::assertStringContainsString('0 opération(s), 0 ratio(s) de division saisi(s) et 0 ligne(s) sans autre opération', $this->elementBoite('#confirmation')->getText());
@@ -95,7 +95,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/imports');
         $this->supprimerEnBase((int) $import->getId());
 
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
 
         $this->attendreMessageDeLaPage(SuppressionImport::DEJA_SUPPRIME);
         self::assertFalse($this->boiteOuverte());
@@ -153,7 +153,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
 
         self::assertCount(1, $this->pilote()->findElements(WebDriverBy::cssSelector('#aucune-ligne')));
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
 
         self::assertSame('Importer des exports', $this->elementBoite('h1')->getText());
@@ -326,6 +326,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/ligne/'.$ligne->getId());
         self::assertCount(2, $this->pilote()->findElements(WebDriverBy::cssSelector('button.ratio')));
 
+        $this->attendreBoitePrete();
         $this->script('document.querySelectorAll("button.ratio")[1].click()');
         $this->attendreBoiteOuverte();
         self::assertSame('Ratio de la division du 10/06/2024', $this->elementBoite('h1')->getText());
@@ -343,7 +344,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $b = $this->preparerBoite('ratio');
         $this->navigateur->request('GET', $b['page']);
         $this->supprimerEnBase($this->idDuDernierImport());
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
         $this->attendreMessageDeLaPage(LigneController::LIGNE_SUPPRIMEE);
         self::assertFalse($this->boiteOuverte());
 
@@ -375,7 +376,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->navigateur->request('GET', $page);
         $this->supprimerEnBase((int) $importDivision->getId());
 
-        $this->cliquer('button.ratio');
+        $this->cliquerOuvreur('button.ratio');
         $this->attendreMessageDeLaPage(LigneController::DIVISION_SUPPRIMEE);
 
         self::assertFalse($this->boiteOuverte());
@@ -398,7 +399,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $em->flush();
         $page = '/ligne/'.$ligne->getId();
         $this->navigateur->request('GET', $page);
-        $this->cliquer('button.ratio');
+        $this->cliquerOuvreur('button.ratio');
         $this->attendreBoiteOuverte();
         $this->supprimerEnBase((int) $importDivision->getId());
         $this->saisirLeRatio('5');

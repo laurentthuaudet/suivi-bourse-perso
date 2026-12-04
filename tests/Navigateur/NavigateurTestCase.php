@@ -312,6 +312,28 @@ abstract class NavigateurTestCase extends PantherTestCase
         $this->pilote()->findElement(WebDriverBy::cssSelector($selecteur))->click();
     }
 
+    /**
+     * Attend que la page soit prête à ouvrir une boîte : Turbo a démarré et le contrôleur « boite » est connecté (il crée le cadre).
+     * Un clic plus tôt donne soit un envoi classique du formulaire (Turbo n'est pas démarré), soit le chargement de la page entière
+     * par Turbo Drive (le cadre n'existe pas) : dans les deux cas on arrive sur la page de secours (RG-43).
+     */
+    protected function attendreBoitePrete(): void
+    {
+        $this->attendre(
+            fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog[data-controller=boite] > turbo-frame#boite") !== null'),
+            "La page n'est pas prête à ouvrir une boîte : Turbo ou le contrôleur « boite » (cadre « boite ») n'est pas prêt.",
+        );
+    }
+
+    /**
+     * Clique sur un bouton qui ouvre une boîte, une fois la page prête.
+     */
+    protected function cliquerOuvreur(string $selecteur): void
+    {
+        $this->attendreBoitePrete();
+        $this->cliquer($selecteur);
+    }
+
     protected function echap(): void
     {
         $this->navigateur->getKeyboard()->pressKey(WebDriverKeys::ESCAPE);
@@ -397,7 +419,7 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function ouvrir(array $boite): void
     {
         $this->navigateur->request('GET', $boite['page']);
-        $this->cliquer($boite['ouvreur']);
+        $this->cliquerOuvreur($boite['ouvreur']);
         $this->attendreBoiteOuverte();
     }
 

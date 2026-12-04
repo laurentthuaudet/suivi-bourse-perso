@@ -191,7 +191,7 @@ final class PannesEtTraitementTest extends NavigateurTestCase
 
         self::assertFalse($this->boiteOuverte());
         self::assertCount(1, $this->pilote()->findElements(WebDriverBy::cssSelector('tr.import')));
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
         self::assertSame('', $this->texteMessageBoite());
     }

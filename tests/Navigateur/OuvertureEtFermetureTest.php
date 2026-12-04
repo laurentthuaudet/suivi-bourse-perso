@@ -49,6 +49,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         $b = $this->preparerBoite($boite);
         $this->navigateur->request('GET', $b['page']);
         $this->script('window.performance.clearResourceTimings()');
+        $this->attendreBoitePrete();
 
         new WebDriverActions($this->pilote())->doubleClick($this->pilote()->findElement(WebDriverBy::cssSelector($b['ouvreur'])))->perform();
         $this->attendreBoiteOuverte();
@@ -66,12 +67,12 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         $this->enregistrerImport('second-export.xlsx', 'FR0000000012');
         $this->navigateur->request('GET', '/imports');
 
-        $this->cliquer('tr.import:nth-child(1) button.supprimer');
+        $this->cliquerOuvreur('tr.import:nth-child(1) button.supprimer');
         $this->attendreBoiteOuverte();
         $premier = $this->elementBoite('#confirmation')->getText();
         $this->elementBoite('#annuler')->click();
         $this->attendreBoiteFermee();
-        $this->cliquer('tr.import:nth-child(2) button.supprimer');
+        $this->cliquerOuvreur('tr.import:nth-child(2) button.supprimer');
         $this->attendreBoiteOuverte();
         $second = $this->elementBoite('#confirmation')->getText();
 
@@ -87,12 +88,12 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         [$ligne] = $this->enregistrerDivision('10', '2024-06-10');
         $this->navigateur->request('GET', '/ligne/'.$ligne->getId());
 
-        $this->cliquer('tr.element button.ratio');
+        $this->cliquerOuvreur('tr.element button.ratio');
         $this->attendreBoiteOuverte();
         self::assertSame('Ratio de la division du 10/06/2024', $this->elementBoite('h1')->getText());
         $this->elementBoite('#annuler')->click();
         $this->attendreBoiteFermee();
-        $this->cliquer('tr.element button.ratio');
+        $this->cliquerOuvreur('tr.element button.ratio');
         $this->attendreBoiteOuverte();
 
         self::assertCount(1, $this->pilote()->findElements(WebDriverBy::cssSelector('dialog h1#boite-titre')));
@@ -160,7 +161,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
 
         $this->elementBoite('#annuler')->click();
         $this->attendreBoiteFermee();
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
         $this->attendreBoiteOuverte();
 
         self::assertSame('', $this->valeurDuChamp('input[type=file]'));
@@ -176,7 +177,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
 
         $this->elementBoite('#annuler')->click();
         $this->attendreBoiteFermee();
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
         $this->attendreBoiteOuverte();
 
         self::assertSame('10', $this->valeurDuChamp('input[type=text]'));
@@ -232,7 +233,8 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
         $this->cliquer('#menu-imports');
         $this->attendre(fn (): bool => str_ends_with($this->navigateur->getCurrentURL(), '/imports'), 'Page « Imports ».');
-        $this->cliquer('button.supprimer');
+        $this->attendre(fn (): bool => [] !== $this->pilote()->findElements(WebDriverBy::cssSelector('button.supprimer')), 'Bouton de suppression de la page des imports absent.');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
         $this->script('document.querySelector("#menu-lignes").click()');
         $this->attendre(fn (): bool => !str_ends_with($this->navigateur->getCurrentURL(), '/imports'), 'Retour à la liste.');
@@ -252,6 +254,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
             $this->enregistrerImport(\sprintf('export-%02d.xlsx', $i), \sprintf('FR00000001%02d', $i));
         }
         $this->navigateur->request('GET', '/imports');
+        $this->attendreBoitePrete();
         $this->script('document.querySelectorAll("button.supprimer")[24].scrollIntoView({block: "center"})');
         $position = $this->script('return Math.round(window.scrollY)');
         $this->script('document.querySelectorAll("button.supprimer")[24].click()');
