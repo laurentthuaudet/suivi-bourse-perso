@@ -41,10 +41,15 @@ export default class extends Controller {
         }
         this.#texteAnnonce = this.annonceValue;
 
+        // RG-73 : des lettres tapées avant la connexion n'ont rien filtré ; le champ diffère alors de la recherche rendue par le serveur.
+        if (this.champTarget.value !== this.champTarget.defaultValue) {
+            this.#appliquer();
+        }
+
         // RG-74 : le nombre de lignes (ou l'absence de résultat) est annoncé par une zone « status » : le texte y est écrit
         // après son insertion, un lecteur d'écran n'annonçant que les changements d'une zone déjà présente.
         this.#annonce = setTimeout(() => {
-            this.annonceTarget.textContent = this.annonceValue;
+            this.annonceTarget.textContent = this.#texteAnnonce;
         }, 100);
     }
 

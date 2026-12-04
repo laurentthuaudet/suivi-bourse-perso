@@ -190,10 +190,30 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $annonces = $this->script('return window.__annonces');
         self::assertIsArray($annonces);
         self::assertCount(2, array_filter($annonces, static fn (mixed $a): bool => $phrase === $a), 'La phrase est écrite deux fois, la zone ayant été vidée entre les deux.');
+        $this->assertChaqueEcritureSuiviDUnVidage($annonces);
 
+        // Exactement la même phrase deux fois de suite (Entrée dans le champ) : sans vidage, le texte ne changerait pas.
         $this->champ()->click();
         $this->champ()->sendKeys('fr00');
         $this->attendreAnnonce('3 lignes sur 4');
+        $this->script('window.__annonces = []');
+        $this->champ()->sendKeys(WebDriverKeys::ENTER);
+        $this->attendre(fn (): bool => ['', '3 lignes sur 4'] === $this->script('return window.__annonces'), 'Entrée : la zone est vidée puis la même phrase est écrite de nouveau.');
+        $this->champ()->sendKeys(WebDriverKeys::ENTER);
+        $this->attendre(fn (): bool => ['', '3 lignes sur 4', '', '3 lignes sur 4'] === $this->script('return window.__annonces'), 'Deuxième Entrée : la même phrase est annoncée de nouveau après un vidage.');
+    }
+
+    /**
+     * Chaque texte écrit dans la zone annoncée (observé par MutationObserver) est précédé d'une écriture vide : la phrase est lue à chaque fois.
+     */
+    private function assertChaqueEcritureSuiviDUnVidage(mixed $annonces): void
+    {
+        self::assertIsArray($annonces);
+        foreach ($annonces as $i => $texte) {
+            if ('' !== $texte) {
+                self::assertSame('', $annonces[$i - 1] ?? null, 'La zone est vidée avant l\'écriture de « '.(\is_string($texte) ? $texte : '').' ».');
+            }
+        }
     }
 
     #[TestDox('RG-73 — Le navigateur normalise la saisie comme le serveur (casse, accents, ligatures, « ß », « İ », sigma final) : mêmes lignes affichées en tapant et en chargeant l\'adresse')]
@@ -479,6 +499,29 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame('intact', $this->script('return window.__marqueur ?? null'), 'Le formulaire n\'est pas envoyé.');
         self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri par « Gain » est conservé (et non « Instrument »).');
         self::assertSame('recherche-texte', $this->elementActif());
+        self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
+        self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+    }
+
+    #[TestDox('RG-73 (C11) — Saisie avant la connexion du contrôleur : à la connexion, le filtre s\'applique (lignes, nombre, annonce, « Effacer la recherche », adresse) et le tri présent dans l\'adresse est conservé')]
+    public function testRG73SaisieAvantLaConnexion(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?tri=gain.desc');
+        $this->script('document.getElementById("liste-lignes").removeAttribute("data-controller")');
+        $champ = $this->champ();
+        $champ->click();
+
+        $champ->sendKeys('fr00');
+
+        self::assertSame([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE], $this->lignes(), 'Le contrôleur n\'est pas connecté : rien n\'est encore filtré.');
+        $this->script('document.getElementById("liste-lignes").setAttribute("data-controller", "liste")');
+
+        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
+        self::assertSame('3 lignes sur 4', $this->texte('#compte-lignes'));
+        $this->attendreAnnonce('3 lignes sur 4');
+        self::assertFalse($this->script('return document.getElementById("effacer-recherche").hidden'));
+        self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri de l\'adresse est conservé.');
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
     }
