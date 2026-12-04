@@ -167,7 +167,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['td.quantite .a-renseigner', '.chiffre dd'])];
 
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants([
             'dialog[open]', 'dialog[open] h1', 'dialog[open] label', 'dialog[open] [data-boite-action]', 'dialog[open] #annuler',
@@ -175,7 +175,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->echap();
 
         $this->navigateur->request('GET', '/imports');
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants([
             'dialog[open] #confirmation', 'dialog[open] [data-boite-action]',
@@ -184,7 +184,7 @@ final class PresentationTest extends NavigateurTestCase
 
         [$ligne] = $this->enregistrerDivision(null, '2024-06-10', 'FR0000000077');
         $this->navigateur->request('GET', '/ligne/'.$ligne->getId());
-        $this->cliquer('button.ratio');
+        $this->cliquerOuvreur('button.ratio');
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['dialog[open] input[type=text]', 'dialog[open] label'])];
 
@@ -228,7 +228,7 @@ final class PresentationTest extends NavigateurTestCase
         self::assertNotSame($fonds[0], $fonds[1], '« Importer » est mis en avant.');
 
         $this->navigateur->request('GET', '/imports');
-        $this->cliquer('button.supprimer');
+        $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
 
         self::assertSame('annuler', $this->elementActif(), '« Annuler » est sélectionné à l\'ouverture (RG-45).');
@@ -335,7 +335,7 @@ final class PresentationTest extends NavigateurTestCase
     {
         $this->portefeuille();
         $this->navigateur->request('GET', '/');
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
 
         $voile = $this->script('return getComputedStyle(document.querySelector("dialog[open]"), "::backdrop").backgroundColor');
@@ -381,7 +381,7 @@ final class PresentationTest extends NavigateurTestCase
         foreach (['import', 'suppression', 'ratio'] as $boite) {
             $b = $this->preparerBoite($boite);
             $this->navigateur->request('GET', $b['page']);
-            $this->cliquer($b['ouvreur']);
+            $this->cliquerOuvreur($b['ouvreur']);
             $this->attendreBoiteOuverte();
             $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisantsAuSurvol(['dialog[open] [data-boite-action]', 'dialog[open] #annuler'])];
             $this->echap();

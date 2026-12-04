@@ -117,7 +117,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
             });
             JS, json_encode(ServeurPannes::adresseInjoignable(), \JSON_THROW_ON_ERROR)));
 
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
 
         $this->attendrePageDeSecours($b['titre']);
         self::assertFalse($this->boiteOuverte());
@@ -132,6 +132,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
         $this->navigateur->request('GET', $b['page']);
         $options = ['hostname' => '127.0.0.1', 'port' => self::PORT, 'env' => ['APP_ENV' => 'test', 'TEST_TOKEN' => self::TOKEN]];
 
+        $this->attendreBoitePrete();
         self::$webServerManager?->quit();
         self::$webServerManager = null;
         try {
@@ -153,7 +154,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
         $this->navigateur->request('GET', $b['page']);
         $this->redirigerLOuverture(ServeurPannes::adresse('/coupee'));
 
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
 
         $this->attendrePageDeSecours($b['titre']);
         self::assertFalse($this->boiteOuverte());
@@ -169,7 +170,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
         $this->navigateur->request('GET', $b['page']);
         $this->redirigerLOuverture(ServeurPannes::adresse('/erreur-500'));
 
-        $this->cliquer($b['ouvreur']);
+        $this->cliquerOuvreur($b['ouvreur']);
 
         $this->attendre(fn (): bool => str_contains($this->navigateur->getPageSource(), 'Erreur interne'), 'Page d\'erreur absente.');
         self::assertSame($avant, $this->etat());

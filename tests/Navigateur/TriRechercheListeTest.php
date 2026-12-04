@@ -377,7 +377,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->controlerEtat('fr00', 'descending', 'actualisation des cours');
         self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], $this->lignes());
 
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
         $action = $this->script('return document.querySelector("#formulaire-import").getAttribute("action")');
         self::assertIsString($action);
@@ -397,7 +397,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->champ()->sendKeys('fr00');
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
 
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
         $action = $this->script('return document.querySelector("#formulaire-import").getAttribute("action")');
         self::assertIsString($action);
@@ -628,7 +628,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
 
         foreach (['importée(s), 0 déjà', '0 opération(s) importée(s), 9 déjà présente(s) ignorée(s)'] as $attendu) {
-            $this->cliquer('button.importer');
+            $this->cliquerOuvreur('button.importer');
             $this->attendreBoiteOuverte();
             $this->choisirFichier($this->exportEuros());
             $this->agir();

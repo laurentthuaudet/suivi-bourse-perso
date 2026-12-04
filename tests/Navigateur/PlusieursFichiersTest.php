@@ -163,7 +163,7 @@ final class PlusieursFichiersTest extends NavigateurTestCase
     private function ouvrirLaBoite(): void
     {
         $this->navigateur->request('GET', '/');
-        $this->cliquer('button.importer');
+        $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
     }
 
