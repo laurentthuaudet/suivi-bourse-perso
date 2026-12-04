@@ -1,68 +1,71 @@
 import { Controller } from '@hotwired/stimulus';
 
 /*
- * Tri et recherche de la liste des lignes (RG-69 à RG-77). Le serveur trie et filtre : sans JavaScript, la touche Entrée
- * et les en-têtes envoient le formulaire GET. Ici, la saisie envoie le formulaire d'elle-même (visite Turbo « replace »),
- * et la page remplacée retrouve la sélection, la position de défilement et le texte tapé entre-temps.
+ * Tri et recherche de la liste des lignes (RG-69 à RG-77), dans le navigateur : aucune requête, aucun rechargement.
+ * Le serveur rend toutes les lignes, dans l'ordre de l'adresse, avec ce qu'il faut pour trier et filtrer exactement comme lui :
+ * la position de la ligne dans chacun des tris (data-tri-<colonne>-<sens>), son rang par défaut (data-rang) et le texte où
+ * chercher (data-recherche). L'adresse est mise à jour sans visite (history.replaceState), au format du serveur :
+ * un rechargement, « Précédent », « Importer » et « Actualiser les cours » retrouvent ainsi le même affichage (RG-77).
+ * Sans JavaScript, le formulaire GET et les en-têtes recalculent la page côté serveur.
  */
 
-// Ce que la page remplacée doit retrouver : le contrôleur qui l'a demandé n'existe plus quand elle s'affiche.
-let aRestaurer = null;
+const FLECHES = { asc: '▲', desc: '▼' };
+const ARIA_SORT = { asc: 'ascending', desc: 'descending' };
+
+// RG-73 : même normalisation que RechercheLignes::normaliser() (décomposition, sans signes diacritiques, minuscules).
+const normaliser = (texte) => texte.normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase();
+
+const sansModificateur = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 export default class extends Controller {
-    static targets = ['formulaire', 'champ', 'effacer', 'defaut'];
+    static targets = ['formulaire', 'champ', 'effacer', 'defaut', 'etat', 'compte', 'retablir', 'annonce', 'aucun', 'tableau', 'corps', 'entete'];
     static values = {
         annonce: String,
+        compteUn: String,
+        comptePlusieurs: String,
+        defaut: String,
         delai: { type: Number, default: 250 },
     };
 
+    #colonne = '';
+    #sens = 'asc';
     #minuteur = null;
     #annonce = null;
-    #ecouteurs = [];
+    #texteAnnonce = '';
 
     connect() {
-        // Copie de la page gardée par Turbo : elle doit montrer le texte cherché, pas celui du dernier rendu serveur (RG-77).
-        this.#ecouter(document, 'turbo:before-cache', () => this.champTarget.setAttribute('value', this.champTarget.value));
-        this.#ecouter(document, 'turbo:submit-start', (event) => this.#envoiCommence(event));
-        this.#ecouter(document, 'turbo:before-render', (event) => this.#avantRendu(event));
-        // Une adresse propre : les paramètres vides d'un formulaire GET ne partent pas (« /?q=&tri= »).
-        this.#ecouter(document, 'turbo:before-fetch-request', (event) => this.#adressePropre(event));
-        // Le message d'une action n'est pas gardé dans la copie de la page : « Précédent » ne le réaffiche pas (RG-78).
-        this.#ecouter(document, 'turbo:before-cache', () => this.#viderLesMessages());
+        const trie = this.enteteTargets.find((bouton) => bouton.closest('th').hasAttribute('aria-sort'));
+        if (trie) {
+            this.#colonne = trie.dataset.colonne;
+            this.#sens = trie.closest('th').getAttribute('aria-sort') === ARIA_SORT.desc ? 'desc' : 'asc';
+        }
+        this.#texteAnnonce = this.annonceValue;
 
         // RG-74 : le nombre de lignes (ou l'absence de résultat) est annoncé par une zone « status » : le texte y est écrit
         // après son insertion, un lecteur d'écran n'annonçant que les changements d'une zone déjà présente.
         this.#annonce = setTimeout(() => {
-            const zone = document.getElementById('annonce-liste');
-            if (zone) {
-                zone.textContent = this.annonceValue;
-            }
+            this.annonceTarget.textContent = this.annonceValue;
         }, 100);
-
-        if (aRestaurer) {
-            this.#restaurer();
-        }
     }
 
     disconnect() {
         clearTimeout(this.#minuteur);
         clearTimeout(this.#annonce);
-        for (const [cible, type, fonction, options] of this.#ecouteurs) {
-            cible.removeEventListener(type, fonction, options);
-        }
-        this.#ecouteurs = [];
-    }
-
-    #ecouter(cible, type, fonction, options = false) {
-        cible.addEventListener(type, fonction, options);
-        this.#ecouteurs.push([cible, type, fonction, options]);
     }
 
     // RG-73 : le filtre s'applique dès la saisie ; « Effacer la recherche » apparaît dès qu'il y a du texte (RG-75).
     saisie() {
-        this.effacerTarget.hidden = this.champTarget.value === '';
+        this.#appliquer();
+        // La zone annoncée attend la fin de la frappe : un lecteur d'écran ne lit pas chaque lettre.
         clearTimeout(this.#minuteur);
-        this.#minuteur = setTimeout(() => this.formulaireTarget.requestSubmit(this.defautTarget), this.delaiValue);
+        this.#minuteur = setTimeout(() => this.#annoncer(), this.delaiValue);
+    }
+
+    // Touche Entrée dans le champ : le formulaire ne part pas, le résultat est annoncé tout de suite.
+    soumettre(event) {
+        event.preventDefault();
+        this.#appliquer();
+        this.#annoncer();
     }
 
     // RG-75 : Échap dans le champ a le même effet que « Effacer la recherche ».
@@ -73,104 +76,159 @@ export default class extends Controller {
         }
     }
 
-    effacer(event) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-            return;
-        }
-        clearTimeout(this.#minuteur);
-        this.champTarget.value = '';
-        this.effacerTarget.hidden = true;
-        aRestaurer = { ...this.#memoire(), champ: true, valeur: '', debut: 0, fin: 0 };
+    // RG-69 : premier clic, premier sens de la colonne ; clic suivant sur la même colonne, sens inverse. La sélection reste sur l'en-tête (RG-72).
+    trier(event) {
+        event.preventDefault();
+        const bouton = event.currentTarget;
+        this.#sens = bouton.dataset.colonne === this.#colonne ? this.#inverse(this.#sens) : bouton.dataset.premierSens;
+        this.#colonne = bouton.dataset.colonne;
+        this.#appliquer();
+        // RG-72 : seul aria-sort change sur l'en-tête qui a le focus, et les lecteurs d'écran ne l'annoncent généralement pas.
+        this.#annoncerLeTri(bouton.dataset['annonce' + (this.#sens === 'asc' ? 'Asc' : 'Desc')]);
     }
 
     // RG-71 : « Rétablir l'ordre par défaut » disparaît ; la sélection clavier passe sur l'en-tête « Instrument ».
     retablir(event) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        if (!sansModificateur(event)) {
             return;
         }
-        aRestaurer = { ...this.#memoire(), colonne: 'instrument' };
+        event.preventDefault();
+        this.#colonne = '';
+        this.#sens = 'asc';
+        this.#appliquer();
+        this.#annoncerLeTri(this.defautValue);
+        // Sans tableau (aucune ligne trouvée), la sélection passe sur le champ de recherche.
+        const instrument = this.enteteTargets.find((bouton) => bouton.dataset.colonne === 'instrument');
+        (this.tableauTarget.hidden ? this.champTarget : instrument).focus({ preventScroll: true });
     }
 
-    #memoire() {
-        return { defilement: window.scrollY, messages: document.getElementById('messages')?.innerHTML ?? '' };
-    }
-
-    #adressePropre(event) {
-        const url = event.detail.url;
-        if (event.target !== this.formulaireTarget || !(url instanceof URL)) {
+    effacer(event) {
+        if (!sansModificateur(event)) {
             return;
         }
-        for (const [nom, valeur] of [...url.searchParams]) {
-            if (valeur === '') {
-                url.searchParams.delete(nom);
+        event.preventDefault();
+        this.champTarget.value = '';
+        this.#appliquer();
+        this.#annoncer();
+        this.champTarget.focus({ preventScroll: true });
+    }
+
+    #inverse(sens) {
+        return sens === 'asc' ? 'desc' : 'asc';
+    }
+
+    #appliquer() {
+        const mots = this.champTarget.value.split(/\s+/u).filter((mot) => mot !== '').map(normaliser);
+        const cle = this.#colonne === '' ? 'data-rang' : `data-tri-${this.#colonne}-${this.#sens}`;
+        const lignes = [...this.corpsTarget.rows];
+        const triees = [...lignes].sort((a, b) => Number(a.getAttribute(cle)) - Number(b.getAttribute(cle)));
+        if (triees.some((ligne, i) => ligne !== lignes[i])) {
+            this.corpsTarget.append(...triees);
+        }
+
+        let visibles = 0;
+        for (const ligne of triees) {
+            ligne.hidden = !mots.every((mot) => ligne.dataset.recherche.includes(mot));
+            visibles += ligne.hidden ? 0 : 1;
+        }
+
+        const compte = mots.length > 0 && visibles > 0 ? this.#compter(visibles) : '';
+        this.compteTarget.textContent = compte;
+        this.compteTarget.hidden = compte === '';
+        this.retablirTarget.hidden = this.#colonne === '';
+        this.etatTarget.hidden = this.compteTarget.hidden && this.retablirTarget.hidden;
+        this.effacerTarget.hidden = this.champTarget.value === '';
+        this.tableauTarget.hidden = visibles === 0;
+        this.aucunTarget.hidden = visibles > 0;
+        this.#texteAnnonce = compte || (mots.length > 0 ? this.aucunTarget.textContent.trim() : '');
+
+        this.#signalerLeTri();
+        this.#mettreAJourLesAdresses();
+    }
+
+    // RG-72 : flèche et aria-sort sur l'en-tête trié seulement ; chaque en-tête envoie (sans JavaScript) le tri qu'un clic produirait.
+    #signalerLeTri() {
+        for (const bouton of this.enteteTargets) {
+            const colonne = bouton.dataset.colonne;
+            const th = bouton.closest('th');
+            bouton.querySelector('.fleche')?.remove();
+            if (colonne === this.#colonne) {
+                th.setAttribute('aria-sort', ARIA_SORT[this.#sens]);
+                const fleche = document.createElement('span');
+                fleche.className = 'fleche';
+                fleche.setAttribute('aria-hidden', 'true');
+                fleche.textContent = FLECHES[this.#sens];
+                bouton.append(' ', fleche);
+            } else {
+                th.removeAttribute('aria-sort');
             }
+            const suivant = colonne === this.#colonne ? this.#inverse(this.#sens) : bouton.dataset.premierSens;
+            bouton.value = `${colonne}.${suivant}`;
+        }
+        if (this.#colonne === '') {
+            this.defautTarget.removeAttribute('name');
+            this.defautTarget.removeAttribute('value');
+        } else {
+            this.defautTarget.name = 'tri';
+            this.defautTarget.value = `${this.#colonne}.${this.#sens}`;
         }
     }
 
-    #viderLesMessages() {
-        const zone = document.getElementById('messages');
-        if (zone) {
-            zone.replaceChildren();
+    // RG-77 : l'adresse de la page, les liens « Effacer » et « Rétablir », « Actualiser les cours » et « Importer » portent le tri et
+    // la recherche en cours, au format du serveur (« tri » puis « q », aucun paramètre vide).
+    #mettreAJourLesAdresses() {
+        const parametres = (avecTri, avecRecherche) => {
+            const liste = [];
+            if (avecTri && this.#colonne !== '') {
+                liste.push(['tri', `${this.#colonne}.${this.#sens}`]);
+            }
+            if (avecRecherche && this.champTarget.value !== '') {
+                liste.push(['q', this.champTarget.value]);
+            }
+
+            return liste;
+        };
+        const adresse = (base, liste) => {
+            const url = new URL(base, window.location.href);
+            url.search = liste.map(([nom, valeur]) => `${nom}=${encodeURIComponent(valeur)}`).join('&');
+
+            return url.pathname + url.search;
+        };
+        const racine = this.formulaireTarget.getAttribute('action');
+
+        this.effacerTarget.setAttribute('href', adresse(racine, parametres(true, false)));
+        this.retablirTarget.setAttribute('href', adresse(racine, parametres(false, true)));
+        history.replaceState(history.state, '', adresse(racine, parametres(true, true)));
+
+        const actualisation = document.getElementById('formulaire-actualisation');
+        if (actualisation) {
+            actualisation.setAttribute('action', adresse(actualisation.getAttribute('action'), parametres(true, true)));
+        }
+        const importer = document.getElementById('ouvrir-import');
+        if (importer) {
+            importer.querySelectorAll('input[type=hidden]').forEach((champ) => champ.remove());
+            importer.prepend(...parametres(true, true).map(([nom, valeur]) => Object.assign(document.createElement('input'), { type: 'hidden', name: nom, value: valeur })));
         }
     }
 
-    #envoiCommence(event) {
-        if (event.target !== this.formulaireTarget) {
-            return;
-        }
+    // RG-74 : modèle du nombre de lignes porté par le serveur.
+    #compter(visibles) {
+        return visibles === 1 ? this.compteUnValue : this.comptePlusieursValue.replace('{n}', visibles);
+    }
+
+    // Le texte du tri remplace celui du compteur ; la saisie suivante annonce de nouveau le compteur.
+    #annoncerLeTri(texte) {
         clearTimeout(this.#minuteur);
-        const actif = document.activeElement;
-        aRestaurer = this.#memoire();
-        if (actif === this.champTarget) {
-            aRestaurer = { ...aRestaurer, champ: true, ...this.#selection() };
-        } else if (actif instanceof HTMLElement && actif.dataset.colonne) {
-            // RG-72 : après le tri, la sélection clavier reste sur l'en-tête.
-            aRestaurer = { ...aRestaurer, colonne: actif.dataset.colonne };
-        }
+        this.#texteAnnonce = texte;
+        this.#annoncer();
     }
 
-    // Le message de l'action précédente reste affiché, à l'identique (RG-78) ; ce qui a été tapé pendant la réponse est relevé.
-    #avantRendu(event) {
-        if (aRestaurer?.messages) {
-            const zone = event.detail.newBody.querySelector('#messages');
-            if (zone) {
-                zone.innerHTML = aRestaurer.messages;
-            }
-        }
-        if (aRestaurer?.champ && this.champTarget.isConnected) {
-            aRestaurer = { ...aRestaurer, ...this.#selection() };
-        }
-    }
-
-    #selection() {
-        return { valeur: this.champTarget.value, debut: this.champTarget.selectionStart, fin: this.champTarget.selectionEnd };
-    }
-
-    #restaurer() {
-        const demande = aRestaurer;
-        aRestaurer = null;
-        if (!demande) {
-            return;
-        }
-        // Turbo remonte en haut de page après le rendu : la position est rendue à la fin de la visite.
-        this.#ecouter(document, 'turbo:load', () => window.scrollTo(0, demande.defilement), { once: true });
-        if (demande.champ) {
-            const champ = this.champTarget;
-            const valeur = demande.valeur;
-            // Le texte tapé pendant la réponse du serveur n'est pas encore filtré : on le garde et on relance l'envoi.
-            const plusRecent = valeur !== champ.value;
-            if (plusRecent) {
-                champ.value = valeur;
-                this.effacerTarget.hidden = valeur === '';
-            }
-            champ.focus({ preventScroll: true });
-            champ.setSelectionRange(demande.debut, demande.fin);
-            if (plusRecent) {
-                this.saisie();
-            }
-        } else if (demande.colonne) {
-            // Sans tableau (aucune ligne trouvée), la sélection passe sur le champ de recherche.
-            (document.querySelector(`[data-colonne="${demande.colonne}"]`) ?? this.champTarget).focus({ preventScroll: true });
-        }
+    // La zone est vidée avant d'être remplie : une même phrase, répétée, est annoncée à chaque fois.
+    #annoncer() {
+        clearTimeout(this.#annonce);
+        this.annonceTarget.textContent = '';
+        this.#annonce = setTimeout(() => {
+            this.annonceTarget.textContent = this.#texteAnnonce;
+        }, 100);
     }
 }

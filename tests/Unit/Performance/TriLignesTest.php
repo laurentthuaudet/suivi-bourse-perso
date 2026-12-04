@@ -25,6 +25,19 @@ final class TriLignesTest extends TestCase
         }
     }
 
+    #[TestDox('RG-72 — Phrase annoncée après un tri : « Instrument » alphabétique, colonnes chiffrées de la plus grande valeur à la plus petite, et inversement')]
+    public function testRG72AnnoncesTri(): void
+    {
+        self::assertSame([
+            'asc' => 'Lignes triées par « Instrument », dans l\'ordre alphabétique.',
+            'desc' => 'Lignes triées par « Instrument », dans l\'ordre alphabétique inverse.',
+        ], ColonneTri::Instrument->annoncesTri());
+        self::assertSame([
+            'desc' => 'Lignes triées par « Performance annualisée », de la plus grande valeur à la plus petite.',
+            'asc' => 'Lignes triées par « Performance annualisée », de la plus petite valeur à la plus grande.',
+        ], ColonneTri::Performance->annoncesTri());
+    }
+
     /**
      * @param list<string> $attendu
      */
@@ -190,6 +203,49 @@ final class TriLignesTest extends TestCase
         ];
 
         self::assertSame(['FR9', 'FR0', 'FR1', 'FR6', 'FR5'], self::isins(TriLignes::trier($lignes, ColonneTri::ValeurActuelle, SensTri::Decroissant)));
+    }
+
+    // RG-69 / RG-70 — Positions fournies au navigateur
+
+    /**
+     * @param list<PerformanceLigne> $lignes
+     */
+    #[DataProvider('jeuxDeLignes')]
+    #[TestDox('RG-69 / RG-70 — Trier sur les positions de chaque colonne et de chaque sens donne l\'ordre du serveur (« — », cases vides et égalités compris)')]
+    public function testRG69RG70PositionsDonnentLOrdreDuServeur(array $lignes): void
+    {
+        $positions = TriLignes::positions($lignes);
+
+        self::assertCount(\count($lignes), $positions);
+        foreach (ColonneTri::cases() as $colonne) {
+            foreach (SensTri::cases() as $sens) {
+                $cle = $colonne->value.'-'.$sens->value;
+                $parPosition = [];
+                foreach ($lignes as $indice => $ligne) {
+                    $parPosition[$positions[$indice][$cle]] = $ligne;
+                }
+                ksort($parPosition);
+
+                self::assertSame(range(0, \count($lignes) - 1), array_keys($parPosition), 'Positions toutes différentes : '.$cle);
+                self::assertSame(self::isins(TriLignes::trier($lignes, $colonne, $sens)), self::isins(array_values($parPosition)), $cle);
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{list<PerformanceLigne>}>
+     */
+    public static function jeuxDeLignes(): iterable
+    {
+        yield 'RG-69 — portefeuille complet' => [self::portefeuille()];
+        yield 'RG-70 — « — », cases vides et lignes soldées' => [self::absents()];
+        yield 'RG-70 — valeurs égales une fois arrondies, noms égaux à la casse et à l\'accent près' => [[
+            self::ligne('Charlie', 'FR3', investi: '100.004', percu: '5.001', valeur: '10.004', gain: '10.004', performance: 0.100004),
+            self::ligne('Alpha', 'FR9', investi: '100.001', percu: '5.004', valeur: '10.001', gain: '10.001', performance: 0.100001),
+            self::ligne('éco', 'FR2', investi: '100.002', percu: '5.002', valeur: '10.002', gain: '10.002', performance: 0.100002),
+            self::ligne('ECO', 'FR5', investi: '100.003', percu: '5.003', valeur: '10.003', gain: '10.003', performance: 0.100003),
+        ]];
+        yield 'RG-69 — une seule ligne' => [[self::ligne('Seule', 'FR1')]];
     }
 
     /**

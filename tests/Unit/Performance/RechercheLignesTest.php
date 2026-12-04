@@ -83,6 +83,36 @@ final class RechercheLignesTest extends TestCase
         );
     }
 
+    #[DataProvider('normalisations')]
+    #[TestDox('RG-73 — Normalisation : décomposition, sans signes diacritiques, minuscules (le navigateur applique la même)')]
+    public function testRG73Normalisation(string $texte, string $attendu): void
+    {
+        self::assertSame($attendu, RechercheLignes::normaliser($texte));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function normalisations(): iterable
+    {
+        yield 'RG-73 — « Moët »' => ['Moët', 'moet'];
+        yield 'RG-73 — « É » majuscule accentuée' => ['É', 'e'];
+        yield 'RG-73 — lettre déjà décomposée (e + accent combinant)' => ["e\u{0301}", 'e'];
+        yield 'RG-73 — « Œuvre » : la ligature n\'est pas décomposée' => ['Œuvre', 'œuvre'];
+        yield 'RG-73 — « Æ » : la ligature n\'est pas décomposée' => ['Æon', 'æon'];
+        yield 'RG-73 — « ß » inchangé' => ['Straße', 'straße'];
+        yield 'RG-73 — « İ » (I pointé turc) : le point disparaît' => ['İstanbul', 'istanbul'];
+        yield 'RG-73 — cédille, tilde et tréma' => ['Çà Ñ Ü', 'ca n u'];
+        yield 'RG-73 — grec : sigma final' => ['ΟΔΥΣΣΕΥΣ', 'οδυσσευς'];
+        yield 'RG-73 — ponctuation et chiffres inchangés' => ['L\'Oréal 3.5%', 'l\'oreal 3.5%'];
+    }
+
+    #[TestDox('RG-73 — Texte de la ligne : nom et code ISIN normalisés, séparés par un espace')]
+    public function testRG73Texte(): void
+    {
+        self::assertSame('lvmh moet hennessy louis vuitton se fr0000121014', RechercheLignes::texte(self::portefeuille()[0]));
+    }
+
     /**
      * @return list<PerformanceLigne>
      */

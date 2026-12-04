@@ -1,5 +1,5 @@
-{# Bouton d'ouverture d'une boîte (jamais un lien : Turbo précharge les liens au survol). Variables : url, libelle, classe ; parametres (facultatif) : paramètres d'adresse à transmettre. #}
-<form method="get" action="{{ url }}" data-turbo-frame="boite">
+{# Bouton d'ouverture d'une boîte (jamais un lien : Turbo précharge les liens au survol). Variables : url, libelle, classe ; parametres (facultatif) : paramètres d'adresse à transmettre ; id (facultatif) : identifiant du formulaire. #}
+<form{% if id is defined %} id="{{ id }}"{% endif %} method="get" action="{{ url }}" data-turbo-frame="boite">
     {%- for nom, valeur in parametres|default({}) %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor -%}
     <button type="submit" class="{{ classe }}">{{ libelle }}</button>
 </form>

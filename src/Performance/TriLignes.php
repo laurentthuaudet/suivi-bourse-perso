@@ -48,6 +48,33 @@ final class TriLignes
     }
 
     /**
+     * Position de chaque ligne dans chacun des quatorze tris par colonne (de la forme « colonne-sens »), dans l'ordre des lignes
+     * reçues : le navigateur trie sur ces positions, donc exactement comme le serveur (RG-69, RG-70).
+     *
+     * @param list<PerformanceLigne> $lignes
+     *
+     * @return list<array<string, int>>
+     */
+    public static function positions(array $lignes): array
+    {
+        $positions = array_fill(0, \count($lignes), []);
+        $indices = [];
+        foreach ($lignes as $indice => $ligne) {
+            $indices[spl_object_id($ligne)] = $indice;
+        }
+
+        foreach (ColonneTri::cases() as $colonne) {
+            foreach (SensTri::cases() as $sens) {
+                foreach (self::trier($lignes, $colonne, $sens) as $position => $ligne) {
+                    $positions[$indices[spl_object_id($ligne)]][$colonne->value.'-'.$sens->value] = $position;
+                }
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
      * Rang de présence de la valeur (RG-70) et clé de comparaison, arrondie comme affichée (centime, 0,01 %).
      *
      * @return array{int, Number|float|string|null}

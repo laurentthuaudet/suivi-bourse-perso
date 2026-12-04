@@ -14,8 +14,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 
 /**
- * Tri par colonne et recherche de la liste des lignes dans un vrai Chrome (RG-69 à RG-77) : saisie en direct, clavier,
- * Échap, « Précédent », 360 pixels et contrastes dans les deux thèmes.
+ * Tri par colonne et recherche de la liste des lignes dans un vrai Chrome (RG-69 à RG-78) : saisie en direct sans requête, clavier,
+ * Échap, adresse mise à jour sans rechargement, même affichage qu'après rechargement, « Précédent », 360 pixels et contrastes dans les deux thèmes.
  *
  * Portefeuille : Sanofi soldée, LVMH, NVIDIA Corp. et Air Liquide SA détenues (ordre par défaut : NVIDIA, LVMH, Air Liquide, Sanofi).
  */
@@ -50,21 +50,21 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $champ->sendKeys('moet');
 
         $this->attendreLignes([self::LVMH]);
-        $this->attendreFinDesEnvois();
         self::assertSame('1 ligne sur 4', $this->texte('#compte-lignes'));
         $this->attendre(fn (): bool => '1 ligne sur 4' === $this->texte('#annonce-liste'), 'La zone annoncée par les lecteurs d\'écran est mise à jour.');
         self::assertSame('recherche-texte', $this->elementActif(), 'Le champ garde la sélection.');
         self::assertSame('moet', $this->script('return document.getElementById("recherche-texte").value'));
-        self::assertStringContainsString('q=moet', $this->navigateur->getCurrentURL());
+        self::assertStringEndsWith('/?q=moet', $this->navigateur->getCurrentURL());
         self::assertSame($chiffres, $this->chiffres(), 'RG-76 : les chiffres clés ne suivent pas la recherche.');
-        self::assertSame($historique, $this->script('return history.length'), 'Une visite « replace » : pas d\'entrée d\'historique.');
+        self::assertSame($historique, $this->script('return history.length'), 'Aucune entrée d\'historique par frappe.');
         self::assertFalse($this->script('return document.getElementById("effacer-recherche").hidden'));
 
         $this->champ()->sendKeys(' zzz');
 
-        $this->attendre(fn (): bool => 'Aucune ligne ne correspond à votre recherche.' === $this->texte('#aucun-resultat'), 'Message d\'absence de résultat.');
-        $this->attendreFinDesEnvois();
-        self::assertSame(0, $this->script('return document.querySelectorAll("#compte-lignes, #lignes").length'));
+        $this->attendre(fn (): bool => $this->visible('#aucun-resultat'), 'Message d\'absence de résultat.');
+        self::assertSame('Aucune ligne ne correspond à votre recherche.', $this->texte('#aucun-resultat'));
+        self::assertFalse($this->visible('#lignes'), 'Le tableau est remplacé par le message.');
+        self::assertFalse($this->visible('#compte-lignes'));
         $this->attendre(fn (): bool => 'Aucune ligne ne correspond à votre recherche.' === $this->texte('#annonce-liste'), 'Absence de résultat annoncée.');
         self::assertSame($chiffres, $this->chiffres());
         self::assertSame('moet zzz', $this->script('return document.getElementById("recherche-texte").value'));
@@ -72,15 +72,16 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->cliquer('#effacer-recherche');
 
         $this->attendreLignes(self::PAR_DEFAUT);
-        $this->attendreFinDesEnvois();
         self::assertSame('', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertSame('recherche-texte', $this->elementActif(), 'La sélection revient dans le champ.');
-        self::assertSame(0, $this->script('return document.querySelectorAll("#compte-lignes").length'));
+        self::assertFalse($this->visible('#compte-lignes'));
+        self::assertFalse($this->visible('#aucun-resultat'));
+        self::assertStringEndsWith('/', $this->navigateur->getCurrentURL());
         $this->attendre(fn (): bool => '' === $this->texte('#annonce-liste'), 'Annonce effacée.');
     }
 
-    #[TestDox('RG-73 — Texte tapé pendant que le serveur répond (réseau lent) : aucune frappe perdue, la liste finit filtrée sur la saisie complète')]
-    public function testRG73FrappesPendantLaReponse(): void
+    #[TestDox('RG-73 — Réseau lent : la liste est filtrée tout de suite, aucune requête n\'attend le serveur, aucune frappe n\'est perdue')]
+    public function testRG73ReseauLent(): void
     {
         $this->portefeuille();
         $this->navigateur->request('GET', '/');
@@ -89,13 +90,165 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $champ->click();
 
         $champ->sendKeys('fr');
-        $this->attendre(fn (): bool => true === $this->script('return document.querySelector("[aria-busy=true]") !== null'), 'La requête est partie.');
-        $this->champ()->sendKeys('0000 12057');
+        $champ->sendKeys('0000 12057');
 
-        $this->attendreLignes([self::SANOFI]);
-        $this->attendreFinDesEnvois();
+        self::assertSame([self::SANOFI], $this->lignes(), 'Filtrée sans attendre le réseau.');
         self::assertSame('fr0000 12057', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertSame('recherche-texte', $this->elementActif());
+    }
+
+    #[TestDox('RG-69 à RG-75 — Aucune requête ni rechargement pendant le tri, l\'inversion, « Rétablir l\'ordre par défaut », la recherche et « Effacer la recherche » ; l\'adresse suit, sans paramètre vide, au format « tri » puis « q »')]
+    public function testAucuneRequeteEtAdresseMiseAJour(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+        $this->script('window.__marqueur = "intact"');
+        $requetes = $this->requetes();
+        $historique = $this->script('return history.length');
+
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->attendreLignes(self::PAR_TRI_GAIN);
+        self::assertStringEndsWith('/?tri=gain.desc', $this->navigateur->getCurrentURL());
+
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->attendreLignes([self::LVMH, self::NVIDIA, self::SANOFI, self::AIR_LIQUIDE]);
+        self::assertStringEndsWith('/?tri=gain.asc', $this->navigateur->getCurrentURL(), 'Inversion du sens.');
+
+        $this->champ()->click();
+        $this->champ()->sendKeys('fr00');
+        $this->attendreLignes([self::LVMH, self::SANOFI, self::AIR_LIQUIDE]);
+        self::assertStringEndsWith('/?tri=gain.asc&q=fr00', $this->navigateur->getCurrentURL());
+
+        $this->cliquer('#retablir-ordre');
+        $this->attendreLignes([self::LVMH, self::AIR_LIQUIDE, self::SANOFI]);
+        self::assertStringEndsWith('/?q=fr00', $this->navigateur->getCurrentURL());
+
+        $this->cliquer('th button[data-colonne=instrument]');
+        $this->attendreLignes([self::AIR_LIQUIDE, self::LVMH, self::SANOFI]);
+        $this->cliquer('#effacer-recherche');
+        $this->attendreLignes([self::AIR_LIQUIDE, self::LVMH, self::NVIDIA, self::SANOFI]);
+        self::assertStringEndsWith('/?tri=instrument.asc', $this->navigateur->getCurrentURL());
+
+        $this->cliquer('#retablir-ordre');
+        $this->attendreLignes(self::PAR_DEFAUT);
+        self::assertStringEndsWith('/', $this->navigateur->getCurrentURL());
+
+        self::assertSame('intact', $this->script('return window.__marqueur ?? null'), 'La page n\'a jamais été rechargée ni remplacée.');
+        self::assertSame($requetes, $this->requetes(), 'Aucune requête réseau (page, visite Turbo, fetch).');
+        self::assertSame(1, $this->script('return performance.getEntriesByType("navigation").length'));
+        self::assertSame($historique, $this->script('return history.length'), 'Aucune entrée d\'historique.');
+        self::assertSame([], $this->messages());
+    }
+
+    #[TestDox('RG-67 — Pendant une recherche, la dernière ligne affichée (et non la dernière du tableau) n\'a pas de trait bas contre le cadre : au chargement par le serveur comme après une saisie')]
+    public function testRG67TraitBasDeLaDerniereLigneAffichee(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?q=moet');
+        self::assertSame([self::LVMH], $this->lignes());
+        self::assertSame('0px', $this->traitBasDeLaDerniereLigne(), 'Chargement par le serveur.');
+
+        $this->navigateur->request('GET', '/');
+        self::assertNotSame('0px', $this->script('return getComputedStyle(document.querySelector("tr.ligne:nth-child(2) td")).borderBottomWidth'), 'Une ligne qui n\'est pas la dernière a son trait.');
+        $this->champ()->click();
+        $this->champ()->sendKeys('moet');
+        $this->attendreLignes([self::LVMH]);
+        self::assertSame('0px', $this->traitBasDeLaDerniereLigne(), 'Après une saisie.');
+
+        $this->champ()->sendKeys(WebDriverKeys::ESCAPE);
+        $this->attendreLignes(self::PAR_DEFAUT);
+        self::assertSame('0px', $this->traitBasDeLaDerniereLigne(), 'Après « Effacer la recherche ».');
+    }
+
+    #[TestDox('RG-72 — Le tri est annoncé dans la zone « status » : phrase de chaque sens (« Instrument » et une colonne chiffrée), de « Rétablir l\'ordre par défaut », et phrase répétée annoncée de nouveau (Gain, Rétablir, Gain)')]
+    public function testRG72AnnonceDuTri(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+
+        $this->cliquer('th button[data-colonne=instrument]');
+        $this->attendreAnnonce('Lignes triées par « Instrument », dans l\'ordre alphabétique.');
+        $this->cliquer('th button[data-colonne=instrument]');
+        $this->attendreAnnonce('Lignes triées par « Instrument », dans l\'ordre alphabétique inverse.');
+        $this->cliquer('th button[data-colonne=investi]');
+        $this->attendreAnnonce('Lignes triées par « Total investi », de la plus grande valeur à la plus petite.');
+        $this->cliquer('th button[data-colonne=investi]');
+        $this->attendreAnnonce('Lignes triées par « Total investi », de la plus petite valeur à la plus grande.');
+
+        $this->cliquer('#retablir-ordre');
+        $this->attendreAnnonce('Ordre par défaut rétabli.');
+
+        // Même phrase deux fois : la zone est vidée avant d'être remplie, le lecteur d'écran la lit à chaque fois.
+        $this->script('window.__annonces = []; new MutationObserver(() => window.__annonces.push(document.getElementById("annonce-liste").textContent)).observe(document.getElementById("annonce-liste"), {childList: true, characterData: true, subtree: true});');
+        $phrase = 'Lignes triées par « Gain », de la plus grande valeur à la plus petite.';
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->attendreAnnonce($phrase);
+        $this->cliquer('#retablir-ordre');
+        $this->attendreAnnonce('Ordre par défaut rétabli.');
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->attendreAnnonce($phrase);
+        $annonces = $this->script('return window.__annonces');
+        self::assertIsArray($annonces);
+        self::assertCount(2, array_filter($annonces, static fn (mixed $a): bool => $phrase === $a), 'La phrase est écrite deux fois, la zone ayant été vidée entre les deux.');
+
+        $this->champ()->click();
+        $this->champ()->sendKeys('fr00');
+        $this->attendreAnnonce('3 lignes sur 4');
+    }
+
+    #[TestDox('RG-73 — Le navigateur normalise la saisie comme le serveur (casse, accents, ligatures, « ß », « İ », sigma final) : mêmes lignes affichées en tapant et en chargeant l\'adresse')]
+    public function testRG73NormalisationIdentiqueAuServeur(): void
+    {
+        $this->portefeuilleAccentue();
+        $this->navigateur->request('GET', '/');
+        $champ = $this->champ();
+
+        $saisies = ['MOËT', 'moet', 'É', 'e', 'é e', 'œuvre', 'oeuvre', 'ŒUVRE', 'Æon', 'æon', 'straße', 'STRASSE', 'STRAßE', 'istanbul', 'İSTANBUL', 'ıstanbul', 'οδυσσευς', 'ΟΔΥΣΣΕΥΣ', 'οδυσσευσ', 'ǅ', 'fr0000000003', ' l\'oréal ', 'zzz', ''];
+        foreach ($saisies as $saisie) {
+            $champ->click();
+            $this->script(\sprintf('const c = document.getElementById("recherche-texte"); c.value = %s; c.dispatchEvent(new Event("input", {bubbles: true}));', json_encode($saisie, \JSON_THROW_ON_ERROR)));
+            $dansLeNavigateur = $this->lignes();
+
+            $this->navigateur->request('GET', '/?q='.rawurlencode($saisie));
+            self::assertSame($this->lignes(), $dansLeNavigateur, 'Recherche « '.$saisie.' » : le navigateur et le serveur affichent les mêmes lignes.');
+            $champ = $this->champ();
+        }
+
+        $this->navigateur->request('GET', '/');
+        $this->script('const c = document.getElementById("recherche-texte"); c.value = "moët"; c.dispatchEvent(new Event("input", {bubbles: true}));');
+        self::assertSame([self::LVMH], $this->lignes(), 'Le scénario de RG-73 : « moët » trouve LVMH Moët Hennessy.');
+    }
+
+    #[TestDox('RG-69 / RG-70 / RG-71 / RG-72 / RG-73 / RG-74 / RG-75 / RG-77 — Après chaque tri, inversion et recherche faits dans le navigateur, recharger l\'adresse obtenue donne le même affichage (ordre, lignes, flèche, nombre, boutons, liens, adresses des actions), « — », cases vides, égalités et accents compris')]
+    public function testRechargementDonneLeMemeAffichage(): void
+    {
+        $this->portefeuilleAccentue();
+
+        foreach (['', 'moët'] as $recherche) {
+            $this->navigateur->request('GET', '/');
+            if ('' !== $recherche) {
+                $this->champ()->click();
+                $this->champ()->sendKeys($recherche);
+                $this->controlerMemeAffichage('recherche « '.$recherche.' »');
+            }
+            foreach (['instrument', 'quantite', 'investi', 'percu', 'valeur', 'gain', 'performance'] as $colonne) {
+                foreach (['premier clic', 'second clic'] as $clic) {
+                    $this->cliquer('th button[data-colonne='.$colonne.']');
+                    $this->controlerMemeAffichage('« '.$recherche.' », '.$colonne.', '.$clic);
+                }
+            }
+            $this->cliquer('#retablir-ordre');
+            $this->controlerMemeAffichage('« '.$recherche.' », ordre rétabli');
+        }
+
+        // RG-75 : aucune ligne trouvée pendant un tri, puis « Effacer la recherche ».
+        $this->navigateur->request('GET', '/');
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->champ()->click();
+        $this->champ()->sendKeys('zzz');
+        $this->controlerMemeAffichage('recherche sans résultat pendant un tri');
+        $this->cliquer('#effacer-recherche');
+        $this->controlerMemeAffichage('recherche effacée pendant un tri');
     }
 
     #[TestDox('RG-75 — Échap dans le champ : même effet que « Effacer la recherche », le tri est conservé ; champ vidé à la main : même résultat')]
@@ -109,24 +262,20 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $champ->click();
         $champ->sendKeys('fr00');
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
 
         $this->champ()->sendKeys(WebDriverKeys::ESCAPE);
 
         $this->attendreLignes([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
         self::assertSame('', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertSame('descending', $this->script('return document.querySelector("th[aria-sort]")?.getAttribute("aria-sort")'), 'Le tri est conservé.');
         self::assertSame('recherche-texte', $this->elementActif());
 
         $this->champ()->sendKeys('sanofi');
         $this->attendreLignes([self::SANOFI]);
-        $this->attendreFinDesEnvois();
         $this->champ()->sendKeys(str_repeat(WebDriverKeys::BACKSPACE, 6));
 
         $this->attendreLignes([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
-        self::assertSame(0, $this->script('return document.querySelectorAll("#compte-lignes").length'));
+        self::assertFalse($this->visible('#compte-lignes'));
         self::assertTrue($this->script('return document.getElementById("effacer-recherche").hidden'));
     }
 
@@ -145,7 +294,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->pilote()->switchTo()->activeElement()->sendKeys(WebDriverKeys::ENTER);
 
         $this->attendre(fn (): bool => 'descending' === $this->script('return document.querySelector("th[aria-sort]")?.getAttribute("aria-sort")'), 'Tri par Entrée.');
-        $this->attendreFinDesEnvois();
         self::assertSame([self::LVMH, self::NVIDIA, self::AIR_LIQUIDE, self::SANOFI], $this->lignes());
         self::assertSame('valeur', $this->colonneActive(), 'La sélection clavier reste sur l\'en-tête.');
         self::assertSame('▼', $this->texte('th[aria-sort] .fleche'));
@@ -155,7 +303,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->pilote()->switchTo()->activeElement()->sendKeys(WebDriverKeys::SPACE);
 
         $this->attendre(fn (): bool => 'Gain ▼' === $this->texte('th[aria-sort]'), 'Tri par Espace.');
-        $this->attendreFinDesEnvois();
         self::assertSame([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE], $this->lignes());
         self::assertSame('gain', $this->colonneActive());
         self::assertSame(1, $this->script('return document.querySelectorAll("th[aria-sort]").length'));
@@ -172,14 +319,13 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
         $this->cliquer('th button[data-colonne=gain]');
         $this->attendreLignes([self::LVMH, self::SANOFI, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
         self::assertSame('Rétablir l\'ordre par défaut', $this->texte('#retablir-ordre'));
 
         $this->cliquer('#retablir-ordre');
 
         $this->attendreLignes([self::LVMH, self::AIR_LIQUIDE, self::SANOFI]);
-        $this->attendreFinDesEnvois();
-        self::assertSame(0, $this->script('return document.querySelectorAll("#retablir-ordre, th[aria-sort]").length'));
+        self::assertFalse($this->visible('#retablir-ordre'));
+        self::assertSame(0, $this->script('return document.querySelectorAll("th[aria-sort]").length'));
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
     }
 
@@ -194,9 +340,8 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $champ->click();
         $champ->sendKeys('fr00');
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
 
-        $this->pilote()->navigate()->refresh();
+        $this->recharger();
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
         $this->controlerEtat('fr00', 'descending', 'rechargement');
 
@@ -242,6 +387,41 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->attendreBoiteFermee();
     }
 
+    #[TestDox('RG-77 — Tri et recherche faits dans le navigateur, sans rechargement, puis « Actualiser les cours » ou « Importer » : le serveur les reçoit, la liste garde le même affichage')]
+    public function testRG77ActualisationEtImportApresTriDansLeNavigateur(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+        $this->cliquer('th button[data-colonne=gain]');
+        $this->champ()->click();
+        $this->champ()->sendKeys('fr00');
+        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
+
+        $this->cliquer('button.importer');
+        $this->attendreBoiteOuverte();
+        $action = $this->script('return document.querySelector("#formulaire-import").getAttribute("action")');
+        self::assertIsString($action);
+        self::assertStringContainsString('tri=gain.desc', $action);
+        self::assertStringContainsString('q=fr00', $action);
+        $this->echap();
+        $this->attendreBoiteFermee();
+
+        $this->cliquer('#formulaire-actualisation button');
+
+        $this->attendreMessageDeLaPage('Cours actualisés : 0 sur 3.');
+        $this->attendreFinDesEnvois();
+        self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+        $this->controlerEtat('fr00', 'descending', 'actualisation des cours après un tri dans le navigateur');
+        self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], $this->lignes());
+
+        $this->cliquer('#effacer-recherche');
+        $this->cliquer('#retablir-ordre');
+        $this->attendreLignes(self::PAR_DEFAUT);
+        $this->cliquer('#formulaire-actualisation button');
+        $this->attendre(fn (): bool => str_ends_with($this->navigateur->getCurrentURL(), '/') && 'Cours actualisés : 0 sur 3.' === ($this->messages()[0] ?? null), 'Actualisation sans tri ni recherche.');
+        self::assertSame(self::PAR_DEFAUT, $this->lignes());
+    }
+
     #[TestDox('RG-67 — À 360 px, tri et recherche actifs : champ, « Effacer la recherche », nombre de lignes et « Rétablir l\'ordre par défaut » tiennent dans la largeur, la page ne défile pas, les en-têtes défilent avec le tableau, le nom reste visible')]
     public function testRG67SurTelephone(): void
     {
@@ -281,25 +461,26 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame(0, $resultat['page']);
     }
 
-    #[TestDox('RG-73 (C1) — Entrée dans le champ, JavaScript actif, pendant un tri : la liste est filtrée par Entrée (le délai de saisie est coupé), le tri est conservé, le focus reste dans le champ, aucun paramètre vide dans l\'adresse')]
+    #[TestDox('RG-73 (C1) — Entrée dans le champ, JavaScript actif, pendant un tri : la page n\'est pas rechargée, le nombre de lignes est annoncé tout de suite (le délai de saisie est coupé), le tri est conservé, le focus reste dans le champ, aucun paramètre vide dans l\'adresse')]
     public function testRG73EntreeAvecJavaScript(): void
     {
         $this->portefeuille();
         $this->navigateur->request('GET', '/?tri=gain.desc');
-        $this->script('document.getElementById("liste-lignes").setAttribute("data-liste-delai-value", "600000")');
+        $this->script('window.__marqueur = "intact"; document.getElementById("liste-lignes").setAttribute("data-liste-delai-value", "600000")');
         $champ = $this->champ();
         $champ->click();
         $champ->sendKeys('fr00');
-        self::assertSame(self::PAR_TRI_GAIN, $this->lignes(), 'Le délai est coupé : rien n\'est encore filtré.');
+        self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], $this->lignes(), 'La liste est filtrée dès la saisie.');
+        self::assertNotSame('3 lignes sur 4', $this->texte('#annonce-liste'), 'Le délai est long : rien n\'est encore annoncé.');
 
         $champ->sendKeys(WebDriverKeys::ENTER);
 
-        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
+        $this->attendre(fn (): bool => '3 lignes sur 4' === $this->texte('#annonce-liste'), 'Annonce par la touche Entrée.');
+        self::assertSame('intact', $this->script('return window.__marqueur ?? null'), 'Le formulaire n\'est pas envoyé.');
         self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri par « Gain » est conservé (et non « Instrument »).');
         self::assertSame('recherche-texte', $this->elementActif());
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
-        self::assertStringEndsWith('/?q=fr00&tri=gain.desc', $this->navigateur->getCurrentURL());
+        self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
     }
 
     #[TestDox('RG-73 (C1) — Entrée dans le champ sans JavaScript : le formulaire est soumis par le bouton par défaut, adresse « tri=… & q=… », lignes filtrées, tri conservé')]
@@ -321,6 +502,22 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame('fr00', $this->champ()->getAttribute('value'));
     }
 
+    #[TestDox('RG-69 / RG-72 — Sans JavaScript : un clic sur un en-tête envoie le formulaire, le serveur trie et signale le tri ; lignes écartées par la recherche masquées')]
+    public function testRG69TriSansJavaScript(): void
+    {
+        $this->portefeuille();
+        $this->cdp('Emulation.setScriptExecutionDisabled', ['value' => true]);
+        $this->navigateur->request('GET', '/?q=fr00');
+        self::assertSame([self::LVMH, self::AIR_LIQUIDE, self::SANOFI], $this->lignesSansScript());
+
+        $this->cliquer('th button[data-colonne=gain]');
+
+        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), 'tri=gain.desc'), 'La page n\'a pas été rechargée.');
+        self::assertStringContainsString('q=fr00', $this->navigateur->getCurrentURL());
+        self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], $this->lignesSansScript());
+        self::assertSame('descending', $this->pilote()->findElement(WebDriverBy::cssSelector('th[aria-sort]'))->getAttribute('aria-sort'));
+    }
+
     #[TestDox('RG-71 — Après « Rétablir l\'ordre par défaut » : sélection clavier sur l\'en-tête « Instrument » (non signalé comme trié), sur le champ de recherche si le tableau est masqué ; adresse sans paramètre vide')]
     public function testRG71FocusApresRetablir(): void
     {
@@ -330,7 +527,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->cliquer('#retablir-ordre');
 
         $this->attendreLignes([self::LVMH, self::AIR_LIQUIDE, self::SANOFI]);
-        $this->attendreFinDesEnvois();
         self::assertSame('instrument', $this->colonneActive());
         self::assertSame(0, $this->script('return document.querySelectorAll("th[aria-sort]").length'));
         self::assertStringEndsWith('/?q=fr00', $this->navigateur->getCurrentURL());
@@ -338,9 +534,9 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/?tri=gain.desc&q=airbus');
         $this->cliquer('#retablir-ordre');
 
-        $this->attendre(fn (): bool => 0 === $this->script('return document.querySelectorAll("#retablir-ordre").length'), 'Rétablir a été utilisé.');
-        $this->attendreFinDesEnvois();
+        $this->attendre(fn (): bool => !$this->visible('#retablir-ordre'), 'Rétablir a été utilisé.');
         self::assertSame('recherche-texte', $this->elementActif(), 'Tableau masqué : la sélection passe sur le champ.');
+        self::assertTrue($this->visible('#aucun-resultat'));
         self::assertSame('Aucune ligne ne correspond à votre recherche.', $this->texte('#aucun-resultat'));
     }
 
@@ -353,33 +549,30 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertStringContainsString('Cours indisponible pour NVIDIA Corp. : dernier cours connu du 28/11/2026 conservé.', implode(' ', $messages));
         self::assertSame(0, $this->script('return document.querySelectorAll("#messages [aria-live], #messages [role], #messages[aria-live], #messages[role]").length'), 'Le message n\'est pas une zone annoncée de nouveau.');
 
+        $requetes = $this->requetes();
         $this->champ()->click();
         $this->champ()->sendKeys('nv');
         $this->attendreLignes([self::NVIDIA]);
-        $this->attendreFinDesEnvois();
         self::assertSame($messages, $this->messages(), 'Pendant la recherche.');
 
         $this->cliquer('th button[data-colonne=gain]');
         $this->attendre(fn (): bool => 1 === $this->script('return document.querySelectorAll("th[aria-sort]").length'));
-        $this->attendreFinDesEnvois();
         self::assertSame($messages, $this->messages(), 'Pendant un tri.');
 
         $this->champ()->sendKeys('zzz');
-        $this->attendre(fn (): bool => '' !== $this->texte('#aucun-resultat'), 'Aucun résultat.');
-        $this->attendreFinDesEnvois();
+        $this->attendre(fn (): bool => $this->visible('#aucun-resultat'), 'Aucun résultat.');
         self::assertSame($messages, $this->messages(), 'Sans résultat.');
         self::assertTrue($this->script('return (document.getElementById("messages").compareDocumentPosition(document.getElementById("aucun-resultat")) & Node.DOCUMENT_POSITION_FOLLOWING) > 0'), 'Le message reste au-dessus de « Aucune ligne ne correspond à votre recherche. »');
 
         $this->cliquer('#effacer-recherche');
         $this->attendreLignes([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]);
-        $this->attendreFinDesEnvois();
         self::assertSame($messages, $this->messages(), 'Après « Effacer la recherche ».');
 
         $this->cliquer('#retablir-ordre');
         $this->attendreLignes(self::PAR_DEFAUT);
-        $this->attendreFinDesEnvois();
         self::assertSame($messages, $this->messages(), 'Après « Rétablir l\'ordre par défaut ».');
         $this->attendre(fn (): bool => !str_contains($this->texte('#annonce-liste'), 'Cours'), 'Le message n\'est pas annoncé de nouveau.');
+        self::assertSame($requetes, $this->requetes(), "Aucune requête pendant ces actions : le message n'a jamais été remplacé par le serveur.");
     }
 
     #[TestDox('RG-78 — Le message disparaît au rechargement, par le lien « Lignes » et en ouvrant une ligne puis « Précédent »')]
@@ -389,14 +582,13 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
 
         $this->actualiser();
-        $this->pilote()->navigate()->refresh();
+        $this->recharger();
         $this->attendre(fn (): bool => [] === $this->messages(), 'Rechargement : message encore affiché.');
 
         $this->actualiser();
         $this->champ()->click();
         $this->champ()->sendKeys('nv');
         $this->attendreLignes([self::NVIDIA]);
-        $this->attendreFinDesEnvois();
         $this->cliquer('#menu-lignes');
         $this->attendreLignes(self::PAR_DEFAUT);
         $this->attendreFinDesEnvois();
@@ -406,7 +598,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->champ()->click();
         $this->champ()->sendKeys('nv');
         $this->attendreLignes([self::NVIDIA]);
-        $this->attendreFinDesEnvois();
         $this->cliquer('tr.ligne td.instrument a');
         $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Historique de la ligne.');
         $this->pilote()->navigate()->back();
@@ -427,7 +618,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->champ()->sendKeys('sanofi');
 
         $this->attendreLignes([self::SANOFI]);
-        $this->attendreFinDesEnvois();
         self::assertSame(['Cette ligne n\'existe plus. Consultez la liste des lignes.'], $this->messages());
     }
 
@@ -454,7 +644,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
             self::assertSame($messages, $this->messages(), 'Pendant la recherche, après l\'import.');
             $this->champ()->sendKeys(WebDriverKeys::ESCAPE);
             $this->attendre(fn (): bool => \count($this->lignes()) > 1, 'La recherche n’est pas effacée.');
-            $this->attendreFinDesEnvois();
         }
     }
 
@@ -554,7 +743,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
     }
 
     /**
-     * Lignes affichées, lues dans le DOM (JavaScript de la page coupé).
+     * Lignes affichées (celles que la recherche écarte sont masquées), JavaScript de la page coupé.
      *
      * @return list<string>
      */
@@ -562,8 +751,105 @@ final class TriRechercheListeTest extends NavigateurTestCase
     {
         return array_values(array_map(
             static fn (WebDriverElement $tr): string => (string) $tr->getAttribute('data-isin'),
-            $this->pilote()->findElements(WebDriverBy::cssSelector('tr.ligne')),
+            array_filter($this->pilote()->findElements(WebDriverBy::cssSelector('tr.ligne')), static fn (WebDriverElement $tr): bool => $tr->isDisplayed()),
         ));
+    }
+
+    /**
+     * Tout ce que la page a demandé au réseau depuis son chargement (documents, fetch de Turbo, scripts…).
+     */
+    private function requetes(): mixed
+    {
+        return $this->script('return performance.getEntriesByType("resource").length + performance.getEntriesByType("navigation").length');
+    }
+
+    /**
+     * Rechargement complet de la page : attend que la page remplacée ait disparu.
+     */
+    private function recharger(): void
+    {
+        $this->script('window.__avantRechargement = true');
+        $this->pilote()->navigate()->refresh();
+        $this->attendre(fn (): bool => null === $this->script('return window.__avantRechargement ?? null'), 'La page n\'a pas été rechargée.');
+    }
+
+    /**
+     * L'élément est affiché (ni « hidden », ni masqué par un parent).
+     */
+    private function visible(string $selecteur): bool
+    {
+        return true === $this->script(\sprintf('return document.querySelector(%s)?.checkVisibility() ?? false', json_encode($selecteur, \JSON_THROW_ON_ERROR)));
+    }
+
+    /**
+     * Ce que montre la liste : lignes (toutes, dans l'ordre de la page, avec leur masquage), en-têtes, nombre, boutons, liens et adresses des actions.
+     *
+     * @return array<mixed>
+     */
+    private function affichage(): array
+    {
+        $affichage = $this->script(<<<'JS'
+            const adresse = new URL(window.location.href);
+            const etat = (selecteur) => { const e = document.querySelector(selecteur); return e ? { masque: e.hidden, visible: e.checkVisibility(), texte: e.textContent.replace(/\s+/g, ' ').trim() } : null; };
+            return {
+                adresse: adresse.pathname + adresse.search,
+                lignes: [...document.querySelectorAll('tr.ligne')].map((tr) => tr.dataset.isin + (tr.hidden ? ' (masquée)' : '')),
+                entetes: [...document.querySelectorAll('#lignes thead th')].map((th) => [th.getAttribute('aria-sort'), th.textContent.replace(/\s+/g, ' ').trim(), th.querySelector('button').value, th.querySelector('.fleche')?.getAttribute('aria-hidden') ?? null]),
+                champ: document.getElementById('recherche-texte').value,
+                defaut: [document.querySelector('#recherche button[hidden]').getAttribute('name'), document.querySelector('#recherche button[hidden]').getAttribute('value')],
+                compte: etat('#compte-lignes'),
+                retablir: etat('#retablir-ordre'),
+                retablirLien: document.getElementById('retablir-ordre').getAttribute('href'),
+                effacer: etat('#effacer-recherche'),
+                effacerLien: document.getElementById('effacer-recherche').getAttribute('href'),
+                aucun: etat('#aucun-resultat'),
+                tableau: etat('.tableau-defilant'),
+                etat: etat('.recherche-etat') === null ? null : etat('.recherche-etat').visible,
+                actualisation: document.getElementById('formulaire-actualisation').getAttribute('action'),
+                importer: [...document.querySelectorAll('#ouvrir-import input')].map((i) => i.name + '=' + i.value),
+            };
+            JS);
+        self::assertIsArray($affichage);
+
+        return $affichage;
+    }
+
+    /**
+     * Recharge l'adresse obtenue par le navigateur : le serveur doit afficher exactement la même liste.
+     */
+    private function controlerMemeAffichage(string $contexte): void
+    {
+        $dansLeNavigateur = $this->affichage();
+        $this->recharger();
+
+        self::assertSame($dansLeNavigateur, $this->affichage(), 'Après rechargement, même affichage que dans le navigateur : '.$contexte);
+    }
+
+    /**
+     * Portefeuille de portefeuille() avec trois lignes de plus : noms égaux à la casse et à l'accent près, ligature, tous sans cours (« — »).
+     */
+    private function portefeuilleAccentue(): void
+    {
+        $this->portefeuille();
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'accents.xlsx', new \DateTimeImmutable('2026-01-02 10:00:00'));
+        $em->persist($import);
+        foreach ([['Éco', 'FR0000000001'], ['eco', 'FR0000000002'], ['Œuvre Plus', 'FR0000000003'], ['Straße AG', 'DE0000000004'], ['İstanbul Holding', 'TR0000000005'], ['ΟΔΥΣΣΕΥΣ', 'GR0000000006'], ['L\'Oréal', 'FR0000000007'], ['Æon', 'JP0000000008']] as [$nom, $isin]) {
+            $ligne = F::ligne($nom, $isin);
+            $em->persist($ligne);
+            $em->persist(F::achat($ligne, '2024-02-10', '1', '-100.00', $import));
+        }
+        $em->flush();
+    }
+
+    private function traitBasDeLaDerniereLigne(): mixed
+    {
+        return $this->script('const lignes = [...document.querySelectorAll("tr.ligne:not([hidden])")]; return getComputedStyle(lignes[lignes.length - 1].querySelector("td")).borderBottomWidth');
+    }
+
+    private function attendreAnnonce(string $texte): void
+    {
+        $this->attendre(fn (): bool => $texte === $this->texte('#annonce-liste'), 'Annonce attendue : '.$texte);
     }
 
     private function champ(): WebDriverElement
@@ -576,7 +862,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
      */
     private function lignes(): array
     {
-        $isins = $this->script('return [...document.querySelectorAll("tr.ligne")].map((tr) => tr.dataset.isin)');
+        $isins = $this->script('return [...document.querySelectorAll("tr.ligne:not([hidden])")].map((tr) => tr.dataset.isin)');
 
         return \is_array($isins) ? array_values(array_map(static fn (mixed $i): string => \is_string($i) ? $i : '', $isins)) : [];
     }

@@ -2,6 +2,9 @@
 
 {% block menu_courant %}lignes{% endblock %}
 
+{# Tri et recherche se font dans le navigateur : la page change sans visite, une copie gardée par Turbo serait périmée (RG-77, RG-78). #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
 {% block body %}
     <div class="titre-page">
         <div>
@@ -21,7 +24,7 @@
             {{ form_start(formulaire_actualisation, {attr: {id: 'formulaire-actualisation'}}) }}
                 {{ form_widget(formulaire_actualisation.actualiser) }}
             {{ form_end(formulaire_actualisation) }}
-            {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer principal', parametres: etat.parametres}) }}
+            {{ include('boite/_ouvrir.html.twig', {url: path('import'), libelle: 'Importer', classe: 'importer principal', parametres: etat.parametres, id: 'ouvrir-import'}) }}
         </div>
     </div>
 
@@ -52,75 +55,80 @@
             </div>
         </dl>
 
-        {% set compte = etat.filtreActif and lignes is not empty
-            ? lignes|length ~ (lignes|length > 1 ? ' lignes' : ' ligne') ~ ' sur ' ~ total
+        {# Toutes les lignes sont rendues, dans l'ordre de l'adresse ; celles que la recherche écarte sont masquées. Sans JavaScript, le formulaire GET
+           et les en-têtes recalculent la page ; avec, le contrôleur « liste » trie et filtre ces mêmes lignes dans le navigateur (RG-69 à RG-77). #}
+        {% set visibles = lignes|filter(entree => entree.visible)|length %}
+        {# Nombre de lignes (RG-74) : le modèle sert aussi au contrôleur, qui y remplace {n}. #}
+        {% set compte_un = '1 ligne sur ' ~ total %}
+        {% set compte_plusieurs = '{n} lignes sur ' ~ total %}
+        {% set compte = etat.filtreActif and visibles > 0
+            ? (1 == visibles ? compte_un : compte_plusieurs|replace({'{n}': visibles}))
             : '' %}
         {% set annonce = compte ?: (etat.filtreActif ? 'Aucune ligne ne correspond à votre recherche.' : '') %}
-        <div id="liste-lignes" data-controller="liste" data-liste-annonce-value="{{ annonce }}">
-            <form id="recherche" class="recherche" method="get" action="{{ path('ligne_liste') }}" role="search" data-turbo-action="replace" data-liste-target="formulaire">
+        <div id="liste-lignes" data-controller="liste" data-liste-annonce-value="{{ annonce }}" data-liste-compte-un-value="{{ compte_un }}" data-liste-compte-plusieurs-value="{{ compte_plusieurs }}"
+            data-liste-defaut-value="Ordre par défaut rétabli.">
+            <form id="recherche" class="recherche" method="get" action="{{ path('ligne_liste') }}" role="search" data-liste-target="formulaire" data-action="submit->liste#soumettre">
                 {# Bouton par défaut de la touche Entrée : il garde le tri en cours (sinon le premier en-tête serait « cliqué »). #}
                 <button type="submit"{% if etat.estTrie %} name="tri" value="{{ etat.ordre }}"{% endif %} hidden data-liste-target="defaut">Lancer la recherche</button>
                 <label for="recherche-texte">Rechercher une ligne</label>
                 <div class="recherche-champ">
                     <input id="recherche-texte" type="text" name="q" value="{{ etat.recherche }}" maxlength="100" placeholder="Nom ou code ISIN" autocomplete="off" spellcheck="false" enterkeyhint="search"
                         data-liste-target="champ" data-action="input->liste#saisie keydown->liste#touche">
-                    <a id="effacer-recherche" class="bouton" href="{{ path('ligne_liste', etat.sansRecherche.parametres) }}" data-turbo-action="replace"
+                    <a id="effacer-recherche" class="bouton" href="{{ path('ligne_liste', etat.sansRecherche.parametres) }}"
                         data-liste-target="effacer" data-action="click->liste#effacer"{% if '' == etat.recherche %} hidden{% endif %}>Effacer la recherche</a>
                 </div>
-                {% if compte or etat.estTrie %}
-                    <div class="recherche-etat">
-                        {% if compte %}<p id="compte-lignes" class="compte">{{ compte }}</p>{% endif %}
-                        {% if etat.estTrie %}<a id="retablir-ordre" class="bouton" href="{{ path('ligne_liste', etat.sansTri.parametres) }}" data-turbo-action="replace" data-action="click->liste#retablir">Rétablir l'ordre par défaut</a>{% endif %}
-                    </div>
-                {% endif %}
-                <p id="annonce-liste" class="sr-only" role="status"></p>
+                <div class="recherche-etat" data-liste-target="etat"{% if not compte and not etat.estTrie %} hidden{% endif %}>
+                    <p id="compte-lignes" class="compte" data-liste-target="compte"{% if not compte %} hidden{% endif %}>{{ compte }}</p>
+                    <a id="retablir-ordre" class="bouton" href="{{ path('ligne_liste', etat.sansTri.parametres) }}" data-liste-target="retablir" data-action="click->liste#retablir"{% if not etat.estTrie %} hidden{% endif %}>Rétablir l'ordre par défaut</a>
+                </div>
+                <p id="annonce-liste" class="sr-only" role="status" data-liste-target="annonce"></p>
             </form>
 
-            {% if lignes is empty %}
-                <p id="aucun-resultat" class="vide">Aucune ligne ne correspond à votre recherche.</p>
-            {% else %}
-                <div class="tableau-defilant">
-                    <table id="lignes">
-                        <thead>
-                            <tr>
-                                {% for colonne in colonnes %}
-                                    {% set sens = etat.sensDe(colonne) %}
-                                    <th{% if colonne.estChiffree %} class="nombre"{% endif %}{% if sens %} aria-sort="{{ sens.ariaSort }}"{% endif %}>
-                                        <button type="submit" form="recherche" name="tri" value="{{ etat.ordreSuivant(colonne) }}" data-colonne="{{ colonne.value }}">
-                                            {{- colonne.libelle -}}
-                                            {%- if sens %} <span class="fleche" aria-hidden="true">{{ sens.fleche }}</span>{% endif -%}
-                                        </button>
-                                    </th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for ligne in lignes %}
-                                <tr class="ligne" data-isin="{{ ligne.ligne.isin }}">
-                                    <td class="instrument">
-                                        <a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a>
-                                        <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span></span>
-                                    </td>
-                                    <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
-                                    <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
-                                    <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
-                                    <td class="valeur-actuelle nombre">
-                                        {%- if ligne.estDetenue -%}
-                                            {{ ligne.valeurActuelle|montant|default('—') }}
-                                            {%- if ligne.coursPlusAncienQue(chiffres.dateDerniersCours) %}<small class="cours-ancien">Cours du {{ ligne.coursDu|date('d/m/Y') }}</small>{% endif -%}
-                                        {%- endif -%}
-                                    </td>
-                                    <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
-                                    <td class="performance nombre {{ ligne.performance|tendance }}">
-                                        {{- ligne.performance|pourcentage -}}
-                                        {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
-                                    </td>
-                                </tr>
+            <p id="aucun-resultat" class="vide" data-liste-target="aucun"{% if visibles > 0 %} hidden{% endif %}>Aucune ligne ne correspond à votre recherche.</p>
+            <div class="tableau-defilant" data-liste-target="tableau"{% if 0 == visibles %} hidden{% endif %}>
+                <table id="lignes">
+                    <thead>
+                        <tr>
+                            {% for colonne in colonnes %}
+                                {% set sens = etat.sensDe(colonne) %}
+                                <th{% if colonne.estChiffree %} class="nombre"{% endif %}{% if sens %} aria-sort="{{ sens.ariaSort }}"{% endif %}>
+                                    <button type="submit" form="recherche" name="tri" value="{{ etat.ordreSuivant(colonne) }}" data-colonne="{{ colonne.value }}" data-premier-sens="{{ colonne.premierSens.value }}" data-annonce-asc="{{ colonne.annoncesTri.asc }}" data-annonce-desc="{{ colonne.annoncesTri.desc }}"
+                                        data-liste-target="entete" data-action="click->liste#trier">
+                                        {{- colonne.libelle -}}
+                                        {%- if sens %} <span class="fleche" aria-hidden="true">{{ sens.fleche }}</span>{% endif -%}
+                                    </button>
+                                </th>
                             {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody data-liste-target="corps">
+                        {% for entree in lignes %}
+                            {% set ligne = entree.performance %}
+                            <tr class="ligne" data-isin="{{ ligne.ligne.isin }}"{% if not entree.visible %} hidden{% endif %} data-rang="{{ entree.rang }}" data-recherche="{{ entree.recherche }}"
+                                {%- for tri, position in entree.positions %} data-tri-{{ tri }}="{{ position }}"{% endfor %}>
+                                <td class="instrument">
+                                    <a href="{{ path('ligne_historique', {id: ligne.ligne.id}) }}">{{ ligne.ligne.instrument }}</a>
+                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span></span>
+                                </td>
+                                <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
+                                <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
+                                <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
+                                <td class="valeur-actuelle nombre">
+                                    {%- if ligne.estDetenue -%}
+                                        {{ ligne.valeurActuelle|montant|default('—') }}
+                                        {%- if ligne.coursPlusAncienQue(chiffres.dateDerniersCours) %}<small class="cours-ancien">Cours du {{ ligne.coursDu|date('d/m/Y') }}</small>{% endif -%}
+                                    {%- endif -%}
+                                </td>
+                                <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
+                                <td class="performance nombre {{ ligne.performance|tendance }}">
+                                    {{- ligne.performance|pourcentage -}}
+                                    {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     {% endif %}
 {% endblock %}

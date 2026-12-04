@@ -40,8 +40,8 @@ final class TriFiltreListeTest extends TestFonctionnel
 
         self::assertSame([self::NVIDIA, self::LVMH, self::AIR_LIQUIDE, self::SANOFI], self::ordre($crawler));
         self::assertCount(0, $crawler->filter('th[aria-sort]'));
-        self::assertCount(0, $crawler->filter('#retablir-ordre'));
-        self::assertCount(0, $crawler->filter('#compte-lignes'));
+        self::assertCount(0, $crawler->filter('#retablir-ordre:not([hidden])'));
+        self::assertCount(0, $crawler->filter('#compte-lignes:not([hidden])'));
     }
 
     #[TestDox('RG-71 — « Rétablir l\'ordre par défaut » affiché pendant un tri seulement ; il remet l\'ordre par défaut et conserve la recherche')]
@@ -51,13 +51,13 @@ final class TriFiltreListeTest extends TestFonctionnel
 
         $trie = $this->client->request('GET', '/?tri=investi.desc&q=fr00');
         self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], self::ordre($trie));
-        self::assertCount(1, $trie->filter('#retablir-ordre'));
+        self::assertCount(1, $trie->filter('#retablir-ordre:not([hidden])'));
         self::assertSame("Rétablir l'ordre par défaut", $trie->filter('#retablir-ordre')->text());
 
         $retabli = $this->client->click($trie->filter('#retablir-ordre')->link());
 
         self::assertSame([self::LVMH, self::AIR_LIQUIDE, self::SANOFI], self::ordre($retabli));
-        self::assertCount(0, $retabli->filter('#retablir-ordre'));
+        self::assertCount(0, $retabli->filter('#retablir-ordre:not([hidden])'));
         self::assertSame('fr00', $retabli->filter('#recherche-texte')->attr('value'));
     }
 
@@ -244,6 +244,40 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], self::ordre($crawler));
     }
 
+    #[TestDox('RG-26 / RG-69 / RG-70 / RG-73 — Pour trier et filtrer dans le navigateur : toutes les lignes sont rendues dans l\'ordre de l\'adresse, celles que la recherche écarte masquées, avec leur rang par défaut, leur texte de recherche et leur position dans les quatorze tris')]
+    public function testRG73LignesRenduesPourLeNavigateur(): void
+    {
+        $this->portefeuille();
+
+        $crawler = $this->client->request('GET', '/?tri=gain.desc&q=moet');
+
+        $lignes = $crawler->filter('tr.ligne');
+        self::assertSame([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE], $lignes->each(static fn (Crawler $tr): string => (string) $tr->attr('data-isin')), 'Toutes les lignes, dans l\'ordre du tri.');
+        self::assertSame([true, true, false, true], $lignes->each(static fn (Crawler $tr): bool => null !== $tr->attr('hidden')), 'Seule LVMH reste affichée.');
+        self::assertSame(['3', '0', '1', '2'], $lignes->each(static fn (Crawler $tr): string => (string) $tr->attr('data-rang')), 'Rang dans l\'ordre par défaut (RG-26).');
+        self::assertSame('lvmh moet hennessy louis vuitton se fr0000121014', $crawler->filter('tr.ligne[data-isin="'.self::LVMH.'"]')->attr('data-recherche'));
+
+        foreach (self::COLONNES as $colonne) {
+            foreach (['asc', 'desc'] as $sens) {
+                $triees = self::positions($lignes, $colonne.'-'.$sens);
+                sort($triees);
+                self::assertSame(['0', '1', '2', '3'], $triees, $colonne.'-'.$sens);
+            }
+        }
+        self::assertSame(['0', '1', '2', '3'], self::positions($lignes, 'gain-desc'), 'Gain décroissant : l\'ordre de la page.');
+        self::assertSame('3', self::positions($lignes, 'performance-asc')[3], 'RG-70 : Air Liquide, à « — », reste en dernier dans les deux sens.');
+        self::assertSame('3', self::positions($lignes, 'performance-desc')[3]);
+        self::assertSame('instrument', $crawler->filter('th button[data-premier-sens=asc]')->attr('data-colonne'), 'Premier sens de « Instrument » : de A à Z.');
+        self::assertCount(6, $crawler->filter('th button[data-premier-sens=desc]'));
+        self::assertSame('Lignes triées par « Instrument », dans l\'ordre alphabétique.', $crawler->filter('th button[data-colonne=instrument]')->attr('data-annonce-asc'), 'RG-72');
+        self::assertSame('Lignes triées par « Instrument », dans l\'ordre alphabétique inverse.', $crawler->filter('th button[data-colonne=instrument]')->attr('data-annonce-desc'));
+        self::assertSame('Lignes triées par « Gain », de la plus grande valeur à la plus petite.', $crawler->filter('th button[data-colonne=gain]')->attr('data-annonce-desc'));
+        self::assertSame('Lignes triées par « Gain », de la plus petite valeur à la plus grande.', $crawler->filter('th button[data-colonne=gain]')->attr('data-annonce-asc'));
+        self::assertSame('Ordre par défaut rétabli.', $crawler->filter('#liste-lignes')->attr('data-liste-defaut-value'));
+        self::assertSame('1 ligne sur 4', $crawler->filter('#liste-lignes')->attr('data-liste-compte-un-value'), 'RG-74 : modèle du nombre de lignes, repris par le navigateur.');
+        self::assertSame('{n} lignes sur 4', $crawler->filter('#liste-lignes')->attr('data-liste-compte-plusieurs-value'));
+    }
+
     #[TestDox('RG-74 — « 1 ligne sur 4 », « 2 lignes sur 4 », « 3 lignes sur 4 » ; rien pour un champ vide')]
     public function testRG74NombreDeLignes(): void
     {
@@ -252,8 +286,8 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame('1 ligne sur 4', $this->client->request('GET', '/?q=moet')->filter('#compte-lignes')->text());
         self::assertSame('2 lignes sur 4', $this->client->request('GET', '/?q=SA')->filter('#compte-lignes')->text());
         self::assertSame('3 lignes sur 4', $this->client->request('GET', '/?q=fr00')->filter('#compte-lignes')->text());
-        self::assertCount(0, $this->client->request('GET', '/')->filter('#compte-lignes'));
-        self::assertCount(0, $this->client->request('GET', '/?q=+++')->filter('#compte-lignes'));
+        self::assertCount(0, $this->client->request('GET', '/')->filter('#compte-lignes:not([hidden])'));
+        self::assertCount(0, $this->client->request('GET', '/?q=+++')->filter('#compte-lignes:not([hidden])'));
     }
 
     #[TestDox('RG-74 — Toutes les lignes trouvées : « 4 lignes sur 4 »')]
@@ -282,10 +316,10 @@ final class TriFiltreListeTest extends TestFonctionnel
 
         $crawler = $this->client->request('GET', '/?q=airbus');
 
-        self::assertSame('Aucune ligne ne correspond à votre recherche.', $crawler->filter('#aucun-resultat')->text());
-        self::assertCount(0, $crawler->filter('table'));
-        self::assertCount(0, $crawler->filter('th'));
-        self::assertCount(0, $crawler->filter('#compte-lignes'));
+        self::assertSame('Aucune ligne ne correspond à votre recherche.', $crawler->filter('#aucun-resultat:not([hidden])')->text());
+        self::assertCount(0, $crawler->filter('.tableau-defilant:not([hidden])'));
+        self::assertCount(0, $crawler->filter('tr.ligne:not([hidden])'));
+        self::assertCount(0, $crawler->filter('#compte-lignes:not([hidden])'));
         self::assertCount(1, $crawler->filter('#effacer-recherche:not([hidden])'));
         self::assertCount(5, $crawler->filter('#chiffres-cles .chiffre'));
         self::assertSame('Derniers cours : 01/12/2026', $crawler->filter('#derniers-cours')->text());
@@ -317,7 +351,7 @@ final class TriFiltreListeTest extends TestFonctionnel
 
         self::assertSame('', $efface->filter('#recherche-texte')->attr('value'));
         self::assertSame([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE], self::ordre($efface));
-        self::assertCount(1, $efface->filter('#retablir-ordre'), 'Le tri est conservé.');
+        self::assertCount(1, $efface->filter('#retablir-ordre:not([hidden])'), 'Le tri est conservé.');
     }
 
     // RG-76 — Chiffres clés indépendants de la recherche
@@ -468,7 +502,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertResponseRedirects('/?tri=gain.desc&q=sanofi');
         $apres = $this->client->followRedirect();
         self::assertSame([self::SANOFI], self::ordre($apres));
-        self::assertSame('1 ligne sur 5', $apres->filter('#compte-lignes')->text());
+        self::assertSame('1 ligne sur 5', $apres->filter('#compte-lignes:not([hidden])')->text());
         self::assertCount(1, self::messages($apres));
     }
 
@@ -547,13 +581,23 @@ final class TriFiltreListeTest extends TestFonctionnel
     }
 
     /**
+     * Position de chaque ligne rendue dans un des tris (attribut « data-tri-… »).
+     *
+     * @return list<string>
+     */
+    private static function positions(Crawler $lignes, string $tri): array
+    {
+        return $lignes->each(static fn (Crawler $tr): string => (string) $tr->attr('data-tri-'.$tri));
+    }
+
+    /**
      * Codes ISIN des lignes affichées, dans l'ordre.
      *
      * @return list<string>
      */
     private static function ordre(Crawler $crawler): array
     {
-        return $crawler->filter('tr.ligne')->each(static fn (Crawler $tr): string => (string) $tr->attr('data-isin'));
+        return $crawler->filter('tr.ligne:not([hidden])')->each(static fn (Crawler $tr): string => (string) $tr->attr('data-isin'));
     }
 
     /**
