@@ -27,7 +27,7 @@ final class RechercheLignes
         $mots = array_map(self::normaliser(...), $mots);
 
         return array_values(array_filter($lignes, static function (PerformanceLigne $ligne) use ($mots): bool {
-            $texte = self::normaliser($ligne->ligne->instrument).' '.self::normaliser($ligne->ligne->isin);
+            $texte = self::texte($ligne);
 
             foreach ($mots as $mot) {
                 if (!str_contains($texte, $mot)) {
@@ -39,7 +39,19 @@ final class RechercheLignes
         }));
     }
 
-    private static function normaliser(string $texte): string
+    /**
+     * Texte où les mots sont cherchés : nom et code ISIN normalisés. Le navigateur cherche dans ce même texte (RG-73).
+     */
+    public static function texte(PerformanceLigne $ligne): string
+    {
+        return self::normaliser($ligne->ligne->instrument).' '.self::normaliser($ligne->ligne->isin);
+    }
+
+    /**
+     * Décomposition (NFD), suppression des signes diacritiques, minuscules : le navigateur applique la même normalisation
+     * aux mots saisis (assets/controllers/liste_controller.js).
+     */
+    public static function normaliser(string $texte): string
     {
         return new UnicodeString($texte)
             ->normalize(UnicodeString::NFD)

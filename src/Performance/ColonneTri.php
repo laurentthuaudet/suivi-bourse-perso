@@ -36,6 +36,26 @@ enum ColonneTri: string
     }
 
     /**
+     * RG-72 : phrase annoncée par les lecteurs d'écran après un tri par cette colonne, selon le sens obtenu (clé : valeur de SensTri).
+     *
+     * @return array<string, string>
+     */
+    public function annoncesTri(): array
+    {
+        $debut = 'Lignes triées par « '.$this->libelle().' », ';
+
+        return $this->estChiffree()
+            ? [
+                SensTri::Decroissant->value => $debut.'de la plus grande valeur à la plus petite.',
+                SensTri::Croissant->value => $debut.'de la plus petite valeur à la plus grande.',
+            ]
+            : [
+                SensTri::Croissant->value => $debut."dans l'ordre alphabétique.",
+                SensTri::Decroissant->value => $debut."dans l'ordre alphabétique inverse.",
+            ];
+    }
+
+    /**
      * RG-69 : « Instrument » de A à Z, les colonnes chiffrées de la plus grande valeur à la plus petite.
      */
     public function premierSens(): SensTri

@@ -14,9 +14,8 @@ use App\Form\RatioDivisionType;
 use App\Performance\CalculPerformance;
 use App\Performance\ColonneTri;
 use App\Performance\EtatListe;
+use App\Performance\ListeLignes;
 use App\Performance\Portefeuille;
-use App\Performance\RechercheLignes;
-use App\Performance\TriLignes;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -46,10 +45,9 @@ final class LigneController extends AbstractController
     {
         $etat = EtatListe::depuisRequete($request);
         $toutes = $this->portefeuille->lignes();
-        $triees = null === $etat->colonne ? $toutes : TriLignes::trier($toutes, $etat->colonne, $etat->sens);
 
         return $this->render('ligne/liste.html.twig', [
-            'lignes' => RechercheLignes::filtrer($triees, $etat->mots()),
+            'lignes' => ListeLignes::composer($toutes, $etat),
             'total' => \count($toutes),
             'etat' => $etat,
             'colonnes' => ColonneTri::cases(),

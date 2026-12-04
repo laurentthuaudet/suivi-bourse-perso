@@ -428,7 +428,7 @@ th {
     background: var(--surface);
 }
 
-tbody tr:last-child td {
+tbody tr:nth-last-child(1 of :not([hidden])) td {
     border-bottom: 0;
 }
 
