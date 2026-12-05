@@ -92,6 +92,18 @@ export default class extends Controller {
         this.#annoncerLeTri(bouton.dataset['annonce' + (this.#sens === 'asc' ? 'Asc' : 'Desc')]);
     }
 
+    // « Rétablir » et « Effacer » sont des liens (sans JavaScript) présentés et annoncés comme des boutons : Espace les active aussi,
+    // comme un bouton natif (sans faire défiler la page à l'appui, activation au relâchement).
+    espace(event) {
+        if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+            return;
+        }
+        event.preventDefault();
+        if (event.type === 'keyup') {
+            event.currentTarget.click();
+        }
+    }
+
     // RG-71 : « Rétablir l'ordre par défaut » disparaît ; la sélection clavier passe sur l'en-tête « Instrument ».
     retablir(event) {
         if (!sansModificateur(event)) {
