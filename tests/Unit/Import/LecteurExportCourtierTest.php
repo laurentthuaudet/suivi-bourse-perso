@@ -264,6 +264,23 @@ final class LecteurExportCourtierTest extends TestCase
         new LecteurExportCourtier()->lire(Classeur::operations($lignes));
     }
 
+    #[TestDox('RG-20 — Fichier refusé pour ses 10 001 lignes : il n\'est plus ouvert, on peut le renommer aussitôt (Windows)')]
+    public function testRG20FichierLibereApresLeRefus(): void
+    {
+        $lignes = array_map(static fn (int $i): array => self::achat((string) $i), range(1, 10_000));
+        $chemin = Classeur::operations($lignes);
+
+        try {
+            new LecteurExportCourtier()->lire($chemin);
+            self::fail('Le fichier de 10 001 lignes doit être refusé.');
+        } catch (ImportRefuse) {
+        }
+
+        $renomme = $chemin.'.refuse';
+        self::assertTrue(rename($chemin, $renomme), 'Le fichier refusé est encore ouvert.');
+        self::assertTrue(unlink($renomme));
+    }
+
     /**
      * @return list<mixed>
      */
