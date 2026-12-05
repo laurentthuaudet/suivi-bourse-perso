@@ -190,7 +190,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $annonces = $this->script('return window.__annonces');
         self::assertIsArray($annonces);
         self::assertCount(2, array_filter($annonces, static fn (mixed $a): bool => $phrase === $a), 'La phrase est écrite deux fois, la zone ayant été vidée entre les deux.');
-        $this->assertChaqueEcritureSuiviDUnVidage($annonces);
+        $this->assertChaqueEcriturePrecedeeDUnVidage($annonces);
 
         // Exactement la même phrase deux fois de suite (Entrée dans le champ) : sans vidage, le texte ne changerait pas.
         $this->champ()->click();
@@ -206,7 +206,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
     /**
      * Chaque texte écrit dans la zone annoncée (observé par MutationObserver) est précédé d'une écriture vide : la phrase est lue à chaque fois.
      */
-    private function assertChaqueEcritureSuiviDUnVidage(mixed $annonces): void
+    private function assertChaqueEcriturePrecedeeDUnVidage(mixed $annonces): void
     {
         self::assertIsArray($annonces);
         foreach ($annonces as $i => $texte) {
@@ -524,6 +524,66 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri de l\'adresse est conservé.');
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+    }
+
+    #[TestDox('RG-73 / RG-75 (R2) — Recherche venue de l\'adresse, effacée avant la connexion du contrôleur : à la connexion, toutes les lignes sont affichées, « Effacer la recherche » est masqué et « q » disparaît de l\'adresse')]
+    public function testRG73RechercheDeLAdresseEffaceeAvantLaConnexion(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?q=fr00');
+        $this->script('document.getElementById("liste-lignes").removeAttribute("data-controller")');
+        $champ = $this->champ();
+        $champ->click();
+
+        $champ->sendKeys(str_repeat(WebDriverKeys::BACKSPACE, 4));
+
+        self::assertSame('', $this->script('return document.getElementById("recherche-texte").value'));
+        $this->script('document.getElementById("liste-lignes").setAttribute("data-controller", "liste")');
+
+        $this->attendreLignes(self::PAR_DEFAUT);
+        $this->attendre(fn (): bool => true === $this->script('return document.getElementById("effacer-recherche").hidden'), '« Effacer la recherche » est encore affiché.');
+        self::assertFalse($this->visible('#compte-lignes'));
+        self::assertStringEndsWith('/', $this->navigateur->getCurrentURL());
+        self::assertStringNotContainsString('q=', $this->navigateur->getCurrentURL());
+    }
+
+    #[DataProvider('boutonsDeLaListe')]
+    #[TestDox('RG-71 / RG-75 (C9) — « Rétablir l\'ordre par défaut » et « Effacer la recherche » se comportent comme des boutons : Tab les atteint, Entrée et Espace les activent, sans faire défiler la page')]
+    public function testRG71RG75BoutonsAuClavier(string $adresse, string $bouton, string $touche, string $attendu): void
+    {
+        $this->portefeuille();
+        $this->ecran(900, 250);
+        $this->navigateur->request('GET', $adresse);
+        $this->champ()->click();
+        $this->pilote()->switchTo()->activeElement()->sendKeys(WebDriverKeys::TAB);
+        self::assertSame(substr($bouton, 1), $this->elementActif(), 'Tab atteint le bouton.');
+        $defilement = $this->script('return window.scrollY');
+
+        $this->pilote()->switchTo()->activeElement()->sendKeys('Space' === $touche ? WebDriverKeys::SPACE : WebDriverKeys::ENTER);
+
+        if ('#retablir-ordre' === $bouton) {
+            $this->attendreLignes(self::PAR_DEFAUT);
+            self::assertSame('instrument', $this->colonneActive(), 'RG-71 : la sélection passe sur l\'en-tête « Instrument ».');
+            self::assertSame($attendu, $this->script('return window.location.pathname + window.location.search'));
+        } else {
+            $this->attendreLignes([self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]);
+            self::assertSame('recherche-texte', $this->elementActif());
+            self::assertSame('', $this->script('return document.getElementById("recherche-texte").value'));
+            self::assertSame($attendu, $this->script('return window.location.pathname + window.location.search'));
+        }
+        self::assertSame($defilement, $this->script('return window.scrollY'), 'La page ne défile pas.');
+        self::assertSame('button', $this->script('return document.getElementById("'.substr($bouton, 1).'").getAttribute("role")'), 'Annoncé comme un bouton.');
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string, string}>
+     */
+    public static function boutonsDeLaListe(): iterable
+    {
+        yield 'Rétablir, Entrée' => ['/?tri=gain.desc', '#retablir-ordre', 'Enter', '/'];
+        yield 'Rétablir, Espace' => ['/?tri=gain.desc', '#retablir-ordre', 'Space', '/'];
+        yield 'Effacer, Entrée' => ['/?tri=gain.desc&q=fr00', '#effacer-recherche', 'Enter', '/?tri=gain.desc'];
+        yield 'Effacer, Espace' => ['/?tri=gain.desc&q=fr00', '#effacer-recherche', 'Space', '/?tri=gain.desc'];
     }
 
     #[TestDox('RG-73 (C1) — Entrée dans le champ sans JavaScript : le formulaire est soumis par le bouton par défaut, adresse « tri=… & q=… », lignes filtrées, tri conservé')]

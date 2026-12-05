@@ -83,6 +83,10 @@ final class LecteurExportCourtier
             throw ImportRefuse::fichierNonReconnu($erreur);
         } finally {
             $lecteur->close();
+            // Une lecture interrompue (RG-20) laisse le flux de la feuille ouvert tant qu'OpenSpout n'est pas libéré,
+            // ce qui bloque le fichier sous Windows : close() ne le ferme pas, il faut libérer le lecteur et ses cycles.
+            unset($lecteur);
+            gc_collect_cycles();
         }
     }
 
