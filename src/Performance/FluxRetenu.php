@@ -26,7 +26,7 @@ final readonly class FluxRetenu
      * Flux des opérations (sans les divisions) par date, puis achats et transferts entrants, ventes, dividendes ; à rang égal, ordre d'entrée ;
      * « Valeur actuelle » à la fin pour une ligne détenue.
      *
-     * @param list<Operation> $operations
+     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
      *
      * @return list<self>
      */

@@ -10,9 +10,15 @@ import * as Turbo from '@hotwired/turbo';
  * - « Fermer », Échap et un clic hors du panneau reviennent à l'entrée précédente (history.back) si elle a été poussée, sinon l'adresse
  *   est remplacée par celle de la liste ; « Précédent » ferme le panneau. Tant que le panneau est ouvert, Turbo n'écoute plus « popstate » :
  *   il rechargerait la liste en revenant à son entrée, et le message d'action de la liste (RG-78, RG-79) serait perdu.
+ * - exclusion et réintégration d'une opération (RG-93, RG-94) : le formulaire de la colonne « Calcul » (data-panneau-ecriture) remplace la page
+ *   par le panneau à jour ; la sélection clavier va sur le bouton marqué data-panneau-focus, et une panne ou une erreur interne de l'envoi
+ *   affiche son message dans le panneau resté ouvert.
+ *   La page est remplacée par Turbo, qui la fait défiler en haut : la position de la liste est gardée en sessionStorage à l'envoi et rétablie
+ *   à l'arrivée ; le message d'action est recopié, après l'ouverture, dans une région d'annonce vide (une région insérée remplie n'est pas lue).
  * Sans <dialog> ou sans JavaScript, l'attribut data-secours laisse le panneau affiché comme une page (RG-82).
  */
 const CLE_POUSSE = 'panneau-pousse';
+const CLE_DEFILEMENT = 'panneau-defilement';
 const ADRESSE_PANNEAU = /^\/ligne\/(\d+)$/;
 
 // Turbo n'écoute plus « popstate » (voir plus haut) : l'état doit survivre à un remplacement de page, donc le contrôleur.
@@ -25,9 +31,11 @@ export default class extends Controller {
         ouvert: Boolean,
         injoignable: String,
         erreur: String,
+        injoignableEcriture: String,
+        erreurEcriture: String,
     };
 
-    static targets = ['message', 'fermer'];
+    static targets = ['message', 'fermer', 'annonce'];
 
     #ecouteurs = [];
     #adresse = null;
@@ -46,6 +54,7 @@ export default class extends Controller {
             return;
         }
 
+        this.#ecouter(document, 'submit', (event) => this.#envoiEnCours(event), true);
         this.#ecouter(document, 'turbo:frame-render', (event) => this.#cadreRendu(event));
         this.#ecouter(document, 'turbo:before-fetch-response', (event) => this.#reponseRecue(event));
         this.#ecouter(document, 'turbo:fetch-request-error', (event) => this.#requeteEnErreur(event));
@@ -67,7 +76,9 @@ export default class extends Controller {
         if (this.ouvertValue) {
             this.#ligne = ADRESSE_PANNEAU.exec(window.location.pathname)?.[1] ?? null;
             this.#ouvrirLeDialogue();
-            this.fermerTarget.focus({ preventScroll: true });
+            this.#donnerLaSelection();
+            this.#restaurerLeDefilement();
+            this.#annoncer();
         } else {
             // Page sans panneau ouvert (liste, ou liste qui remplace la page ouverte, RG-37) : Turbo doit de nouveau écouter « popstate ».
             this.#reprendreLHistorique();
@@ -157,7 +168,46 @@ export default class extends Controller {
             }
             this.#aPousser = false;
         }
-        this.fermerTarget.focus({ preventScroll: true });
+        this.#donnerLaSelection();
+    }
+
+    // Sélection initiale : le bouton de l'opération qui vient d'être exclue ou réintégrée (RG-93, RG-94), sinon « Fermer ».
+    #donnerLaSelection() {
+        (this.#cadre?.querySelector('[data-panneau-focus]') ?? this.element.querySelector('[data-panneau-focus]') ?? this.fermerTarget).focus({ preventScroll: true });
+    }
+
+    // Exclusion ou réintégration : la position de la liste derrière le panneau est retenue avant le remplacement de la page.
+    #envoiEnCours(event) {
+        if (this.#deLEcriture(event.target)) {
+            sessionStorage.setItem(CLE_DEFILEMENT, String(window.scrollY));
+        }
+    }
+
+    // Turbo fait défiler la page en haut une fois la visite rendue : la position est rétablie à la fin de la visite.
+    #restaurerLeDefilement() {
+        const position = sessionStorage.getItem(CLE_DEFILEMENT);
+        sessionStorage.removeItem(CLE_DEFILEMENT);
+        if (null === position) {
+            return;
+        }
+        const retablir = () => window.scrollTo(0, Number(position));
+        retablir();
+        document.addEventListener('turbo:load', retablir, { once: true });
+    }
+
+    // Le message d'action du panneau est lu par les lecteurs d'écran : copié après l'ouverture dans la région d'annonce, vide jusque-là.
+    #annoncer() {
+        const message = this.element.querySelector('#messages-panneau p');
+        if (!this.hasAnnonceTarget || !message) {
+            return;
+        }
+        setTimeout(() => {
+            this.annonceTarget.textContent = message.textContent.trim();
+        }, 100);
+    }
+
+    #deLEcriture(element) {
+        return element instanceof HTMLFormElement && element.hasAttribute('data-panneau-ecriture') && this.element.contains(element);
     }
 
     // Ligne supprimée (RG-37) : la réponse est la liste avec son message, sans cadre ; elle est affichée telle quelle.
@@ -172,6 +222,12 @@ export default class extends Controller {
 
     // Erreur interne à l'ouverture (RG-79) : le panneau s'ouvre avec le message, « Fermer » reste utilisable.
     #reponseRecue(event) {
+        if (this.#deLEcriture(event.target) && event.detail.fetchResponse.serverError) {
+            event.preventDefault();
+            this.#afficherUneErreur(this.erreurEcritureValue);
+
+            return;
+        }
         if (!this.#deLeCadre(event.target)) {
             return;
         }
@@ -182,7 +238,10 @@ export default class extends Controller {
     }
 
     #requeteEnErreur(event) {
-        if (this.#deLeCadre(event.target)) {
+        if (this.#deLEcriture(event.target)) {
+            event.preventDefault();
+            this.#afficherUneErreur(this.injoignableEcritureValue);
+        } else if (this.#deLeCadre(event.target)) {
             event.preventDefault();
             this.#afficherUneErreur(this.injoignableValue);
         }

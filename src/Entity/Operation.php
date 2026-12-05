@@ -42,6 +42,12 @@ class Operation
     #[ORM\Column(type: Types::DECIMAL, precision: 18, scale: 6, nullable: true)]
     private ?string $ratioDivision = null;
 
+    /**
+     * Exclue du calcul (RG-93) : écrite par OperationRepository::definirExclusion(), jamais par l'entité.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    public private(set) bool $exclueDuCalcul = false;
+
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false)]

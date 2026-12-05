@@ -24,7 +24,7 @@ final readonly class QuantiteDetenue
      * Achats et transferts entrants moins ventes ; une division multiplie par son ratio la quantité détenue
      * avant sa date (les opérations du jour même ne sont pas multipliées) ; une division sans ratio est ignorée.
      *
-     * @param list<Operation> $operations
+     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
      */
     public static function calculer(array $operations): self
     {

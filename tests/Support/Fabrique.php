@@ -74,6 +74,16 @@ final class Fabrique
         return $division;
     }
 
+    /**
+     * Marque l'opération exclue du calcul (RG-93) ; en base, seule OperationRepository::definirExclusion() écrit cet état.
+     */
+    public static function exclue(Operation $operation, bool $exclue = true): Operation
+    {
+        new \ReflectionProperty(Operation::class, 'exclueDuCalcul')->setValue($operation, $exclue);
+
+        return $operation;
+    }
+
     public static function operation(Ligne $ligne, TypeOperation $type, string $date, ?string $quantite, ?string $montant, ?Import $import = null): Operation
     {
         return new Operation(

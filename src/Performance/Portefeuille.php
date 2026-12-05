@@ -12,6 +12,8 @@ use Symfony\Component\Clock\ClockInterface;
 
 /**
  * Charge les lignes et leurs opérations (deux requêtes, D9) et en déduit leur performance.
+ *
+ * Seul point d'entrée des calculs : les opérations y passent par OperationsLigne, qui écarte les opérations exclues (RG-95).
  */
 final readonly class Portefeuille
 {
@@ -35,7 +37,7 @@ final readonly class Portefeuille
         }
 
         $performances = array_map(
-            static fn (Ligne $ligne): PerformanceLigne => CalculPerformance::ligne($ligne, $operationsParLigne[spl_object_id($ligne)] ?? []),
+            static fn (Ligne $ligne): PerformanceLigne => CalculPerformance::ligne($ligne, OperationsLigne::depuis($operationsParLigne[spl_object_id($ligne)] ?? [])),
             $this->lignes->toutes(),
         );
 
@@ -58,17 +60,17 @@ final readonly class Portefeuille
      */
     public function panneau(Ligne $ligne): PanneauLigne
     {
-        $operations = $this->operations->deLaLigne($ligne);
+        $operations = OperationsLigne::depuis($this->operations->deLaLigne($ligne));
         $performance = CalculPerformance::ligne($ligne, $operations);
         $devise = $ligne->coursDevise();
         $valeurDevise = null === $devise || 'EUR' === $devise ? null : $ligne->coursDeviseValeur();
 
         return new PanneauLigne(
             performance: $performance,
-            elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations),
-            periodes: PeriodesDetention::calculer($operations),
+            elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations->toutes),
+            periodes: PeriodesDetention::calculer($operations->retenues),
             aujourdhui: $this->horloge->now()->setTimezone(new \DateTimeZone('Europe/Paris')),
-            flux: FluxRetenu::depuis($operations, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
+            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,

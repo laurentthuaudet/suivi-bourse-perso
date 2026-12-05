@@ -1,6 +1,6 @@
 {#
     Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
-    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe).
+    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaire_exclusion (FormView), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
 #}
 {% set performance = panneau.performance %}
 {% set ligne = performance.ligne %}
@@ -74,22 +74,26 @@
 
     <section id="flux-retenus" aria-labelledby="titre-flux">
         <h3 id="titre-flux">Flux retenus pour le calcul</h3>
-        <div class="tableau-defilant">
-            <table id="flux">
-                <thead class="sr-only">
-                    <tr><th>Date</th><th>Flux</th><th class="nombre">Montant</th></tr>
-                </thead>
-                <tbody>
-                    {% for flux in panneau.flux %}
-                        <tr class="flux">
-                            <td class="date">{{ flux.date ? flux.date|date('d/m/Y') : '' }}</td>
-                            <td class="libelle">{{ flux.libelle }}</td>
-                            <td class="montant nombre {{ flux.montant|tendance }}">{{ flux.montant is not null ? flux.montant|montant : '—' }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        {% if panneau.flux %}
+            <div class="tableau-defilant">
+                <table id="flux">
+                    <thead class="sr-only">
+                        <tr><th>Date</th><th>Flux</th><th class="nombre">Montant</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for flux in panneau.flux %}
+                            <tr class="flux">
+                                <td class="date">{{ flux.date ? flux.date|date('d/m/Y') : '' }}</td>
+                                <td class="libelle">{{ flux.libelle }}</td>
+                                <td class="montant nombre {{ flux.montant|tendance }}">{{ flux.montant is not null ? flux.montant|montant : '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="vide-section">Aucun flux retenu pour le calcul.</p>
+        {% endif %}
     </section>
 
     <section id="operations" aria-labelledby="titre-operations">
@@ -103,11 +107,12 @@
                         <th class="nombre">Quantité</th>
                         <th class="nombre">Cours</th>
                         <th class="nombre">Montant</th>
+                        <th>Calcul</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for element in panneau.elements %}
-                        <tr class="element">
+                        <tr class="element{% if element.operation.exclueDuCalcul %} exclue{% endif %}">
                             <td class="date">{{ element.date|date('d/m/Y') }}</td>
                             <td class="type">
                                 <span class="libelle">{{ element.libelle }}</span>
@@ -117,7 +122,16 @@
                             </td>
                             <td class="quantite nombre">{{ element.quantite|nombre }}</td>
                             <td class="cours nombre">{% if element.cours %}{{ element.cours|nombre(2) }} {{ element.devise }}{% endif %}</td>
-                            <td class="montant nombre {{ element.montant|tendance }}">{{ element.montant|montant }}</td>
+                            <td class="montant nombre {{ element.operation.exclueDuCalcul ? '' : element.montant|tendance }}">{{ element.montant|montant }}</td>
+                            <td class="calcul">
+                                {% set exclue = element.operation.exclueDuCalcul %}
+                                {% set intitule = element.operation.type.libelle ~ ' du ' ~ element.date|date('d/m/Y') %}
+                                {% if exclue %}<span class="mention-exclue">Exclue du calcul</span>{% endif %}
+                                {{ form_start(formulaire_exclusion, {action: path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: element.operation.id}|merge(etat.parametres)), attr: {'data-turbo-action': 'replace', 'data-panneau-ecriture': ''}}) }}
+                                    <input type="hidden" name="{{ formulaire_exclusion._token.vars.full_name }}" value="{{ formulaire_exclusion._token.vars.value }}">
+                                    <button type="submit" class="{{ exclue ? 'reintegrer' : 'exclure' }}" aria-label="{{ exclue ? 'Réintégrer' : 'Exclure' }} : {{ intitule }}"{% if focus == element.operation.id %} data-panneau-focus{% endif %}>{{ exclue ? 'Réintégrer' : 'Exclure' }}</button>
+                                {{ form_end(formulaire_exclusion, {render_rest: false}) }}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>

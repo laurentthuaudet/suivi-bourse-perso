@@ -702,6 +702,16 @@ td.type .libelle {
     margin-right: .5rem;
 }
 
+/* Colonne « Calcul » des opérations importées (RG-93, RG-94, RG-96) : pas d'opacité réduite, le contraste reste celui du texte courant. */
+td.calcul form {
+    display: inline;
+}
+
+td.calcul .mention-exclue {
+    margin-right: .5rem;
+    font-style: italic;
+}
+
 /* Messages */
 .message {
     padding: .6rem .9rem;

@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Performance;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Performance\CalculPerformance;
+use App\Performance\OperationsLigne;
 use App\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +30,7 @@ final class ChiffresClesTest extends TestCase
     {
         $ligne = F::ligne('Ligne', 'FR0000000001', $cours, null === $cours ? null : '2026-12-01');
 
-        $performance = CalculPerformance::ligne($ligne, array_map(static fn (callable $o): Operation => $o($ligne), $operations));
+        $performance = CalculPerformance::ligne($ligne, OperationsLigne::depuis(array_map(static fn (callable $o): Operation => $o($ligne), $operations)));
 
         self::assertSame($attendu, $performance->gain?->round(2)->value);
     }
@@ -130,11 +131,11 @@ final class ChiffresClesTest extends TestCase
     public function testRG15RG27RG60SoldeeAvecDivisionSansRatio(): void
     {
         $ligne = F::ligne('Soldée', 'FR0000000020');
-        $soldeeSansRatio = CalculPerformance::ligne($ligne, [
+        $soldeeSansRatio = CalculPerformance::ligne($ligne, OperationsLigne::depuis([
             F::achat($ligne, '2025-01-01', '2', '-1000'),
             F::division($ligne, '2025-06-01', null),
             F::vente($ligne, '2026-01-01', '2', '1200'),
-        ]);
+        ]));
 
         $total = CalculPerformance::portefeuille([$soldeeSansRatio, self::soldee('FR0000000021')]);
 
@@ -214,9 +215,9 @@ final class ChiffresClesTest extends TestCase
     {
         $ligne = F::ligne('Sans performance', 'FR0000000030');
 
-        return CalculPerformance::ligne($ligne, '10.00' === $gain
+        return CalculPerformance::ligne($ligne, OperationsLigne::depuis('10.00' === $gain
             ? [F::dividende($ligne, '2025-01-01', '10'), F::achat($ligne, '2025-02-01', '1', '0'), F::vente($ligne, '2025-03-01', '1', '0')]
-            : [F::dividende($ligne, '2023-01-01', '100'), F::achat($ligne, '2024-01-01', '1', '-300'), F::vente($ligne, '2025-01-01', '1', '250')]);
+            : [F::dividende($ligne, '2023-01-01', '100'), F::achat($ligne, '2024-01-01', '1', '-300'), F::vente($ligne, '2025-01-01', '1', '250')]));
     }
 
     // RG-63 / RG-64 — Date des derniers cours et signalement
@@ -227,7 +228,7 @@ final class ChiffresClesTest extends TestCase
         $recente = self::detenueAuCours('2026-12-01', 'FR0000000011');
         $ancienne = self::detenueAuCours('2026-11-28', 'FR0000000012');
         $ligne = F::ligne('Division', 'FR0000000013', '10', '2026-12-02');
-        $sansRatio = CalculPerformance::ligne($ligne, [F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]);
+        $sansRatio = CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]));
         $soldeeRecente = self::soldee('FR0000000014', coursDate: '2026-12-05');
 
         self::assertSame('2026-12-01', CalculPerformance::portefeuille([$ancienne, $recente, $soldeeRecente])->dateDerniersCours?->format('Y-m-d'));
@@ -261,12 +262,12 @@ final class ChiffresClesTest extends TestCase
         self::assertFalse($ancien->coursPlusAncienQue(null));
 
         $ligne = F::ligne('Division', 'FR0000000015', '10', '2026-11-30');
-        $sansRatio = CalculPerformance::ligne($ligne, [F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]);
+        $sansRatio = CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]));
         self::assertTrue($sansRatio->coursPlusAncienQue($date));
         self::assertNull($sansRatio->valeurActuelle);
 
         $ligne = F::ligne('Achat récent', 'FR0000000016', '10', '2026-11-30');
-        $apresCours = CalculPerformance::ligne($ligne, [F::achat($ligne, '2026-12-01', '1', '-10')]);
+        $apresCours = CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2026-12-01', '1', '-10')]));
         self::assertSame('2026-12-01', $apresCours->dateValeurActuelle?->format('Y-m-d'));
         self::assertSame('2026-11-30', $apresCours->coursDu?->format('Y-m-d'));
         self::assertTrue($apresCours->coursPlusAncienQue($date));
@@ -282,7 +283,7 @@ final class ChiffresClesTest extends TestCase
         self::assertNull(self::soldee('FR0000000014', coursDate: '2026-11-01')->dernierCours());
 
         $ligne = F::ligne('Division', 'FR0000000015', '12.3456', '2026-11-30');
-        $sansRatio = CalculPerformance::ligne($ligne, [F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]);
+        $sansRatio = CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2026-01-01', '1', '-10'), F::division($ligne, '2026-02-01', null)]));
         self::assertSame(0, $sansRatio->dernierCours()?->compare('12.3456'));
     }
 
@@ -290,20 +291,20 @@ final class ChiffresClesTest extends TestCase
     {
         $ligne = F::ligne($instrument, $isin, null === $coursDate ? null : '50', $coursDate);
 
-        return CalculPerformance::ligne($ligne, [F::achat($ligne, '2025-01-01', '1', '-1000'), F::vente($ligne, '2026-01-01', '1', $vente)]);
+        return CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2025-01-01', '1', '-1000'), F::vente($ligne, '2026-01-01', '1', $vente)]));
     }
 
     private static function detenue(?string $cours, string $montantAchat, string $isin, string $instrument = 'Détenue fictive', string $quantite = '1'): PerformanceLigne
     {
         $ligne = F::ligne($instrument, $isin, $cours, null === $cours ? null : '2026-12-01');
 
-        return CalculPerformance::ligne($ligne, [F::achat($ligne, '2025-01-01', $quantite, $montantAchat)]);
+        return CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2025-01-01', $quantite, $montantAchat)]));
     }
 
     private static function detenueAuCours(string $date, string $isin): PerformanceLigne
     {
         $ligne = F::ligne('Détenue au '.$date, $isin, '100', $date);
 
-        return CalculPerformance::ligne($ligne, [F::achat($ligne, '2025-01-01', '1', '-90')]);
+        return CalculPerformance::ligne($ligne, OperationsLigne::depuis([F::achat($ligne, '2025-01-01', '1', '-90')]));
     }
 }

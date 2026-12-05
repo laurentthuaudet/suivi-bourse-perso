@@ -6,7 +6,6 @@ namespace App\Performance;
 
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
-use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use BcMath\Number;
 
@@ -18,17 +17,17 @@ final class CalculPerformance
     private const int JOURS_PAR_AN = 365;
 
     /**
-     * @param list<Operation> $operations opérations de la ligne
+     * Calcul sur les seules opérations retenues (RG-95) : une opération exclue est ignorée comme si elle n'avait pas été importée.
      */
-    public static function ligne(Ligne $ligne, array $operations): PerformanceLigne
+    public static function ligne(Ligne $ligne, OperationsLigne $operations): PerformanceLigne
     {
-        $quantite = QuantiteDetenue::calculer($operations);
+        $quantite = QuantiteDetenue::calculer($operations->retenues);
         $detenue = $quantite->quantite->compare(0) > 0;
 
         $totalInvesti = new Number(0);
         $totalPercu = new Number(0);
         $flux = [];
-        foreach ($operations as $operation) {
+        foreach ($operations->retenues as $operation) {
             $montant = $operation->montantEur();
             if (!$operation->type->estUnFlux() || null === $montant) {
                 continue;
@@ -63,6 +62,7 @@ final class CalculPerformance
             moinsDUnAn: null !== $performance && self::moinsDUnAn($flux),
             gain: self::gain($detenue, $quantite->divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
             flux: $flux,
+            nombreExclues: $operations->nombreExclues,
         );
     }
 

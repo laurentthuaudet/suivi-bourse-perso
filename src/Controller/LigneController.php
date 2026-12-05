@@ -10,17 +10,21 @@ use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Form\ActualiserCoursType;
 use App\Form\ErreursFormulaire;
+use App\Form\ExclusionOperationType;
+use App\Form\PageExpiree;
 use App\Form\RatioDivisionType;
 use App\Performance\CalculPerformance;
 use App\Performance\ColonneTri;
 use App\Performance\EtatListe;
 use App\Performance\ListeLignes;
 use App\Performance\Portefeuille;
+use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -28,6 +32,10 @@ use Symfony\Component\Routing\Attribute\Route;
 final class LigneController extends AbstractController
 {
     public const string LIGNE_SUPPRIMEE = 'Cette ligne n\'existe plus. Consultez la liste des lignes.';
+    public const string OPERATION_SUPPRIMEE = 'Cette opération n\'existe plus. Rien n\'a été modifié.';
+    public const string OPERATION_EXCLUE = 'Opération exclue du calcul.';
+    public const string OPERATION_REINTEGREE = 'Opération réintégrée dans le calcul.';
+    private const string FOCUS_OPERATION = 'focus_operation';
     public const string DIVISION_SUPPRIMEE = 'Cette division d\'actions n\'existe plus. Aucun ratio n\'a été enregistré.';
 
     public function __construct(
@@ -107,6 +115,34 @@ final class LigneController extends AbstractController
     }
 
     /**
+     * Bouton « Exclure » d'une opération (RG-93).
+     */
+    #[Route('/ligne/{id}/operation/{operation}/exclusion', name: 'ligne_operation_exclure', methods: ['POST'], requirements: ['id' => '\d+', 'operation' => '\d+'])]
+    public function exclure(
+        ?Ligne $ligne,
+        #[MapEntity(id: 'operation')]
+        ?Operation $operation,
+        Request $request,
+        OperationRepository $operations,
+    ): Response {
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, true);
+    }
+
+    /**
+     * Bouton « Réintégrer » d'une opération exclue (RG-94).
+     */
+    #[Route('/ligne/{id}/operation/{operation}/reintegration', name: 'ligne_operation_reintegrer', methods: ['POST'], requirements: ['id' => '\d+', 'operation' => '\d+'])]
+    public function reintegrer(
+        ?Ligne $ligne,
+        #[MapEntity(id: 'operation')]
+        ?Operation $operation,
+        Request $request,
+        OperationRepository $operations,
+    ): Response {
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, false);
+    }
+
+    /**
      * Page restée ouverte sur une ligne supprimée avec son import (RG-37).
      */
     private function ligneSupprimee(): Response
@@ -114,6 +150,48 @@ final class LigneController extends AbstractController
         $this->addFlash('erreur', self::LIGNE_SUPPRIMEE);
 
         return $this->redirectToRoute('ligne_liste');
+    }
+
+    /**
+     * Fixe l'état d'exclusion d'une opération (RG-93, RG-94) et revient au panneau à jour. Ordre des contrôles : ligne absente (RG-37),
+     * opération absente (RG-98), opération d'une autre ligne (404), jeton invalide (page expirée), puis écriture.
+     */
+    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, bool $exclue): Response
+    {
+        if (null === $ligne) {
+            return $this->ligneSupprimee();
+        }
+
+        $retour = fn (): Response => $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + EtatListe::depuisRequete($request)->parametres());
+
+        if (null === $operation) {
+            $this->addFlash('erreur', self::OPERATION_SUPPRIMEE);
+
+            return $retour();
+        }
+
+        if ($operation->ligne !== $ligne) {
+            throw $this->createNotFoundException();
+        }
+
+        $formulaire = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class);
+        $formulaire->handleRequest($request);
+        if (!$formulaire->isSubmitted() || !$formulaire->isValid()) {
+            $this->addFlash('erreur', PageExpiree::MESSAGE);
+
+            return $retour();
+        }
+
+        if (!$operations->definirExclusion($operation, $exclue)) {
+            $this->addFlash('erreur', self::OPERATION_SUPPRIMEE);
+
+            return $retour();
+        }
+
+        $request->getSession()->set(self::FOCUS_OPERATION, $operation->getId());
+        $this->addFlash('succes', $exclue ? self::OPERATION_EXCLUE : self::OPERATION_REINTEGREE);
+
+        return $retour();
     }
 
     private function rendreLaListe(Request $request, ?Ligne $ligne): Response
@@ -129,6 +207,8 @@ final class LigneController extends AbstractController
             'chiffres' => CalculPerformance::portefeuille($toutes),
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => null === $ligne ? null : $this->portefeuille->panneau($ligne),
+            'focus' => null === $ligne ? null : $this->operationAFocaliser($request),
+            'formulaire_exclusion' => null === $ligne ? null : $this->formulaireExclusion(),
         ]);
     }
 
@@ -141,7 +221,24 @@ final class LigneController extends AbstractController
         return $this->render('ligne/panneau.html.twig', [
             'panneau' => $this->portefeuille->panneau($ligne),
             'etat' => EtatListe::depuisRequete($request),
+            'focus' => $this->operationAFocaliser($request),
+            'formulaire_exclusion' => $this->formulaireExclusion(),
         ]);
+    }
+
+    /**
+     * Opération dont le bouton reçoit la sélection clavier après une exclusion ou une réintégration : donnée de session à usage unique.
+     */
+    private function operationAFocaliser(Request $request): ?int
+    {
+        $id = $request->getSession()->remove(self::FOCUS_OPERATION);
+
+        return \is_int($id) ? $id : null;
+    }
+
+    private function formulaireExclusion(): FormView
+    {
+        return $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
     }
 
     /**
