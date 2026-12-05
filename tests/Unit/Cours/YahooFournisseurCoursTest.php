@@ -116,6 +116,31 @@ final class YahooFournisseurCoursTest extends TestCase
         yield 'prix absent' => [new JsonMockResponse(['chart' => ['result' => [['meta' => ['currency' => 'USD']]]]]), new JsonMockResponse(['quotes' => []])];
     }
 
+    #[TestDox('RG-16 / RG-17 — Actualisation bornée à 10 s au total : chaque requête reçoit le temps restant, qui diminue d\'une étape à l\'autre')]
+    public function testRG16RG17ActualisationBornee(): void
+    {
+        $restes = [];
+        $client = new MockHttpClient(static function (string $methode, string $url, array $options) use (&$restes): MockResponse {
+            self::assertIsFloat($options['max_duration']);
+            self::assertIsFloat($options['timeout']);
+            $restes[] = [$options['max_duration'], $options['timeout']];
+            usleep(100_000);
+
+            return new MockResponse('', ['http_code' => 404]);
+        }, 'https://yahoo.test');
+
+        self::assertNull(self::coursDe($client, 'NVDA:xnas'));
+
+        // 1. « chart » par symbole, 2. recherche par code ISIN : les deux partagent le même délai.
+        self::assertCount(2, $restes);
+        foreach ($restes as [$maxDuration, $timeout]) {
+            self::assertGreaterThan(0.0, $maxDuration);
+            self::assertLessThanOrEqual(10.0, $maxDuration);
+            self::assertSame($maxDuration, $timeout);
+        }
+        self::assertLessThan($restes[0][0] - 0.09, $restes[1][0], 'Le second temps restant tient compte de l\'attente de la première étape.');
+    }
+
     private static function coursDe(MockHttpClient $client, string $symbole): ?CoursObtenu
     {
         return new YahooFournisseurCours($client)->coursDes([new Ligne(self::ISIN, 'Action fictive', $symbole, new \DateTimeImmutable('2026-01-01'))])[self::ISIN] ?? null;
