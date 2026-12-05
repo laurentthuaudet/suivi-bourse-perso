@@ -28,7 +28,8 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
-     * Toutes les opérations, triées ; leurs lignes sont déjà chargées par la liste (D9).
+     * Toutes les opérations, triées, en une requête ; leurs lignes ne sont pas jointes : ce sont des références que
+     * la requête de LigneRepository::toutes() initialise ensuite, sans requête par ligne (D9).
      *
      * @return list<Operation>
      */
