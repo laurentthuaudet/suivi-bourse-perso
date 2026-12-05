@@ -1,6 +1,7 @@
 /*
  * Présentation commune (RG-65 à RG-68) : une seule feuille, aucune police ni ressource externe.
- * Le thème suit le réglage de l'appareil ; tout texte a un contraste d'au moins 4,5 pour 1 avec son fond, au repos comme au survol,
+ * Le thème est celui que l'utilisateur a choisi (attribut data-theme de <html>, RG-91) ; sans choix, il suit le réglage de l'appareil.
+ * Les valeurs sombres sont donc écrites deux fois : pour le choix « Sombre » et pour l'appareil sombre sans choix « Clair ». Tout texte a un contraste d'au moins 4,5 pour 1 avec son fond, au repos comme au survol,
  * sauf le libellé d'un bouton inactif et la page située derrière une boîte de dialogue ouverte (RG-68).
  */
 
@@ -33,8 +34,44 @@
     --ombre: 0 1px 2px rgba(31, 41, 51, .08);
 }
 
+/* Thème sombre choisi (RG-91). */
+:root[data-theme="sombre"] {
+    color-scheme: dark;
+
+    --fond: #11151b;
+    --surface: #1a212b;
+    --texte: #e6ebf1;
+    --discret: #a6b3c3;
+    --bordure: #333f4d;
+    --survol: #222b37;
+    --accent: #8db0ff;
+    --sur-accent: #0b1220;
+    --accent-doux: #243a6b;
+    --sur-accent-doux: #dbe6ff;
+    --accent-survol: #a3c0ff;
+    --danger: #d8362a;
+    --danger-survol: #c22d22;
+    --sur-danger: #fff;
+    --positif: #4ade80;
+    --negatif: #ff9b92;
+    --succes-fond: #12351d;
+    --succes-texte: #b7f0c4;
+    --avertissement-fond: #3d3210;
+    --avertissement-texte: #f7e08a;
+    --erreur-fond: #411a1a;
+    --erreur-texte: #ffc4bf;
+    --voile: rgba(0, 0, 0, .65);
+    --ombre: none;
+}
+
+/* Thème clair choisi (RG-91) : les éléments dessinés par le navigateur suivent le choix, pas l'appareil. */
+:root[data-theme="clair"] {
+    color-scheme: light;
+}
+
+/* Thème sombre de l'appareil, tant que « Clair » n'est pas choisi (RG-68). */
 @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="clair"]) {
         --fond: #11151b;
         --surface: #1a212b;
         --texte: #e6ebf1;
@@ -133,6 +170,30 @@ a {
     background: var(--accent-doux);
     color: var(--sur-accent-doux);
     font-weight: 700;
+}
+
+/* Champ « Thème » (RG-91) : masqué tant que le script ne l'a pas révélé (RG-92, scripts désactivés). */
+.theme {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.theme[hidden] {
+    display: none;
+}
+
+.theme select {
+    padding: .35rem .6rem;
+    border: 1px solid var(--discret);
+    border-radius: .5rem;
+    background: var(--surface);
+    color: var(--texte);
+    font: inherit;
+}
+
+.theme select:hover {
+    background: var(--survol);
 }
 
 /* Titre de page et actions */
