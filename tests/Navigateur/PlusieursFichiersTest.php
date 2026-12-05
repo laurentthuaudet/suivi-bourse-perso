@@ -157,7 +157,7 @@ final class PlusieursFichiersTest extends NavigateurTestCase
         }
         $this->ouvrirLaBoite();
 
-        return 'dialog[open] ';
+        return 'dialog[data-controller=boite][open] ';
     }
 
     private function ouvrirLaBoite(): void
@@ -172,19 +172,19 @@ final class PlusieursFichiersTest extends NavigateurTestCase
      */
     private function choisir(array $chemins, string $racine): void
     {
-        $racine = '' === $racine ? 'dialog[open] ' : $racine;
+        $racine = '' === $racine ? 'dialog[data-controller=boite][open] ' : $racine;
         $this->pilote()->findElement(WebDriverBy::cssSelector($racine.'input[type=file]'))->sendKeys(implode("\n", $chemins));
     }
 
     private function envoyer(string $racine): void
     {
-        $racine = '' === $racine ? 'dialog[open] ' : $racine;
+        $racine = '' === $racine ? 'dialog[data-controller=boite][open] ' : $racine;
         $this->pilote()->findElement(WebDriverBy::cssSelector($racine.'[data-boite-action]'))->click();
     }
 
     private function erreurs(bool $secours): string
     {
-        $racine = $secours ? 'document' : 'document.querySelector("dialog[open]")';
+        $racine = $secours ? 'document' : 'document.querySelector("dialog[data-controller=boite][open]")';
         $texte = $this->script('const e = '.$racine.'.querySelector("#erreurs"); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""');
 
         return \is_string($texte) ? $texte : '';

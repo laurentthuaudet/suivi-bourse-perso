@@ -85,10 +85,10 @@ final class PresentationTest extends NavigateurTestCase
 
         self::assertFalse($this->pageDefile());
         $dedans = $this->script(<<<'JS'
-            const boite = document.querySelector('dialog[open]').getBoundingClientRect();
+            const boite = document.querySelector('dialog[data-controller=boite][open]').getBoundingClientRect();
             const dansLaFenetre = (r) => r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
-            const action = document.querySelector('dialog[open] [data-boite-action]').getBoundingClientRect();
-            const annuler = document.querySelector('dialog[open] #annuler').getBoundingClientRect();
+            const action = document.querySelector('dialog[data-controller=boite][open] [data-boite-action]').getBoundingClientRect();
+            const annuler = document.querySelector('dialog[data-controller=boite][open] #annuler').getBoundingClientRect();
             return dansLaFenetre(boite) && dansLaFenetre(action) && dansLaFenetre(annuler)
                 && action.left >= boite.left && action.right <= boite.right && annuler.left >= boite.left && annuler.right <= boite.right;
             JS);
@@ -170,7 +170,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants([
-            'dialog[open]', 'dialog[open] h1', 'dialog[open] label', 'dialog[open] [data-boite-action]', 'dialog[open] #annuler',
+            'dialog[data-controller=boite][open]', 'dialog[data-controller=boite][open] h1', 'dialog[data-controller=boite][open] label', 'dialog[data-controller=boite][open] [data-boite-action]', 'dialog[data-controller=boite][open] #annuler',
         ])];
         $this->echap();
 
@@ -178,7 +178,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants([
-            'dialog[open] #confirmation', 'dialog[open] [data-boite-action]',
+            'dialog[data-controller=boite][open] #confirmation', 'dialog[data-controller=boite][open] [data-boite-action]',
         ])];
         $this->echap();
 
@@ -186,7 +186,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/ligne/'.$ligne->getId());
         $this->cliquerOuvreur('button.ratio');
         $this->attendreBoiteOuverte();
-        $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['dialog[open] input[type=text]', 'dialog[open] label'])];
+        $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['dialog[data-controller=boite][open] input[type=text]', 'dialog[data-controller=boite][open] label'])];
 
         self::assertSame([], $insuffisants, 'Contrastes inférieurs à 4,5 pour 1 (thème '.$theme.').');
     }
@@ -208,7 +208,7 @@ final class PresentationTest extends NavigateurTestCase
         $b = $this->preparerBoite('suppression');
         $this->ouvrir($b);
 
-        $rouge = $this->script('const [r, g, b] = getComputedStyle(document.querySelector("dialog[open] [data-boite-action]")).backgroundColor.match(/\d+/g).map(Number); return r >= 180 && g < 90 && b < 90;');
+        $rouge = $this->script('const [r, g, b] = getComputedStyle(document.querySelector("dialog[data-controller=boite][open] [data-boite-action]")).backgroundColor.match(/\d+/g).map(Number); return r >= 180 && g < 90 && b < 90;');
 
         self::assertTrue($rouge);
     }
@@ -232,7 +232,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->attendreBoiteOuverte();
 
         self::assertSame('annuler', $this->elementActif(), '« Annuler » est sélectionné à l\'ouverture (RG-45).');
-        $rouge = $this->script('const [r, g, b] = getComputedStyle(document.querySelector("dialog[open] [data-boite-action]")).backgroundColor.match(/\d+/g).map(Number); return r >= 180 && g < 90 && b < 90;');
+        $rouge = $this->script('const [r, g, b] = getComputedStyle(document.querySelector("dialog[data-controller=boite][open] [data-boite-action]")).backgroundColor.match(/\d+/g).map(Number); return r >= 180 && g < 90 && b < 90;');
         self::assertTrue($rouge, '« Confirmer la suppression » est franchement rouge.');
 
         // Annuler, puis la sortie de la page, puis « Confirmer la suppression », puis de nouveau « Annuler » : atteint au clavier.
@@ -299,15 +299,15 @@ final class PresentationTest extends NavigateurTestCase
         $this->attendreMessageBoite('Traitement en cours.');
 
         self::assertTrue($this->cadreInerte());
-        $textes = ['dialog[open] [role=status]', 'dialog[open] h1'];
+        $textes = ['dialog[data-controller=boite][open] [role=status]', 'dialog[data-controller=boite][open] h1'];
         // Le nom du fichier choisi (valeur du champ fichier) et la valeur du champ du ratio gardent 4,5 pour 1 : seul le bouton du champ fichier est estompé.
         $textes = [...$textes, ...match ($boite) {
-            'suppression' => ['dialog[open] #confirmation'],
-            'import' => ['dialog[open] label', 'dialog[open] input[type=file]'],
-            default => ['dialog[open] input[type=text]', 'dialog[open] label'],
+            'suppression' => ['dialog[data-controller=boite][open] #confirmation'],
+            'import' => ['dialog[data-controller=boite][open] label', 'dialog[data-controller=boite][open] input[type=file]'],
+            default => ['dialog[data-controller=boite][open] input[type=text]', 'dialog[data-controller=boite][open] label'],
         }];
         self::assertSame([], $this->contrastesInsuffisants($textes), 'Texte de la boîte pendant le traitement.');
-        $opacites = $this->script('return [...document.querySelectorAll("dialog[open] button")].map((b) => Number(getComputedStyle(b).opacity)).concat([Number(getComputedStyle(document.querySelector("dialog[open] [role=status]")).opacity), Number(getComputedStyle(document.querySelector("dialog[open] h1")).opacity)])');
+        $opacites = $this->script('return [...document.querySelectorAll("dialog[data-controller=boite][open] button")].map((b) => Number(getComputedStyle(b).opacity)).concat([Number(getComputedStyle(document.querySelector("dialog[data-controller=boite][open] [role=status]")).opacity), Number(getComputedStyle(document.querySelector("dialog[data-controller=boite][open] h1")).opacity)])');
         self::assertIsArray($opacites);
         self::assertSame([1, 1], \array_slice($opacites, -2), 'Message et titre ne sont pas estompés.');
         foreach (\array_slice($opacites, 0, -2) as $opacite) {
@@ -338,11 +338,11 @@ final class PresentationTest extends NavigateurTestCase
         $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
 
-        $voile = $this->script('return getComputedStyle(document.querySelector("dialog[open]"), "::backdrop").backgroundColor');
+        $voile = $this->script('return getComputedStyle(document.querySelector("dialog[data-controller=boite][open]"), "::backdrop").backgroundColor');
         self::assertIsString($voile);
         preg_match_all('/[\d.]+/', $voile, $canaux);
         self::assertLessThan(0.8, (float) ($canaux[0][3] ?? 1), 'Le voile laisse voir la page.');
-        self::assertSame([], $this->contrastesInsuffisants(['dialog[open] [data-boite-action]', 'dialog[open] #annuler']));
+        self::assertSame([], $this->contrastesInsuffisants(['dialog[data-controller=boite][open] [data-boite-action]', 'dialog[data-controller=boite][open] #annuler']));
     }
 
     #[TestDox('RG-66 — Contour de sélection du champ du ratio non rogné par le défilement de la boîte (C8)')]
@@ -352,12 +352,12 @@ final class PresentationTest extends NavigateurTestCase
         $this->ouvrir($b);
 
         $rogne = $this->script(<<<'JS'
-            const champ = document.querySelector('dialog[open] input[type=text]');
+            const champ = document.querySelector('dialog[data-controller=boite][open] input[type=text]');
             champ.focus();
             const style = getComputedStyle(champ);
             const marge = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
             const c = champ.getBoundingClientRect();
-            const zone = document.querySelector('dialog[open] .boite-contenu').getBoundingClientRect();
+            const zone = document.querySelector('dialog[data-controller=boite][open] .boite-contenu').getBoundingClientRect();
             return c.left - marge < zone.left || c.bottom + marge > zone.bottom || c.top - marge < zone.top || c.right + marge > zone.right;
             JS);
 
@@ -383,7 +383,7 @@ final class PresentationTest extends NavigateurTestCase
             $this->navigateur->request('GET', $b['page']);
             $this->cliquerOuvreur($b['ouvreur']);
             $this->attendreBoiteOuverte();
-            $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisantsAuSurvol(['dialog[open] [data-boite-action]', 'dialog[open] #annuler'])];
+            $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisantsAuSurvol(['dialog[data-controller=boite][open] [data-boite-action]', 'dialog[data-controller=boite][open] #annuler'])];
             $this->echap();
             $this->attendreBoiteFermee();
         }

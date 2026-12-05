@@ -126,7 +126,7 @@ final class PannesEtTraitementTest extends NavigateurTestCase
         $this->attendreMessageBoite(self::TRAITEMENT);
 
         self::assertTrue($this->cadreInerte());
-        self::assertSame('none', $this->script('return document.querySelector("dialog[open]").getAttribute("closedby")'));
+        self::assertSame('none', $this->script('return document.querySelector("dialog[data-controller=boite][open]").getAttribute("closedby")'));
         foreach (range(1, 6) as $unused) {
             $this->echap();
         }
@@ -275,7 +275,7 @@ final class PannesEtTraitementTest extends NavigateurTestCase
         if ('refus' === $panne) {
             // Import sans fichier : refusé par l'application, la boîte reste ouverte avec son message (RG-44).
             $this->agir();
-            $this->attendre(fn (): bool => true === $this->script('return (document.querySelector("dialog[open] #erreurs")?.textContent ?? "").includes("Choisissez un fichier à importer.")'), 'Refus absent de la boîte.');
+            $this->attendre(fn (): bool => true === $this->script('return (document.querySelector("dialog[data-controller=boite][open] #erreurs")?.textContent ?? "").includes("Choisissez un fichier à importer.")'), 'Refus absent de la boîte.');
         } else {
             $this->saisirSelonLaBoite($boite);
             $this->pannes->demarrer();
@@ -291,7 +291,7 @@ final class PannesEtTraitementTest extends NavigateurTestCase
         } else {
             $this->controlerBoutonsActifs();
         }
-        $textes = ['dialog[open] [data-boite-action]', 'dialog[open] #annuler', 'dialog[open] h1', 'refus' === $panne ? 'dialog[open] #erreurs' : 'dialog[open] [role=status]'];
+        $textes = ['dialog[data-controller=boite][open] [data-boite-action]', 'dialog[data-controller=boite][open] #annuler', 'dialog[data-controller=boite][open] h1', 'refus' === $panne ? 'dialog[data-controller=boite][open] #erreurs' : 'dialog[data-controller=boite][open] [role=status]'];
         self::assertSame([], $this->contrastesInsuffisants($textes), 'Contraste après le retour à l\'état actif.');
     }
 
@@ -318,7 +318,7 @@ final class PannesEtTraitementTest extends NavigateurTestCase
     private function controlerBoutonsActifs(): void
     {
         self::assertFalse($this->cadreInerte());
-        self::assertSame('closerequest', $this->script('return document.querySelector("dialog[open]").getAttribute("closedby")'));
+        self::assertSame('closerequest', $this->script('return document.querySelector("dialog[data-controller=boite][open]").getAttribute("closedby")'));
         self::assertTrue($this->boutonActionActif());
         self::assertTrue($this->boutonAnnulerActif());
         $this->attendre(fn (): bool => true === $this->script('return document.activeElement.hasAttribute("data-boite-action")'), 'Sélection non rendue au bouton de l\'action.');

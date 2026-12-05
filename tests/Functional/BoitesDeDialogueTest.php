@@ -359,7 +359,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
 
         $historique = $this->client->request('GET', '/ligne/'.$ligne->getId());
 
-        self::assertCount(0, $historique->filter('input[type=text]'));
+        self::assertCount(0, $historique->filter('#operations input[type=text]'));
         $formulaires = $historique->filter('td.type form[data-turbo-frame="boite"]');
         self::assertCount(2, $formulaires);
         self::assertSame(['Saisir le ratio', 'Modifier le ratio'], $formulaires->each(static fn (Crawler $f): string => $f->filter('button')->text()));

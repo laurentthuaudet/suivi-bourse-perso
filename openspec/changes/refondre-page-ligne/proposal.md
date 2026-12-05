@@ -84,6 +84,7 @@ Aucune.
 - RG-84 — Transfert entrant : compté comme un achat, à son montant (RG-07).
 - RG-84 — Division d'actions avec ratio : sans effet sur le montant, prise en compte pour savoir quand la quantité détenue revient à zéro.
 - RG-84 — Division d'actions sans ratio : « — », la fin des périodes n'étant pas connue (comme RG-89).
+- RG-84 — Plusieurs achats ou transferts entrants le même jour : comptés ensemble, sur leur total du jour, avant les ventes de ce jour (achats de 600 € et 400 € puis vente partielle de 300 € le même jour : 1 000,00 €).
 - RG-84 — Même jour : achats et transferts entrants comptés avant les ventes (comme RG-87) ; un achat de 1 000 € et sa vente totale à 1 200 € le même jour : 1 000,00 €.
 - RG-84 — Vente supérieure à la quantité connue : elle termine la période ; un achat qui ne rend pas la quantité strictement positive n'ouvre pas de période et ne compte pas.
 - RG-84 — Ligne sans période de détention (seulement des opérations sur titres) : « 0,00 € ».
@@ -131,6 +132,7 @@ Aucune.
 - RG-14 — Même date : ordre actuel de l'historique conservé.
 - RG-25 — Montants colorés comme les flux retenus ; division d'actions sans montant, donc sans couleur.
 - RG-28 — Ligne sans symbole : code ISIN seul, sans « · ».
+- RG-28 — Division d'actions sans ratio : suffixe de RG-09 conservé, « Détenue · Quantité détenue : 5 (division à renseigner) ».
 - RG-28 — Quantité négative : affichée à sa valeur, statut « Soldée » (RG-10).
 - RG-38 — Ratio d'une division supprimée enregistré depuis le panneau : le panneau reste ouvert, à jour, avec le message.
 - RG-47 — Ratio refusé : la boîte de dialogue reste ouverte au-dessus du panneau (RG-44).
@@ -168,3 +170,5 @@ Aucune.
 - 05/12/2026 — Vente totale : celle qui ramène la quantité détenue (RG-09) à zéro ou moins, ce qui termine une période de détention (RG-87) ; division d'actions sans ratio : capital max engagé « — » (analyste).
 - 05/12/2026 — « Total investi : <montant> » déplacé sous le rendement total, dont il est le dénominateur (analyste).
 - 05/12/2026 — Capital max engagé : au sein d'une période, le cumul négatif après une vente partielle est conservé, sans plancher à zéro ; achat de 1 000 €, vente partielle de 1 500 €, achat de 1 200 € : 1 000 € (donneur d'ordre, Q4).
+- 05/12/2026 — En-tête du panneau : le suffixe « (division à renseigner) » reste accolé à la quantité détenue (analyste, écart relevé par le développeur).
+- 05/12/2026 — Capital max engagé : les achats et transferts entrants d'un même jour comptent sur leur total du jour, avant les ventes de ce jour (analyste, écart relevé par le développeur).

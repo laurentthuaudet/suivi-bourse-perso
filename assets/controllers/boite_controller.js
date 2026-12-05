@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import * as Turbo from '@hotwired/turbo';
 
 /*
  * Boîte de dialogue commune (RG-41 à RG-44, RG-48 à RG-50) : un <dialog> natif qui contient un <turbo-frame id="boite">.
@@ -93,7 +94,19 @@ export default class extends Controller {
             return;
         }
         event.preventDefault();
+        if (document.querySelector('dialog.panneau[open]')) {
+            this.#remplacerLaPage(event.detail.response);
+
+            return;
+        }
         event.detail.visit(event.detail.response);
+    }
+
+    // Boîte ouverte au-dessus du panneau d'une ligne (RG-47, RG-80) : la page à jour prend la place de l'entrée d'historique du panneau,
+    // pour que « Précédent » ne le rouvre pas.
+    async #remplacerLaPage(reponse) {
+        const html = await reponse.clone().text();
+        Turbo.visit(reponse.url, { action: 'replace', response: { redirected: reponse.redirected, statusCode: reponse.status, responseHTML: html } });
     }
 
     #envoiCommence(event) {

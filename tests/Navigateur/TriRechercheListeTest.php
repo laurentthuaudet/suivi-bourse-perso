@@ -366,7 +366,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->controlerEtat('fr00', 'descending', 'rechargement');
 
         $this->cliquer('tr.ligne[data-isin="'.self::LVMH.'"] td.instrument a');
-        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Historique de la ligne.');
+        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Panneau de la ligne.');
         $this->pilote()->navigate()->back();
 
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
@@ -374,7 +374,9 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->controlerEtat('fr00', 'descending', 'retour par « Précédent »');
 
         $this->cliquer('tr.ligne[data-isin="'.self::LVMH.'"] td.instrument a');
-        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Historique de la ligne.');
+        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Panneau de la ligne.');
+        $this->cliquer('#fermer-panneau');
+        $this->attendre(fn (): bool => false === $this->script('return document.querySelector("dialog.panneau").open'), 'Panneau fermé.');
         $this->cliquer('#menu-lignes');
 
         $this->attendreLignes(self::PAR_DEFAUT);
@@ -487,6 +489,9 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->portefeuille();
         $this->navigateur->request('GET', '/?tri=gain.desc');
         $this->script('window.__marqueur = "intact"; document.getElementById("liste-lignes").setAttribute("data-liste-delai-value", "600000")');
+        // La première annonce (texte vide ici, donc invisible), différée de 100 ms à la connexion de la liste, doit être passée : sinon elle écrirait « 3 lignes sur 4 » trop tôt, avant la fin du délai de saisie.
+        // La connexion a lieu pendant « DOMContentLoaded » : 150 ms après la fin de cet événement, le minuteur est écoulé.
+        $this->attendre(fn (): bool => true === $this->script('return performance.now() > performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd + 150'), 'Première annonce passée.');
         $champ = $this->champ();
         $champ->click();
         $champ->sendKeys('fr00');
@@ -678,7 +683,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame($requetes, $this->requetes(), "Aucune requête pendant ces actions : le message n'a jamais été remplacé par le serveur.");
     }
 
-    #[TestDox('RG-78 — Le message disparaît au rechargement, par le lien « Lignes » et en ouvrant une ligne puis « Précédent »')]
+    #[TestDox('RG-78 / RG-79 — Le message disparaît au rechargement et par le lien « Lignes » ; il reste si une ligne est ouverte (panneau par-dessus la liste) puis refermée par « Précédent »')]
     public function testRG78DisparitionDuMessage(): void
     {
         $this->portefeuille();
@@ -702,11 +707,11 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->champ()->sendKeys('nv');
         $this->attendreLignes([self::NVIDIA]);
         $this->cliquer('tr.ligne td.instrument a');
-        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Historique de la ligne.');
+        $this->attendre(fn (): bool => str_contains($this->navigateur->getCurrentURL(), '/ligne/'), 'Panneau de la ligne.');
         $this->pilote()->navigate()->back();
         $this->attendreLignes([self::NVIDIA]);
         $this->attendreFinDesEnvois();
-        self::assertSame([], $this->messages(), 'Ligne puis « Précédent » : le message a disparu.');
+        self::assertNotSame([], $this->messages(), 'Ligne puis « Précédent » : la liste n\'a pas été quittée, le message est toujours là (RG-79).');
         self::assertSame('nv', $this->script('return document.getElementById("recherche-texte").value'));
     }
 

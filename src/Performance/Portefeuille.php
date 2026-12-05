@@ -8,6 +8,7 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
+use Symfony\Component\Clock\ClockInterface;
 
 /**
  * Charge les lignes et leurs opérations (deux requêtes, D9) et en déduit leur performance.
@@ -17,6 +18,7 @@ final readonly class Portefeuille
     public function __construct(
         private LigneRepository $lignes,
         private OperationRepository $operations,
+        private ClockInterface $horloge,
     ) {
     }
 
@@ -52,26 +54,24 @@ final readonly class Portefeuille
     }
 
     /**
-     * Résumé et historique chronologique d'une ligne, valeur actuelle en dernier (RG-14, RG-25, RG-28) :
-     * une seule lecture des opérations.
+     * Contenu du panneau d'une ligne (RG-14, RG-28, RG-83 à RG-90) : une seule lecture des opérations de la ligne.
      */
-    public function historique(Ligne $ligne): HistoriqueLigne
+    public function panneau(Ligne $ligne): PanneauLigne
     {
         $operations = $this->operations->deLaLigne($ligne);
-        $elements = array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations);
-
         $performance = CalculPerformance::ligne($ligne, $operations);
-        if (null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
-            $elements[] = new ElementHistorique(
-                $performance->dateValeurActuelle,
-                'Valeur actuelle',
-                $performance->quantite,
-                $ligne->coursEur(),
-                'EUR',
-                $performance->valeurActuelle,
-            );
-        }
+        $devise = $ligne->coursDevise();
+        $valeurDevise = null === $devise || 'EUR' === $devise ? null : $ligne->coursDeviseValeur();
 
-        return new HistoriqueLigne($performance, $elements);
+        return new PanneauLigne(
+            performance: $performance,
+            elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations),
+            periodes: PeriodesDetention::calculer($operations),
+            aujourdhui: $this->horloge->now()->setTimezone(new \DateTimeZone('Europe/Paris')),
+            flux: FluxRetenu::depuis($operations, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
+            rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
+            coursDevise: $valeurDevise?->round(2),
+            devise: null === $valeurDevise ? null : $devise,
+        );
     }
 }

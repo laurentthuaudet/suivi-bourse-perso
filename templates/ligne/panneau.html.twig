@@ -1,0 +1,127 @@
+{#
+    Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
+    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe).
+#}
+{% set performance = panneau.performance %}
+{% set ligne = performance.ligne %}
+<turbo-frame id="panneau" target="_top">
+    <div id="messages-panneau">
+        {% for type, messages in app.flashes %}
+            {% for message in messages %}
+                <p class="message message-{{ type }}">{{ message }}</p>
+            {% endfor %}
+        {% endfor %}
+    </div>
+
+    <header class="panneau-entete">
+        <h2 id="panneau-titre" class="instrument">{{ ligne.instrument }}</h2>
+        <p class="identifiants"><span class="isin">{{ ligne.isin }}</span>{% if ligne.symbole %} · <span class="symbole">{{ ligne.symbole }}</span>{% endif %}</p>
+        <p id="resume" class="statut-ligne"><span class="statut">{{ performance.statut }}</span> · Quantité détenue : <span class="quantite">{{ performance.quantite|nombre }}{% if performance.divisionARenseigner %} (division à renseigner){% endif %}</span></p>
+    </header>
+
+    <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
+        <div class="chiffre" id="ligne-performance">
+            <dt>Performance annualisée</dt>
+            <dd class="valeur {{ performance.performance|tendance }}">{{ performance.performance|pourcentage }}</dd>
+            {% if performance.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
+        </div>
+        <div class="chiffre" id="ligne-rendement">
+            <dt>Rendement total</dt>
+            <dd class="valeur {{ panneau.rendementTotal|tendance }}">{{ panneau.rendementTotal|rendement }}</dd>
+            <dd class="sous-ligne total-investi">Total investi : {{ performance.totalInvesti|montant }}</dd>
+        </div>
+        <div class="chiffre" id="ligne-gain">
+            <dt>Gain</dt>
+            <dd class="valeur {{ performance.gain|tendance }}">{{ performance.gain|gain }}</dd>
+        </div>
+        <div class="chiffre" id="ligne-capital">
+            <dt>Capital max engagé</dt>
+            <dd class="valeur">{{ panneau.capitalMax is null ? '—' : panneau.capitalMax|montant }}</dd>
+        </div>
+        {% if performance.estDetenue %}
+            <div class="chiffre" id="ligne-dernier-cours">
+                <dt>Dernier cours</dt>
+                {% if performance.dernierCours is not null %}
+                    <dd class="valeur">{{ performance.dernierCours|montant }}</dd>
+                    <dd class="sous-ligne">{% if panneau.devise %}{{ panneau.coursDevise|nombre(2) }} {{ panneau.devise }} · {% endif %}{{ performance.coursDu|date('d/m/Y') }}</dd>
+                {% else %}
+                    <dd class="valeur">—</dd>
+                {% endif %}
+            </div>
+        {% endif %}
+    </dl>
+
+    <section id="periodes" aria-labelledby="titre-periodes">
+        {% if panneau.periodes.calculable %}
+            <h3 id="titre-periodes">Périodes de détention{% if panneau.periodes.periodes %} ({{ panneau.dureeTotale }} au total){% endif %}</h3>
+            {% if panneau.periodes.periodes %}
+                <ul class="periodes">
+                    {% for periode in panneau.periodes.periodes %}
+                        <li class="periode">
+                            <span class="dates">{{ periode.debut|date('d/m/Y') }} → {{ periode.fin ? periode.fin|date('d/m/Y') : 'aujourd\'hui' }}</span>
+                            <span class="duree">{{ panneau.duree(periode) }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="vide-section">Aucune période de détention.</p>
+            {% endif %}
+        {% else %}
+            <h3 id="titre-periodes">Périodes de détention</h3>
+            <p class="vide-section">Périodes de détention non calculables : saisissez le ratio de la division d'actions.</p>
+        {% endif %}
+    </section>
+
+    <section id="flux-retenus" aria-labelledby="titre-flux">
+        <h3 id="titre-flux">Flux retenus pour le calcul</h3>
+        <div class="tableau-defilant">
+            <table id="flux">
+                <thead class="sr-only">
+                    <tr><th>Date</th><th>Flux</th><th class="nombre">Montant</th></tr>
+                </thead>
+                <tbody>
+                    {% for flux in panneau.flux %}
+                        <tr class="flux">
+                            <td class="date">{{ flux.date ? flux.date|date('d/m/Y') : '' }}</td>
+                            <td class="libelle">{{ flux.libelle }}</td>
+                            <td class="montant nombre {{ flux.montant|tendance }}">{{ flux.montant is not null ? flux.montant|montant : '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="operations" aria-labelledby="titre-operations">
+        <h3 id="titre-operations">Opérations importées</h3>
+        <div class="tableau-defilant">
+            <table id="historique">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Opération</th>
+                        <th class="nombre">Quantité</th>
+                        <th class="nombre">Cours</th>
+                        <th class="nombre">Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for element in panneau.elements %}
+                        <tr class="element">
+                            <td class="date">{{ element.date|date('d/m/Y') }}</td>
+                            <td class="type">
+                                <span class="libelle">{{ element.libelle }}</span>
+                                {% if element.division %}
+                                    {{ include('boite/_ouvrir.html.twig', {url: path('ligne_ratio_division', {id: ligne.id, division: element.division.id}), libelle: element.division.ratioDivision is null ? 'Saisir le ratio' : 'Modifier le ratio', classe: 'ratio', parametres: etat.parametres}) }}
+                                {% endif %}
+                            </td>
+                            <td class="quantite nombre">{{ element.quantite|nombre }}</td>
+                            <td class="cours nombre">{% if element.cours %}{{ element.cours|nombre(2) }} {{ element.devise }}{% endif %}</td>
+                            <td class="montant nombre {{ element.montant|tendance }}">{{ element.montant|montant }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</turbo-frame>

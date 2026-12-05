@@ -189,7 +189,7 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function attendreBoiteOuverte(): void
     {
         $this->attendre($this->boiteOuverte(...), 'La boîte de dialogue ne s\'est pas ouverte.');
-        $this->attendre(fn (): bool => [] !== $this->pilote()->findElements(WebDriverBy::cssSelector('dialog[open] turbo-frame#boite form')), 'Contenu de la boîte absent.');
+        $this->attendre(fn (): bool => [] !== $this->pilote()->findElements(WebDriverBy::cssSelector('dialog[data-controller=boite][open] turbo-frame#boite form')), 'Contenu de la boîte absent.');
     }
 
     protected function attendreBoiteFermee(): void
@@ -211,7 +211,7 @@ abstract class NavigateurTestCase extends PantherTestCase
 
     protected function elementBoite(string $selecteur): WebDriverElement
     {
-        return $this->pilote()->findElement(WebDriverBy::cssSelector('dialog[open] '.$selecteur));
+        return $this->pilote()->findElement(WebDriverBy::cssSelector('dialog[data-controller=boite][open] '.$selecteur));
     }
 
     /**
@@ -297,7 +297,7 @@ abstract class NavigateurTestCase extends PantherTestCase
 
     protected function cadreInerte(): bool
     {
-        return true === $this->script('return document.querySelector("dialog[open] turbo-frame#boite").inert');
+        return true === $this->script('return document.querySelector("dialog[data-controller=boite][open] turbo-frame#boite").inert');
     }
 
     protected function elementActif(): string
@@ -419,8 +419,18 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function ouvrir(array $boite): void
     {
         $this->navigateur->request('GET', $boite['page']);
-        $this->cliquerOuvreur($boite['ouvreur']);
-        $this->attendreBoiteOuverte();
+        $this->attendreBoitePrete();
+        // Journal des événements du clic à l'ouverture : joint au message si la boîte ne s'ouvre pas, pour distinguer un clic perdu,
+        // une page rechargée en entier et une réponse du serveur qui n'arrive pas.
+        $this->script('sessionStorage.setItem("journal", "[]"); const noter = (texte) => sessionStorage.setItem("journal", JSON.stringify([...JSON.parse(sessionStorage.getItem("journal")), texte + " " + Math.round(performance.now())])); for (const type of ["click", "submit", "turbo:before-fetch-request", "turbo:before-fetch-response", "turbo:frame-render", "turbo:frame-missing", "turbo:fetch-request-error", "turbo:before-visit", "turbo:visit"]) { document.addEventListener(type, (e) => noter(type + " " + (e.target.tagName ?? "") + (e.target.id ? "#" + e.target.id : "") + (e.defaultPrevented ? " [annulé]" : "")), true); } window.addEventListener("beforeunload", () => noter("beforeunload")); noter("prêt, formMode=" + window.Turbo?.session?.formMode + ", frame=" + (document.getElementById("boite")?.constructor.name))');
+        $this->cliquer($boite['ouvreur']);
+        try {
+            $this->attendreBoiteOuverte();
+        } catch (\Throwable $e) {
+            $etat = $this->script('return JSON.stringify({journal: JSON.parse(sessionStorage.getItem("journal") ?? "[]"), adresse: location.pathname + location.search, maintenant: Math.round(performance.now()), cadre: document.querySelector("dialog[data-controller=boite] turbo-frame")?.outerHTML.slice(0, 300)})');
+
+            throw new \RuntimeException(\sprintf('%s État : %s', $e->getMessage(), \is_string($etat) ? $etat : '?'), 0, $e);
+        }
     }
 
     /**
@@ -475,7 +485,7 @@ abstract class NavigateurTestCase extends PantherTestCase
 
     protected function messagesDeLaPage(): string
     {
-        $texte = $this->script('return document.getElementById("messages")?.textContent ?? ""');
+        $texte = $this->script('return [...document.querySelectorAll("#messages, #messages-panneau")].map((m) => m.textContent).join(" ")');
 
         return \is_string($texte) ? trim($texte) : '';
     }

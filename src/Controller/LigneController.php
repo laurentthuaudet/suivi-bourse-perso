@@ -43,30 +43,21 @@ final class LigneController extends AbstractController
     #[Route('/', name: 'ligne_liste', methods: ['GET'])]
     public function liste(Request $request): Response
     {
-        $etat = EtatListe::depuisRequete($request);
-        $toutes = $this->portefeuille->lignes();
-
-        return $this->render('ligne/liste.html.twig', [
-            'lignes' => ListeLignes::composer($toutes, $etat),
-            'total' => \count($toutes),
-            'etat' => $etat,
-            'colonnes' => ColonneTri::cases(),
-            'chiffres' => CalculPerformance::portefeuille($toutes),
-            'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
-        ]);
+        return $this->rendreLaListe($request, null);
     }
 
     /**
-     * Historique d'une ligne (RG-14, RG-25) ; les ratios de division se saisissent en boîte de dialogue (RG-24, RG-47).
+     * Panneau d'une ligne (RG-79 à RG-82) : le cadre « panneau » seul quand la liste est déjà affichée, sinon la liste avec le panneau
+     * ouvert par-dessus, qui sert au rechargement (RG-81) et de page de secours (RG-82).
      */
-    #[Route('/ligne/{id}', name: 'ligne_historique', methods: ['GET'], requirements: ['id' => '\d+'])]
-    public function historique(?Ligne $ligne): Response
+    #[Route('/ligne/{id}', name: 'ligne_panneau', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function panneau(?Ligne $ligne, Request $request): Response
     {
         if (null === $ligne) {
             return $this->ligneSupprimee();
         }
 
-        return $this->afficherHistorique($ligne);
+        return $this->afficherLePanneau($ligne, $request);
     }
 
     /**
@@ -87,23 +78,24 @@ final class LigneController extends AbstractController
         if (null === $division) {
             $this->addFlash('erreur', self::DIVISION_SUPPRIMEE);
 
-            return $this->redirectToRoute('ligne_historique', ['id' => $ligne->getId()]);
+            return $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + EtatListe::depuisRequete($request)->parametres());
         }
 
         if ($division->ligne !== $ligne || TypeOperation::Division !== $division->type) {
             throw $this->createNotFoundException();
         }
 
-        $formulaire = $this->formulaireRatio($ligne, $division);
+        $etat = EtatListe::depuisRequete($request);
+        $formulaire = $this->formulaireRatio($ligne, $division, $etat);
         $formulaire->handleRequest($request);
         if (!$formulaire->isSubmitted()) {
             // Un POST sans les champs du formulaire est refusé comme les autres saisies : Turbo n'accepte pas un POST en 200.
-            return $this->afficherLaBoite($ligne, $division, $formulaire, $request->isMethod('POST') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+            return $this->afficherLaBoite($ligne, $division, $formulaire, $etat, $request->isMethod('POST') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
         }
 
         ErreursFormulaire::isolerLaPageExpiree($formulaire);
         if (!$formulaire->isValid()) {
-            return $this->afficherLaBoite($ligne, $division, $formulaire, Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->afficherLaBoite($ligne, $division, $formulaire, $etat, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $saisie = $formulaire->get('ratio')->getData();
@@ -111,7 +103,7 @@ final class LigneController extends AbstractController
         $entityManager->flush();
         $this->addFlash('succes', 'Ratio de division enregistré.');
 
-        return $this->redirectToRoute('ligne_historique', ['id' => $ligne->getId()]);
+        return $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + $etat->parametres());
     }
 
     /**
@@ -124,33 +116,52 @@ final class LigneController extends AbstractController
         return $this->redirectToRoute('ligne_liste');
     }
 
-    private function afficherHistorique(Ligne $ligne): Response
+    private function rendreLaListe(Request $request, ?Ligne $ligne): Response
     {
-        $historique = $this->portefeuille->historique($ligne);
+        $etat = EtatListe::depuisRequete($request);
+        $toutes = $this->portefeuille->lignes();
 
-        return $this->render('ligne/historique.html.twig', [
-            'performance' => $historique->performance,
-            'elements' => $historique->elements,
+        return $this->render('ligne/liste.html.twig', [
+            'lignes' => ListeLignes::composer($toutes, $etat),
+            'total' => \count($toutes),
+            'etat' => $etat,
+            'colonnes' => ColonneTri::cases(),
+            'chiffres' => CalculPerformance::portefeuille($toutes),
+            'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
+            'panneau' => null === $ligne ? null : $this->portefeuille->panneau($ligne),
+        ]);
+    }
+
+    private function afficherLePanneau(Ligne $ligne, Request $request): Response
+    {
+        if ('panneau' !== $request->headers->get('Turbo-Frame')) {
+            return $this->rendreLaListe($request, $ligne);
+        }
+
+        return $this->render('ligne/panneau.html.twig', [
+            'panneau' => $this->portefeuille->panneau($ligne),
+            'etat' => EtatListe::depuisRequete($request),
         ]);
     }
 
     /**
      * @param FormInterface<array{ratio: ?string}> $formulaire
      */
-    private function afficherLaBoite(Ligne $ligne, Operation $division, FormInterface $formulaire, int $statut): Response
+    private function afficherLaBoite(Ligne $ligne, Operation $division, FormInterface $formulaire, EtatListe $etat, int $statut): Response
     {
         return $this->render('ligne/ratio_boite.html.twig', [
             'formulaire' => $formulaire,
             'erreurs' => ErreursFormulaire::messages($formulaire),
             'division' => $division,
-            'retour' => $this->generateUrl('ligne_historique', ['id' => $ligne->getId()]),
+            'retour' => $this->generateUrl('ligne_panneau', ['id' => $ligne->getId()]),
+            'retour_parametres' => $etat->parametres(),
         ], new Response(status: $statut));
     }
 
     /**
      * @return FormInterface<array{ratio: ?string}>
      */
-    private function formulaireRatio(Ligne $ligne, Operation $division): FormInterface
+    private function formulaireRatio(Ligne $ligne, Operation $division, EtatListe $etat): FormInterface
     {
         $ratio = $division->ratioDivision();
 
@@ -158,7 +169,7 @@ final class LigneController extends AbstractController
             self::nomFormulaireRatio($division),
             RatioDivisionType::class,
             ['ratio' => null === $ratio ? null : str_replace('.', ',', Decimal::compact($ratio))],
-            ['action' => $this->generateUrl('ligne_ratio_division', ['id' => $ligne->getId(), 'division' => $division->getId()])],
+            ['action' => $this->generateUrl('ligne_ratio_division', ['id' => $ligne->getId(), 'division' => $division->getId()] + $etat->parametres())],
         );
     }
 
