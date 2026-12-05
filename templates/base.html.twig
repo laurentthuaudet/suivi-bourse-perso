@@ -33,13 +33,16 @@
             </nav>
         </header>
 
-        <div id="messages">
-            {% for type, messages in app.flashes %}
-                {% for message in messages %}
-                    <p class="message message-{{ type }}">{{ message }}</p>
+        {# Messages d'action : une page qui les montre ailleurs (panneau d'une ligne, RG-80) vide ce bloc, la session les garde pour elle. #}
+        {% block messages %}
+            <div id="messages">
+                {% for type, messages in app.flashes %}
+                    {% for message in messages %}
+                        <p class="message message-{{ type }}">{{ message }}</p>
+                    {% endfor %}
                 {% endfor %}
-            {% endfor %}
-        </div>
+            </div>
+        {% endblock %}
         {% block body %}{% endblock %}
 
         {# Boîte de dialogue commune (RG-41) : le contrôleur y crée le cadre « boite » ; les messages sont affichés hors du cadre. #}

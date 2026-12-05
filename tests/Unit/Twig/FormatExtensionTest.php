@@ -137,4 +137,23 @@ final class FormatExtensionTest extends TestCase
         self::assertSame('10,00 %', new FormatExtension()->pourcentage(0.1));
         self::assertSame('0,00 %', new FormatExtension()->pourcentage(-0.00001));
     }
+
+    #[TestDox('RG-85 — Rendement total en points, 2 décimales, sans « + » ; « — » si non calculable')]
+    #[DataProvider('rendements')]
+    public function testRG85Rendement(?string $rendement, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->rendement(null === $rendement ? null : Fabrique::nombre($rendement)));
+    }
+
+    /**
+     * @return iterable<string, array{?string, string}>
+     */
+    public static function rendements(): iterable
+    {
+        yield 'RG-85 — gain' => ['18.83', '18,83 %'];
+        yield 'RG-85 — perte' => ['-15', '-15,00 %'];
+        yield 'RG-85 — nul' => ['0', '0,00 %'];
+        yield 'RG-85 — milliers' => ['1250.5', '1 250,50 %'];
+        yield 'RG-85 — non calculable' => [null, '—'];
+    }
 }

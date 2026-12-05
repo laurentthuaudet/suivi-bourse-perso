@@ -7,11 +7,15 @@ Donner à toutes les pages de l'application une présentation commune et lisible
 ## Requirements
 
 ### Requirement: RG-65 Menu commun
-Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec les liens « Lignes » (liste des lignes) et « Imports » (RG-30). Le lien de la page en cours est signalé ; sur la page d'historique d'une ligne, c'est « Lignes ».
+Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec les liens « Lignes » (liste des lignes) et « Imports » (RG-30). Le lien de la page en cours est signalé ; lorsque le panneau d'une ligne est ouvert, ou sur sa page de secours (RG-82), c'est « Lignes ».
 
 #### Scenario: Passer d'une ligne aux imports
-- **WHEN** l'utilisateur consulte l'historique de la ligne Sanofi et clique sur « Imports » dans le menu
+- **WHEN** l'utilisateur ferme le panneau de la ligne Sanofi et clique sur « Imports » dans le menu
 - **THEN** la page « Imports » est affichée avec le même menu, où « Imports » est signalé
+
+#### Scenario: Panneau ouvert
+- **WHEN** le panneau de la ligne Sanofi est ouvert par-dessus la liste des lignes
+- **THEN** le lien « Lignes » est signalé dans le menu
 
 ### Requirement: RG-66 Boutons mis en avant
 Le bouton « Importer » de la liste des lignes et le bouton de l'action de chaque boîte de dialogue (RG-41) SHALL être mis en avant par rapport aux autres boutons. « Confirmer la suppression » est affiché en rouge.

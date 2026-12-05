@@ -103,7 +103,7 @@ abstract class TestFonctionnel extends WebTestCase
      */
     protected static function messages(Crawler $crawler): array
     {
-        return $crawler->filter('#messages p, #erreurs p')->each(static fn (Crawler $p): string => $p->text());
+        return $crawler->filter('#messages p, #messages-panneau p, #erreurs p')->each(static fn (Crawler $p): string => $p->text());
     }
 
     /**

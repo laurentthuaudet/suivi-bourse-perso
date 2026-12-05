@@ -39,7 +39,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         self::assertSame($b['action'], $this->elementBoite('[data-boite-action]')->getText());
         self::assertSame('Annuler', $this->elementBoite('#annuler')->getText());
         self::assertTrue((bool) $this->script('return document.querySelector("dialog[data-controller=boite]").matches(":modal")'));
-        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > .titre-page, body > .tableau-defilant, body > p") !== null'), 'La page en cours reste dans le document.');
+        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > .titre-page, body > #page-liste, body > .tableau-defilant, body > p") !== null'), 'La page en cours reste dans le document.');
     }
 
     #[DataProvider('boites')]
@@ -115,10 +115,10 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         }
 
         foreach (['[data-boite-action]', '#annuler'] as $selecteur) {
-            $dans = $this->script(\sprintf('const r = document.querySelector("dialog[open] %s").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth;', $selecteur));
+            $dans = $this->script(\sprintf('const r = document.querySelector("dialog[data-controller=boite][open] %s").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth;', $selecteur));
             self::assertTrue((bool) $dans, $selecteur.' hors de la fenêtre.');
         }
-        self::assertTrue((bool) $this->script('return document.querySelector("dialog[open]").scrollWidth <= document.querySelector("dialog[open]").clientWidth + 1'), 'Le nom de fichier déborde.');
+        self::assertTrue((bool) $this->script('return document.querySelector("dialog[data-controller=boite][open]").scrollWidth <= document.querySelector("dialog[data-controller=boite][open]").clientWidth + 1'), 'Le nom de fichier déborde.');
     }
 
     // RG-42

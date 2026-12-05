@@ -40,7 +40,7 @@ La valeur actuelle d'une ligne détenue SHALL être sa quantité détenue multip
 
 #### Scenario: Cours antérieur au dernier achat
 - **WHEN** le dernier cours récupéré date du 30/11/2026 et la ligne a un achat le 01/12/2026
-- **THEN** la valeur actuelle est datée du 01/12/2026 et le dernier cours affiché sur la page de la ligne (RG-28) est daté du 30/11/2026
+- **THEN** la valeur actuelle est datée du 01/12/2026 et le dernier cours affiché dans le panneau de la ligne (RG-86) est daté du 30/11/2026
 
 ### Requirement: RG-12 Performance annualisée d'une ligne
 La performance annualisée d'une ligne SHALL être le XIRR (taux de rendement interne sur flux datés, année de 365 jours) de tous ses flux, plus, pour une ligne détenue, sa valeur actuelle comme flux positif à la date de cette valeur actuelle. Elle est affichée en pourcentage avec 2 décimales.
@@ -56,12 +56,16 @@ L'application SHALL afficher « — » comme performance annualisée lorsqu'une 
 - **WHEN** la ligne LVMH est détenue et aucun cours n'a jamais pu être récupéré pour elle
 - **THEN** sa performance annualisée affichée est « — »
 
-### Requirement: RG-14 Historique d'une ligne
-L'application SHALL afficher, pour une ligne, l'historique de ses opérations triées par date croissante, avec pour chacune la date, le type, la quantité, le cours et le montant en euros ; pour une ligne détenue ayant une valeur actuelle, celle-ci apparaît en dernier, libellée « Valeur actuelle », avec la quantité détenue, le cours en euros et le montant.
+### Requirement: RG-14 Opérations importées d'une ligne
+Le panneau d'une ligne SHALL afficher, sous le titre « Opérations importées », toutes les opérations et opérations sur titres de la ligne triées par date croissante, avec les colonnes « Date », « Opération », « Quantité », « Cours », dans la devise indiquée par le fichier, et « Montant », en euros. La valeur actuelle n'y figure pas : elle est dans les flux retenus pour le calcul (RG-90).
 
 #### Scenario: Historique d'une ligne soldée
-- **WHEN** l'utilisateur ouvre l'historique de la ligne Sanofi
-- **THEN** il voit dans l'ordre le transfert entrant du 05/01/2021, le dividende du 10/05/2022 et la vente du 01/03/2024
+- **WHEN** l'utilisateur ouvre le panneau de la ligne Sanofi
+- **THEN** il voit sous « Opérations importées », dans l'ordre, le transfert entrant du 05/01/2021, le dividende du 10/05/2022 et la vente du 01/03/2024
+
+#### Scenario: Ligne détenue
+- **WHEN** l'utilisateur ouvre le panneau de la ligne LVMH, détenue et valorisée
+- **THEN** les opérations importées ne contiennent pas de ligne « Valeur actuelle »
 
 ### Requirement: RG-15 Performance globale du portefeuille
 Le chiffre clé « Performance annualisée » SHALL être le XIRR de tous les flux de toutes les lignes plus la valeur actuelle des lignes détenues ; il affiche « — » si une ligne détenue n'a pas de valeur actuelle, si une ligne, détenue ou soldée, a une division d'actions sans ratio, si tous les flux sont de même signe ou si le calcul n'a pas de solution.
@@ -99,12 +103,12 @@ Pour chaque division d'actions d'une ligne, l'utilisateur SHALL pouvoir saisir, 
 - **WHEN** l'utilisateur saisit 0 et clique sur « Enregistrer »
 - **THEN** le message « Le ratio doit être un nombre strictement positif. » est affiché et le ratio précédent est conservé
 
-### Requirement: RG-25 Libellés et cases de l'historique
-Dans l'historique, le type SHALL être affiché « Achat », « Vente », « Transfert entrant », « Dividende », « Division d'actions (ratio <r>) » ou « Division d'actions (ratio à renseigner) ». La quantité d'une vente est affichée négative (ex. -30). Pour un dividende, la quantité et le cours sont vides ; pour une division, la quantité, le cours et le montant sont vides.
+### Requirement: RG-25 Libellés et cases des opérations importées
+Dans les opérations importées, la colonne « Opération » SHALL afficher « Achat », « Vente », « Transfert entrant », « Dividende », « Division d'actions (ratio <r>) » ou « Division d'actions (ratio à renseigner) ». La quantité d'une vente est affichée négative (ex. -30). Pour un dividende, la quantité et le cours sont vides ; pour une division, la quantité, le cours et le montant sont vides. Les montants sont signés et colorés comme dans les flux retenus (RG-90).
 
 #### Scenario: Division renseignée dans l'historique
-- **WHEN** l'utilisateur ouvre l'historique de la ligne NVIDIA Corp. dont la division a le ratio 10
-- **THEN** la division apparaît avec le type « Division d'actions (ratio 10) », sans quantité, cours ni montant
+- **WHEN** l'utilisateur ouvre le panneau de la ligne NVIDIA Corp. dont la division a le ratio 10
+- **THEN** la division apparaît dans les opérations importées avec « Division d'actions (ratio 10) », sans quantité, cours ni montant
 
 ### Requirement: RG-26 Tri de la liste des lignes
 À l'ouverture de la liste, et tant qu'aucun tri par colonne (RG-69) n'est choisi, les lignes détenues SHALL être affichées avant les lignes soldées. Dans chacun de ces deux groupes, elles sont triées par performance annualisée décroissante, les lignes à « — » en fin de groupe ; à performance égale, et entre lignes à « — », par nom d'instrument dans l'ordre alphabétique. C'est l'ordre par défaut.
@@ -128,37 +132,41 @@ Les chiffres clés « Total investi » et « Total perçu » SHALL être la somm
 - **WHEN** aucun cours n'a jamais été récupéré pour une ligne détenue
 - **THEN** le chiffre clé « Valeur actuelle » affiche « — » et « Total investi » et « Total perçu » sont affichés
 
-### Requirement: RG-28 Résumé en tête de l'historique
-La page d'historique d'une ligne SHALL afficher en tête, au-dessus de la liste des opérations, le nom de l'instrument, son code ISIN, son statut, sa quantité détenue et sa performance annualisée, présentés comme dans la liste des lignes (RG-09, RG-10, RG-13, RG-19, RG-62). Pour une ligne détenue, elle affiche aussi « Dernier cours », en euros et suivi de sa date, ou « — » si aucun cours n'est connu.
+### Requirement: RG-28 En-tête du panneau d'une ligne
+Le panneau d'une ligne SHALL afficher en tête le nom de l'instrument, puis « <code ISIN> · <symbole> », ou le code ISIN seul si la ligne n'a pas de symbole, puis « <statut> · Quantité détenue : <quantité> », présentés selon RG-09 et RG-10, et le bouton « Fermer » (RG-80).
 
 #### Scenario: Résumé d'une ligne soldée
-- **WHEN** l'utilisateur ouvre l'historique de la ligne Sanofi
-- **THEN** il voit en tête « Sanofi », « FR0000120578 », le statut « Soldée », la quantité détenue 0 et la performance annualisée de la ligne, sans « Dernier cours »
+- **WHEN** l'utilisateur ouvre le panneau de la ligne Sanofi, de symbole « SAN:xpar »
+- **THEN** il voit en tête « Sanofi », « FR0000120578 · SAN:xpar » et « Soldée · Quantité détenue : 0 »
 
 #### Scenario: Dernier cours d'une ligne détenue
 - **WHEN** la ligne LVMH est détenue et son dernier cours récupéré est de 700,00 € le 01/12/2026
-- **THEN** le résumé affiche « Dernier cours : 700,00 € (01/12/2026) »
+- **THEN** l'en-tête du panneau n'affiche pas de dernier cours : il figure dans les chiffres clés (RG-86), « 700,00 € » suivi de « 01/12/2026 »
 
 ### Requirement: RG-37 Ligne supprimée
-Si l'utilisateur ouvre l'historique d'une ligne qui n'existe plus, ou y enregistre un ratio de division, l'application SHALL afficher la liste des lignes avec le message « Cette ligne n'existe plus. Consultez la liste des lignes. », sans rien enregistrer.
+Si l'utilisateur ouvre le panneau d'une ligne qui n'existe plus, ou y enregistre un ratio de division, l'application SHALL afficher la liste des lignes, sans panneau, avec le message « Cette ligne n'existe plus. Consultez la liste des lignes. », sans rien enregistrer.
 
 #### Scenario: Historique resté ouvert
-- **WHEN** l'historique de la ligne Sanofi est resté ouvert, la ligne a été supprimée avec son import et l'utilisateur recharge la page
-- **THEN** la liste des lignes est affichée avec le message « Cette ligne n'existe plus. Consultez la liste des lignes. »
+- **WHEN** le panneau de la ligne Sanofi est resté ouvert, la ligne a été supprimée avec son import et l'utilisateur recharge la page
+- **THEN** la liste des lignes est affichée, sans panneau, avec le message « Cette ligne n'existe plus. Consultez la liste des lignes. »
 
 ### Requirement: RG-38 Division d'actions supprimée
-Si l'utilisateur enregistre le ratio d'une division d'actions qui n'existe plus sur une ligne conservée, l'application SHALL afficher l'historique de la ligne avec le message « Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré. »
+Si l'utilisateur enregistre le ratio d'une division d'actions qui n'existe plus sur une ligne conservée, l'application SHALL afficher le panneau de la ligne avec le message « Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré. »
 
 #### Scenario: Ratio saisi après la suppression de l'import
-- **WHEN** l'import de la division de NVIDIA Corp. a été supprimé, la ligne est conservée et l'utilisateur enregistre le ratio 10 depuis une page restée ouverte
-- **THEN** l'historique de NVIDIA Corp. est affiché avec le message « Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré. »
+- **WHEN** l'import de la division de NVIDIA Corp. a été supprimé, la ligne est conservée et l'utilisateur enregistre le ratio 10 depuis un panneau resté ouvert
+- **THEN** le panneau de NVIDIA Corp. est affiché avec le message « Cette division d'actions n'existe plus. Aucun ratio n'a été enregistré. »
 
 ### Requirement: RG-47 Ratio saisi dans une boîte de dialogue
-Dans l'historique d'une ligne, chaque division d'actions SHALL avoir un bouton « Saisir le ratio » si son ratio manque, « Modifier le ratio » sinon. Il ouvre une boîte de dialogue (RG-41) intitulée « Ratio de la division du <date> », avec le champ de RG-24, prérempli du ratio actuel, et le bouton « Enregistrer ».
+Dans les opérations importées, chaque division d'actions SHALL avoir un bouton « Saisir le ratio » si son ratio manque, « Modifier le ratio » sinon. Il ouvre au-dessus du panneau une boîte de dialogue (RG-41) intitulée « Ratio de la division du <date> », avec le champ de RG-24, prérempli du ratio actuel, et le bouton « Enregistrer ». Une fois le ratio enregistré, le panneau à jour reste ouvert, avec le message de RG-24 en haut.
 
 #### Scenario: Modifier un ratio
 - **WHEN** la division du 10/06/2024 de NVIDIA Corp. a le ratio 10 et l'utilisateur clique sur « Modifier le ratio »
 - **THEN** la boîte de dialogue « Ratio de la division du 10/06/2024 » s'affiche avec la valeur 10 dans le champ « Nombre d'actions obtenues pour 1 action »
+
+#### Scenario: Ratio enregistré
+- **WHEN** l'utilisateur saisit le ratio 10 de la division de NVIDIA Corp. et clique sur « Enregistrer »
+- **THEN** la boîte de dialogue se ferme et le panneau de NVIDIA Corp., resté ouvert, affiche « Ratio de division enregistré. » et ses chiffres à jour
 
 ### Requirement: RG-59 Gain d'une ligne
 Le « Gain » d'une ligne SHALL être son total perçu plus sa valeur actuelle moins son total investi (RG-23, RG-11), en euros avec 2 décimales. Pour une ligne soldée, la valeur actuelle compte pour 0. Le gain affiche « — » si une ligne détenue n'a pas de valeur actuelle ou si une ligne, détenue ou soldée, a une division d'actions sans ratio.
@@ -286,7 +294,7 @@ Le tri par colonne, son sens et la recherche SHALL être conservés au rechargem
 - **THEN** le message « Cours actualisés : <n> sur <total>. » de RG-16 est affiché, la liste reste triée par « Gain » et seule la ligne LVMH est affichée
 
 #### Scenario: Retour par le menu
-- **WHEN** la recherche « lvmh » est active, l'utilisateur ouvre l'historique de LVMH puis clique sur « Lignes » dans le menu
+- **WHEN** la recherche « lvmh » est active, l'utilisateur ouvre puis ferme le panneau de LVMH et clique sur « Lignes » dans le menu
 - **THEN** toutes les lignes sont affichées dans l'ordre par défaut et le champ « Rechercher une ligne » est vide
 
 ### Requirement: RG-78 Message d'une action pendant le tri et la recherche
@@ -295,3 +303,107 @@ Le message affiché après « Importer » ou « Actualiser les cours », avertis
 #### Scenario: Recherche après une actualisation
 - **WHEN** « Actualiser les cours » a affiché « Cours indisponible pour NVIDIA Corp. : dernier cours connu du 28/11/2026 conservé. » et l'utilisateur saisit « nv » dans le champ « Rechercher une ligne »
 - **THEN** ce message reste affiché, à la même place, pendant que la liste est filtrée
+
+### Requirement: RG-79 Panneau d'une ligne
+Un clic sur le nom d'un instrument dans la liste des lignes SHALL ouvrir le panneau de cette ligne par-dessus la liste. La liste reste visible derrière, estompée, avec son tri, sa recherche et sa position ; elle n'est pas utilisable tant que le panneau est ouvert. Le panneau suit RG-67 et RG-68 comme une page.
+
+#### Scenario: Ouverture pendant une recherche
+- **WHEN** la recherche « sanofi » est active et l'utilisateur clique sur « Sanofi »
+- **THEN** le panneau de la ligne Sanofi s'affiche par-dessus la liste, qui reste filtrée derrière lui
+
+### Requirement: RG-80 Fermeture du panneau
+Le bouton « Fermer », affiché « × », la touche Échap, un clic en dehors du panneau et la page précédente du navigateur SHALL fermer le panneau. La liste est alors affichée avec son tri, sa recherche et sa position, ses chiffres à jour, et la sélection clavier est sur le nom de l'instrument de la ligne.
+
+#### Scenario: Fermeture par la touche Échap
+- **WHEN** la liste est triée par « Gain », le panneau de LVMH est ouvert et l'utilisateur appuie sur la touche Échap
+- **THEN** le panneau se ferme, la liste est toujours triée par « Gain » et la sélection clavier est sur « LVMH Moët Hennessy Louis Vuitton SE »
+
+### Requirement: RG-81 Adresse du panneau
+Le panneau d'une ligne SHALL avoir sa propre adresse : recharger la page, ou ouvrir cette adresse depuis un favori, affiche la liste des lignes avec le panneau de cette ligne ouvert par-dessus.
+
+#### Scenario: Rechargement avec le panneau ouvert
+- **WHEN** le panneau de la ligne Sanofi est ouvert et l'utilisateur recharge la page
+- **THEN** la liste des lignes est affichée avec le panneau de la ligne Sanofi ouvert par-dessus
+
+### Requirement: RG-82 Page de secours du panneau
+Si le panneau ne peut pas s'afficher par-dessus la liste, le nom de l'instrument SHALL ouvrir une page présentant le même contenu ; son bouton « Fermer » ramène à la liste des lignes, avec son tri et sa recherche.
+
+#### Scenario: Panneau indisponible
+- **WHEN** le navigateur ne peut pas afficher le panneau et l'utilisateur clique sur « Sanofi » dans la liste
+- **THEN** une page affiche l'en-tête, les chiffres clés et les sections de la ligne Sanofi, avec le bouton « Fermer »
+
+### Requirement: RG-83 Chiffres clés d'une ligne
+Sous l'en-tête, le panneau SHALL afficher, dans cet ordre, les chiffres clés « Performance annualisée » (RG-12, RG-13, RG-19), « Rendement total » (RG-85), « Gain » (RG-59), « Capital max engagé » (RG-84) et, pour une ligne détenue seulement, « Dernier cours » (RG-86). Ils ont les mêmes valeurs que dans la liste des lignes et suivent RG-62.
+
+#### Scenario: Ligne détenue
+- **WHEN** l'utilisateur ouvre le panneau de la ligne LVMH, détenue et valorisée
+- **THEN** les cinq chiffres clés sont affichés dans l'ordre, « Gain » ayant la même valeur que dans la liste des lignes
+
+#### Scenario: Ligne soldée
+- **WHEN** l'utilisateur ouvre le panneau de la ligne Sanofi, soldée
+- **THEN** quatre chiffres clés sont affichés, sans « Dernier cours »
+
+### Requirement: RG-84 Capital max engagé
+Le capital max engagé d'une ligne SHALL être le plus haut niveau atteint, dans chacune de ses périodes de détention (RG-87), par la somme des achats et transferts entrants de la période diminuée de ses ventes, chaque période partant de zéro ; les dividendes ne comptent pas. Il vaut 0,00 € sans période et affiche « — » si une division d'actions n'a pas de ratio. Il est affiché en euros avec 2 décimales.
+
+#### Scenario: Vente totale puis rachat
+- **WHEN** la ligne a un achat de 1 000,00 €, un dividende de 100,00 €, un achat de 200,00 €, une vente totale de 1 500,00 € puis un rachat de 1 250,00 €
+- **THEN** le capital max engagé est « 1 250,00 € »
+
+#### Scenario: Vente partielle
+- **WHEN** la ligne a un achat de 1 000,00 €, une vente partielle de 400,00 € puis un achat de 300,00 €, sans vente totale
+- **THEN** le capital max engagé est « 1 000,00 € »
+
+### Requirement: RG-85 Rendement total
+Le rendement total d'une ligne SHALL être son gain (RG-59) divisé par son total investi (RG-23), affiché en pourcentage avec 2 décimales, signé et coloré comme une performance (RG-62), et suivi de « Total investi : <montant> ». Il affiche « — » si le gain est « — » ou si le total investi est nul.
+
+#### Scenario: Ligne en gain
+- **WHEN** la ligne LVMH a un gain de +226,00 € et un total investi de 1 200,00 €
+- **THEN** son rendement total affiché est « 18,83 % », en vert, suivi de « Total investi : 1 200,00 € »
+
+#### Scenario: Rachat après une vente totale
+- **WHEN** la ligne a un gain de +300,00 €, un achat de 1 000,00 € vendu en totalité puis un rachat de 1 000,00 €
+- **THEN** son rendement total affiché est « 15,00 % », suivi de « Total investi : 2 000,00 € »
+
+### Requirement: RG-86 Dernier cours d'une ligne détenue
+Le chiffre clé « Dernier cours » SHALL afficher le dernier cours récupéré en ligne, en euros avec 2 décimales, suivi de sa date ; pour une action cotée dans une autre devise que l'euro, il est suivi de « <cours en devise> <devise> · <date> ». Sans cours connu, il affiche « — », sans date.
+
+#### Scenario: Action cotée en dollars
+- **WHEN** le dernier cours de NVIDIA Corp. est de 180,00 USD le 01/12/2026, soit 162,00 €
+- **THEN** le chiffre clé « Dernier cours » affiche « 162,00 € », suivi de « 180,00 USD · 01/12/2026 »
+
+#### Scenario: Action cotée en euros
+- **WHEN** le dernier cours de LVMH est de 700,00 € le 01/12/2026
+- **THEN** le chiffre clé « Dernier cours » affiche « 700,00 € », suivi de « 01/12/2026 »
+
+### Requirement: RG-87 Périodes de détention
+Le panneau SHALL afficher, sous le titre « Périodes de détention (<durée totale> au total) », une ligne par période, de la plus ancienne à la plus récente : « <début> → <fin> » et sa durée (RG-88). Une période commence quand la quantité détenue (RG-09) devient strictement positive et se termine quand elle redevient nulle ou négative ; la période en cours se termine par « aujourd'hui ».
+
+#### Scenario: Vente totale puis rachat
+- **WHEN** la ligne a un achat le 05/01/2021, une vente totale le 01/03/2024 et un achat le 01/06/2026, et nous sommes le 05/12/2026
+- **THEN** les périodes « 05/01/2021 → 01/03/2024 » (« 3 ans et 2 mois ») et « 01/06/2026 → aujourd'hui » (« 6 mois ») sont affichées sous « Périodes de détention (3 ans et 8 mois au total) »
+
+### Requirement: RG-88 Durée d'une période de détention
+La durée d'une période SHALL être le nombre de jours entre sa date de début et sa date de fin, ou aujourd'hui, converti en mois à raison de 12 mois pour 365,25 jours et arrondi au mois le plus proche. Elle est affichée « <n> mois », « <a> an(s) et <m> mois » à partir de 12 mois, en jours si elle est inférieure à un mois une fois arrondie. La durée totale est calculée de même sur la somme des jours des périodes.
+
+#### Scenario: Période courte
+- **WHEN** la ligne a été achetée le 01/03/2026 et entièrement vendue le 13/03/2026
+- **THEN** la période « 01/03/2026 → 13/03/2026 » a pour durée « 12 jours »
+
+### Requirement: RG-89 Périodes de détention non calculables
+Lorsqu'une division d'actions de la ligne n'a pas de ratio, le panneau SHALL afficher sous le titre « Périodes de détention », sans durée totale, le texte « Périodes de détention non calculables : saisissez le ratio de la division d'actions. » à la place des périodes.
+
+#### Scenario: Division sans ratio
+- **WHEN** l'utilisateur ouvre le panneau de la ligne NVIDIA Corp., dont le ratio de la division d'actions n'est pas saisi
+- **THEN** le texte « Périodes de détention non calculables : saisissez le ratio de la division d'actions. » est affiché sous « Périodes de détention »
+
+### Requirement: RG-90 Flux retenus pour le calcul
+Le panneau SHALL afficher, sous le titre « Flux retenus pour le calcul », les flux de la ligne par date croissante, avec leur date, leur libellé (« Achat », « Vente », « Transfert entrant » ou « Dividende ») et leur montant en euros, négatif en rouge, positif en vert. Pour une ligne détenue, la dernière ligne est « Valeur actuelle », à sa date et à son montant (RG-11), ou sans date avec « — » si elle n'en a pas.
+
+#### Scenario: Ligne détenue valorisée
+- **WHEN** la ligne LVMH a un achat de -1 200,00 € le 03/02/2025, un dividende de 26,00 € le 24/04/2025 et une valeur actuelle de 1 400,00 € datée du 01/12/2026
+- **THEN** les flux retenus sont, dans l'ordre, « Achat » -1 200,00 €, « Dividende » 26,00 € et « Valeur actuelle » 1 400,00 € au 01/12/2026
+
+#### Scenario: Division d'actions
+- **WHEN** l'utilisateur ouvre le panneau de la ligne NVIDIA Corp., qui a une division d'actions
+- **THEN** la division ne figure pas dans les flux retenus pour le calcul

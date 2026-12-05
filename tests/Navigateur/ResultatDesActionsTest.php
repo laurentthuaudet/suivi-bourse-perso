@@ -542,12 +542,12 @@ final class ResultatDesActionsTest extends NavigateurTestCase
      */
     private function retirerLeJeton(): void
     {
-        $this->script('document.querySelector("dialog[open] input[name$=\"[_token]\"]").remove()');
+        $this->script('document.querySelector("dialog[data-controller=boite][open] input[name$=\"[_token]\"]").remove()');
     }
 
     private function texteErreurs(): string
     {
-        $texte = $this->script('const e = document.querySelector("dialog[open] #erreurs"); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""');
+        $texte = $this->script('const e = document.querySelector("dialog[data-controller=boite][open] #erreurs"); return e ? e.textContent.trim().replace(/\s+/g, " ") : ""');
 
         return \is_string($texte) ? $texte : '';
     }

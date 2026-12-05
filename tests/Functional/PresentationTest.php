@@ -16,7 +16,7 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class PresentationTest extends TestFonctionnel
 {
-    #[TestDox('RG-65 — Menu « Lignes » / « Imports » sur la liste, l\'historique et la page « Imports », avec la page en cours signalée (historique : « Lignes »)')]
+    #[TestDox('RG-65 — Menu « Lignes » / « Imports » sur la liste, le panneau et la page « Imports », avec la page en cours signalée (panneau : « Lignes »)')]
     #[DataProvider('pages')]
     public function testRG65MenuEtPageEnCours(string $page, ?string $courante): void
     {
@@ -56,13 +56,13 @@ final class PresentationTest extends TestFonctionnel
     public static function pages(): iterable
     {
         yield 'RG-65 — liste des lignes' => ['/', 'Lignes'];
-        yield 'RG-65 — historique d\'une ligne' => ['/ligne/{ligne}', 'Lignes'];
+        yield 'RG-65 — panneau d\'une ligne' => ['/ligne/{ligne}', 'Lignes'];
         yield 'RG-65 — page « Imports »' => ['/imports', 'Imports'];
         yield 'RG-65 — page de secours de l\'import : aucune entrée signalée' => ['/import', null];
         yield 'RG-65 — page de secours de la suppression : aucune entrée signalée' => ['/imports/{import}/suppression', null];
     }
 
-    #[TestDox('RG-65 — De l\'historique de Sanofi à la page « Imports » avec le menu : « Imports » est signalé')]
+    #[TestDox('RG-65 — Du panneau de Sanofi à la page « Imports » avec le menu : « Imports » est signalé')]
     public function testRG65PasserDUneLigneAuxImports(): void
     {
         $ligne = $this->sanofi();
@@ -140,7 +140,7 @@ final class PresentationTest extends TestFonctionnel
 
     #[TestDox('RG-67 / RG-68 — Pages adaptées à l\'écran étroit et aux deux thèmes : viewport, thèmes clair et sombre, tableaux dans un cadre défilant')]
     #[DataProvider('pagesAvecTableau')]
-    public function testRG67RG68EnTete(string $page): void
+    public function testRG67RG68EnTete(string $page, int $tableaux): void
     {
         $ligne = $this->sanofi();
 
@@ -148,17 +148,17 @@ final class PresentationTest extends TestFonctionnel
 
         self::assertSame('width=device-width, initial-scale=1', $crawler->filter('meta[name="viewport"]')->attr('content'));
         self::assertSame('light dark', $crawler->filter('meta[name="color-scheme"]')->attr('content'));
-        self::assertCount(1, $crawler->filter('.tableau-defilant > table'));
+        self::assertCount($tableaux, $crawler->filter('.tableau-defilant > table'));
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, int}>
      */
     public static function pagesAvecTableau(): iterable
     {
-        yield 'RG-67 — liste des lignes' => ['/'];
-        yield 'RG-67 — historique d\'une ligne' => ['/ligne/{ligne}'];
-        yield 'RG-67 — page « Imports »' => ['/imports'];
+        yield 'RG-67 — liste des lignes' => ['/', 1];
+        yield 'RG-67 — panneau d\'une ligne (la liste et ses deux tableaux)' => ['/ligne/{ligne}', 3];
+        yield 'RG-67 — page « Imports »' => ['/imports', 1];
     }
 
     #[TestDox('RG-67 / RG-68 — Feuille de style : thème sombre selon l\'appareil, aucune police ni ressource externe ; pages sans lien externe')]

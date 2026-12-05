@@ -114,4 +114,17 @@ class Ligne
     {
         return $this->coursDate;
     }
+
+    /**
+     * Dernier cours dans la devise de cotation ; `null` pour un cours récupéré avant la conservation de la devise.
+     */
+    public function coursDeviseValeur(): ?Number
+    {
+        return null === $this->coursDeviseValeur ? null : new Number($this->coursDeviseValeur);
+    }
+
+    public function coursDevise(): ?string
+    {
+        return $this->coursDevise;
+    }
 }

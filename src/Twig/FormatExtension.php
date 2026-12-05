@@ -72,6 +72,15 @@ final class FormatExtension
     }
 
     /**
+     * Pourcentage déjà exprimé en points (rendement total, RG-85), à 2 décimales ; « — » si non calculable.
+     */
+    #[AsTwigFilter('rendement')]
+    public function rendement(?Number $pourcentage): string
+    {
+        return null === $pourcentage ? self::NON_CALCULABLE : self::grouper($pourcentage->round(2)->value).' %';
+    }
+
+    /**
      * Nombre sans zéros inutiles, avec au moins le nombre de décimales demandé.
      */
     #[AsTwigFilter('nombre')]
