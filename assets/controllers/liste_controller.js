@@ -62,6 +62,8 @@ export default class extends Controller {
     saisie() {
         this.#appliquer();
         // La zone annoncée attend la fin de la frappe : un lecteur d'écran ne lit pas chaque lettre.
+        // La première annonce, encore en attente, n'écrit pas le compte filtré avant ce délai.
+        clearTimeout(this.#annonce);
         clearTimeout(this.#minuteur);
         this.#minuteur = setTimeout(() => this.#annoncer(), this.delaiValue);
     }

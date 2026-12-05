@@ -489,9 +489,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->portefeuille();
         $this->navigateur->request('GET', '/?tri=gain.desc');
         $this->script('window.__marqueur = "intact"; document.getElementById("liste-lignes").setAttribute("data-liste-delai-value", "600000")');
-        // La première annonce (texte vide ici, donc invisible), différée de 100 ms à la connexion de la liste, doit être passée : sinon elle écrirait « 3 lignes sur 4 » trop tôt, avant la fin du délai de saisie.
-        // La connexion a lieu pendant « DOMContentLoaded » : 150 ms après la fin de cet événement, le minuteur est écoulé.
-        $this->attendre(fn (): bool => true === $this->script('return performance.now() > performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd + 150'), 'Première annonce passée.');
         $champ = $this->champ();
         $champ->click();
         $champ->sendKeys('fr00');
@@ -529,6 +526,31 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri de l\'adresse est conservé.');
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+    }
+
+    #[TestDox('RG-73 / RG-74 — Saisie avant la première annonce (100 ms après la connexion) : le nombre de lignes n\'est pas annoncé avant la fin du délai de saisie, bien que la liste soit déjà filtrée')]
+    public function testRG73SaisiePendantLaPremiereAnnonce(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+        $this->script('const liste = document.getElementById("liste-lignes"); liste.removeAttribute("data-controller"); liste.setAttribute("data-liste-delai-value", "600000")');
+
+        // Connexion, puis saisie dans le même script : la première annonce (100 ms) est encore en attente.
+        $this->pilote()->executeAsyncScript(<<<'JS'
+            const termine = arguments[arguments.length - 1];
+            document.getElementById("liste-lignes").setAttribute("data-controller", "liste");
+            setTimeout(() => {
+                const champ = document.getElementById("recherche-texte");
+                champ.value = "fr00";
+                champ.dispatchEvent(new Event("input", { bubbles: true }));
+                termine(true);
+            }, 0);
+            JS);
+        self::assertSame([self::LVMH, self::AIR_LIQUIDE, self::SANOFI], $this->lignes(), 'La liste est filtrée dès la saisie.');
+
+        usleep(400_000);
+
+        self::assertNotSame('3 lignes sur 4', $this->texte('#annonce-liste'), 'Le délai de saisie est long : rien n\'est annoncé.');
     }
 
     #[TestDox('RG-73 / RG-75 (R2) — Recherche venue de l\'adresse, effacée avant la connexion du contrôleur : à la connexion, toutes les lignes sont affichées, « Effacer la recherche » est masqué et « q » disparaît de l\'adresse')]
