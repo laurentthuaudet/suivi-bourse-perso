@@ -5,8 +5,9 @@
 {% block menu_courant %}imports{% endblock %}
 
 {% block body %}
-    <h1>Imports</h1>
-
+    <div class="titre-page">
+        <h1>Imports</h1>
+    </div>
     {% if imports is empty %}
         <p id="aucun-import">Aucun import. Importez un export de votre courtier.</p>
     {% else %}

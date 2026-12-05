@@ -142,8 +142,23 @@ final class PresentationTest extends NavigateurTestCase
     #[DataProvider('themes')]
     public function testRG68Contrastes(string $theme): void
     {
+        $this->controlerLesContrastes($theme, null);
+    }
+
+    #[TestDox('RG-68 — Mêmes contrastes avec un thème choisi opposé au réglage de l\'appareil (RG-91), y compris le libellé et le texte du champ « Thème »')]
+    #[DataProvider('themesChoisis')]
+    public function testRG68ContrastesThemeChoisi(string $appareil, string $choix): void
+    {
+        $this->controlerLesContrastes($appareil, $choix);
+    }
+
+    private function controlerLesContrastes(string $theme, ?string $choix): void
+    {
         $this->portefeuille();
         $this->theme($theme);
+        if (null !== $choix) {
+            $this->retenirLeChoix($choix);
+        }
         $this->navigateur->request('GET', '/');
         $this->script(<<<'JS'
             for (const type of ['succes', 'avertissement', 'erreur']) {
@@ -161,6 +176,7 @@ final class PresentationTest extends NavigateurTestCase
             '.moins-d-un-an', '.cours-ancien',
             '.message-succes', '.message-avertissement', '.message-erreur',
             'button.importer', '#formulaire-actualisation button',
+            '.theme label', '.theme select',
         ]);
 
         $this->enregistrerDivision(null, '2024-06-10', 'FR0000000088');
@@ -188,7 +204,18 @@ final class PresentationTest extends NavigateurTestCase
         $this->attendreBoiteOuverte();
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['dialog[data-controller=boite][open] input[type=text]', 'dialog[data-controller=boite][open] label'])];
 
-        self::assertSame([], $insuffisants, 'Contrastes inférieurs à 4,5 pour 1 (thème '.$theme.').');
+        self::assertSame([], $insuffisants, 'Contrastes inférieurs à 4,5 pour 1 (thème '.$theme.', choix '.($choix ?? 'aucun').').');
+    }
+
+    /**
+     * Réglage de l'appareil et choix à l'opposé (RG-91).
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function themesChoisis(): iterable
+    {
+        yield 'RG-68 — « Sombre » choisi, appareil clair' => ['light', 'sombre'];
+        yield 'RG-68 — « Clair » choisi, appareil sombre' => ['dark', 'clair'];
     }
 
     /**
@@ -284,9 +311,36 @@ final class PresentationTest extends NavigateurTestCase
     #[DataProvider('boitesEtThemes')]
     public function testRG68PendantLeTraitement(string $boite, string $theme): void
     {
+        $this->controlerLeTraitement($boite, $theme, null);
+    }
+
+    #[TestDox('RG-68 — Pendant « Traitement en cours. » (RG-49), avec un thème choisi opposé au réglage de l\'appareil (RG-91) : mêmes contrastes, seuls les boutons sont estompés')]
+    #[DataProvider('boitesEtThemesChoisis')]
+    public function testRG68PendantLeTraitementThemeChoisi(string $boite, string $appareil, string $choix): void
+    {
+        $this->controlerLeTraitement($boite, $appareil, $choix);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function boitesEtThemesChoisis(): iterable
+    {
+        foreach (['import', 'suppression', 'ratio'] as $boite) {
+            foreach (self::themesChoisis() as $nom => [$appareil, $choix]) {
+                yield \sprintf('%s, boîte %s', $nom, $boite) => [$boite, $appareil, $choix];
+            }
+        }
+    }
+
+    private function controlerLeTraitement(string $boite, string $theme, ?string $choix): void
+    {
         $this->portefeuille();
         $b = $this->preparerBoite($boite);
         $this->theme($theme);
+        if (null !== $choix) {
+            $this->retenirLeChoix($choix);
+        }
         $this->ouvrir($b);
         if ('import' === $boite) {
             $this->choisirFichier($this->exportEuros());
@@ -368,12 +422,27 @@ final class PresentationTest extends NavigateurTestCase
     #[DataProvider('themes')]
     public function testRG68ContrastesAuSurvol(string $theme): void
     {
+        $this->controlerLesContrastesAuSurvol($theme, null);
+    }
+
+    #[TestDox('RG-68 — Au survol, avec un thème choisi opposé au réglage de l\'appareil (RG-91) : mêmes contrastes, champ « Thème » compris')]
+    #[DataProvider('themesChoisis')]
+    public function testRG68ContrastesAuSurvolThemeChoisi(string $appareil, string $choix): void
+    {
+        $this->controlerLesContrastesAuSurvol($appareil, $choix);
+    }
+
+    private function controlerLesContrastesAuSurvol(string $theme, ?string $choix): void
+    {
         $this->portefeuille();
         $this->theme($theme);
+        if (null !== $choix) {
+            $this->retenirLeChoix($choix);
+        }
 
         $this->navigateur->request('GET', '/');
         $insuffisants = $this->contrastesInsuffisantsAuSurvol([
-            'header nav a[aria-current="page"]', '#menu-imports', 'button.importer', '#formulaire-actualisation button', 'td.instrument a',
+            'header nav a[aria-current="page"]', '#menu-imports', 'button.importer', '#formulaire-actualisation button', 'td.instrument a', '.theme select',
         ]);
         $this->navigateur->request('GET', '/imports');
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisantsAuSurvol(['button.supprimer'])];

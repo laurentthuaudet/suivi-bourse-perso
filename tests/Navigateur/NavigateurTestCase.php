@@ -110,14 +110,17 @@ abstract class NavigateurTestCase extends PantherTestCase
      */
     private function remettreLeNavigateurAZero(): void
     {
-        $this->navigateur->request('GET', '/imports');
-        $this->navigateur->manage()->deleteAllCookies();
-        $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 900));
-        $this->conditionsReseau(0);
+        // Avant la première page : un script injecté par un test précédent ne doit pas agir sur elle.
         if (null !== self::$scriptAvantChargement) {
             $this->cdp('Page.removeScriptToEvaluateOnNewDocument', ['identifier' => self::$scriptAvantChargement]);
             self::$scriptAvantChargement = null;
         }
+        $this->navigateur->request('GET', '/imports');
+        $this->navigateur->manage()->deleteAllCookies();
+        // Le choix du thème (RG-92) est gardé par le navigateur, pas dans un cookie : il est effacé aussi.
+        $this->script('localStorage.clear()');
+        $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 900));
+        $this->conditionsReseau(0);
     }
 
     /**
@@ -493,6 +496,14 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function attendreMessageDeLaPage(string $texte): void
     {
         $this->attendre(fn (): bool => str_contains($this->messagesDeLaPage(), $texte), \sprintf('Bandeau « %s » absent de la page.', $texte));
+    }
+
+    /**
+     * Choix du thème retenu par le navigateur (RG-92), pris en compte à la prochaine page chargée : « clair » ou « sombre ».
+     */
+    protected function retenirLeChoix(string $choix): void
+    {
+        $this->script(\sprintf('localStorage.setItem("theme", %s)', json_encode($choix, \JSON_THROW_ON_ERROR)));
     }
 
     protected function theme(string $theme): void

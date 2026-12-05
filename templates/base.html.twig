@@ -4,6 +4,15 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
+        {# Thème choisi (RG-92) : posé sur <html> avant le premier rendu, donc avant la feuille de style, pour ne jamais montrer l'autre thème. Le stockage peut être refusé : « Comme l'appareil ». #}
+        <script>
+            try {
+                const theme = localStorage.getItem('theme');
+                if (theme === 'clair' || theme === 'sombre') {
+                    document.documentElement.dataset.theme = theme;
+                }
+            } catch (e) {}
+        </script>
         <title>{% block title %}Performance des lignes{% endblock %}</title>
         <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
         {% block meta %}{% endblock %}
@@ -31,6 +40,15 @@
                 <a id="menu-lignes" href="{{ path('ligne_liste') }}"{% if 'lignes' == courant %} aria-current="page"{% endif %}>Lignes</a>
                 <a id="menu-imports" href="{{ path('imports_liste') }}"{% if 'imports' == courant %} aria-current="page"{% endif %}>Imports</a>
             </nav>
+            {# Choix du thème (RG-91) : masqué tant que le contrôleur « theme » ne l'a pas révélé (scripts désactivés, RG-92). #}
+            <div class="theme" data-controller="theme" data-theme-target="champ" hidden>
+                <label for="theme">Thème</label>
+                <select id="theme" data-theme-target="choix" data-action="change->theme#choisir">
+                    <option value="">Comme l'appareil</option>
+                    <option value="clair">Clair</option>
+                    <option value="sombre">Sombre</option>
+                </select>
+            </div>
         </header>
 
         {# Messages d'action : une page qui les montre ailleurs (panneau d'une ligne, RG-80) vide ce bloc, la session les garde pour elle. #}
