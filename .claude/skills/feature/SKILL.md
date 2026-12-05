@@ -52,6 +52,16 @@ git branch -d <type>/<ticket>
 
 En cas de conflit, arrête-toi et montre-le.
 
+## 7. Mise à jour de `suivi.md` — toi-même
+
+Après le merge, mets à jour `suivi.md` (pense-bête à la racine, hors git : ne jamais l'ajouter ni le commiter) :
+- coche l'entrée qui correspondait à ce ticket (ou ajoute-la si elle n'existait pas), avec une ligne de résumé, la date et le commit de merge ;
+- ajoute les remarques non bloquantes du contrôle laissées ouvertes, dans le tableau « Remarques mineures du contrôle » ;
+- note les idées ou besoins remis à plus tard pendant le circuit ;
+- coche ce que ce travail a rendu sans objet.
+
+Garde le style du fichier (phrases courtes, références entre parenthèses) et mets à jour sa date d'état.
+
 ## Garde-fous
 
 - **ÉCART FONCTIONNEL** (comportement que les specs ne définissent pas) : suspends et fais trancher l'utilisateur, sauf le wording, que `analyste-fonctionnel` choisit. Si la décision ajoute une règle, la suite passe par `/besoin`.
@@ -62,4 +72,4 @@ En cas de conflit, arrête-toi et montre-le.
 
 ## Rapport final
 
-Verdict, branche et commits (`git log --oneline main..HEAD`), merge effectué ou non, fichiers modifiés, nombre d'itérations.
+Verdict, branche et commits (`git log --oneline main..HEAD`), merge effectué ou non, `suivi.md` mis à jour, fichiers modifiés, nombre d'itérations.

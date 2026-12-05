@@ -50,12 +50,14 @@ Elle se mène dans la conversation principale, sans sous-agent, avec le modèle 
 [H] openspec archive ► deltas fusionnés dans openspec/specs/
    ▼
 [I] Merge dans main (accord explicite)
+   ▼
+[J] Mise à jour de suivi.md (pense-bête hors git)
 ```
 
 ### Circuit court — `/feature`
 
 ```
-developpeur (test qui reproduit, puis correction) ► quality gates ► controleur ► commit ► merge
+developpeur (test qui reproduit, puis correction) ► quality gates ► controleur ► commit ► merge ► suivi.md
 ```
 
 Aucun changement OpenSpec : la référence est la spec existante. Si le comportement attendu doit changer, ou n'est décrit nulle part, on bascule sur `/besoin`.
