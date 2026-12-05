@@ -95,6 +95,16 @@ git branch -d feat/<change>
 
 En cas de conflit, arrête-toi et montre-le : ne le résous pas seul.
 
+## J. Mise à jour de `suivi.md` — toi-même
+
+Après le merge, mets à jour `suivi.md` (pense-bête à la racine, hors git : ne jamais l'ajouter ni le commiter) :
+- coche l'entrée qui correspondait à ce besoin (ou ajoute-la si elle n'existait pas), avec une ligne de résumé, la date et le commit de merge ;
+- ajoute les remarques non bloquantes du contrôle laissées ouvertes, dans le tableau « Remarques mineures du contrôle » ;
+- note les idées ou besoins remis à plus tard pendant le circuit, et le dossier archivé dans « Pour mémoire » ;
+- coche ce que ce travail a rendu sans objet.
+
+Garde le style du fichier (phrases courtes, références entre parenthèses) et mets à jour sa date d'état.
+
 ## Garde-fous
 
 - **ÉCART FONCTIONNEL** signalé par un agent : analyste en mode « révision ». Il tranche les niveaux 2 et 3, et le circuit continue ; pour le niveau 1, suspends la partie concernée jusqu'à la décision du donneur d'ordre. Ni le développeur, ni le contrôleur, ni toi ne tranchez un écart.
@@ -107,4 +117,4 @@ En cas de conflit, arrête-toi et montre-le : ne le résous pas seul.
 
 ## Rapport final
 
-Statut (recette, archivage, merge), branche et commits, capacités mises à jour dans `openspec/specs/`, nombre de rounds de questions et d'itérations de contrôle, liens vers les fichiers du changement archivé.
+Statut (recette, archivage, merge, `suivi.md` mis à jour), branche et commits, capacités mises à jour dans `openspec/specs/`, nombre de rounds de questions et d'itérations de contrôle, liens vers les fichiers du changement archivé.
