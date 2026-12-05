@@ -190,7 +190,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $annonces = $this->script('return window.__annonces');
         self::assertIsArray($annonces);
         self::assertCount(2, array_filter($annonces, static fn (mixed $a): bool => $phrase === $a), 'La phrase est écrite deux fois, la zone ayant été vidée entre les deux.');
-        $this->assertChaqueEcritureSuiviDUnVidage($annonces);
+        $this->assertChaqueEcriturePrecedeeDUnVidage($annonces);
 
         // Exactement la même phrase deux fois de suite (Entrée dans le champ) : sans vidage, le texte ne changerait pas.
         $this->champ()->click();
@@ -206,7 +206,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
     /**
      * Chaque texte écrit dans la zone annoncée (observé par MutationObserver) est précédé d'une écriture vide : la phrase est lue à chaque fois.
      */
-    private function assertChaqueEcritureSuiviDUnVidage(mixed $annonces): void
+    private function assertChaqueEcriturePrecedeeDUnVidage(mixed $annonces): void
     {
         self::assertIsArray($annonces);
         foreach ($annonces as $i => $texte) {
@@ -524,6 +524,27 @@ final class TriRechercheListeTest extends NavigateurTestCase
         self::assertSame('Gain ▼', $this->texte('th[aria-sort]'), 'Le tri de l\'adresse est conservé.');
         self::assertSame('fr00', $this->script('return document.getElementById("recherche-texte").value'));
         self::assertStringEndsWith('/?tri=gain.desc&q=fr00', $this->navigateur->getCurrentURL());
+    }
+
+    #[TestDox('RG-73 / RG-75 (R2) — Recherche venue de l\'adresse, effacée avant la connexion du contrôleur : à la connexion, toutes les lignes sont affichées, « Effacer la recherche » est masqué et « q » disparaît de l\'adresse')]
+    public function testRG73RechercheDeLAdresseEffaceeAvantLaConnexion(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?q=fr00');
+        $this->script('document.getElementById("liste-lignes").removeAttribute("data-controller")');
+        $champ = $this->champ();
+        $champ->click();
+
+        $champ->sendKeys(str_repeat(WebDriverKeys::BACKSPACE, 4));
+
+        self::assertSame('', $this->script('return document.getElementById("recherche-texte").value'));
+        $this->script('document.getElementById("liste-lignes").setAttribute("data-controller", "liste")');
+
+        $this->attendreLignes(self::PAR_DEFAUT);
+        $this->attendre(fn (): bool => true === $this->script('return document.getElementById("effacer-recherche").hidden'), '« Effacer la recherche » est encore affiché.');
+        self::assertFalse($this->visible('#compte-lignes'));
+        self::assertStringEndsWith('/', $this->navigateur->getCurrentURL());
+        self::assertStringNotContainsString('q=', $this->navigateur->getCurrentURL());
     }
 
     #[TestDox('RG-73 (C1) — Entrée dans le champ sans JavaScript : le formulaire est soumis par le bouton par défaut, adresse « tri=… & q=… », lignes filtrées, tri conservé')]
