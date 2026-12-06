@@ -17,6 +17,7 @@ use App\Performance\CalculPerformance;
 use App\Performance\ColonneTri;
 use App\Performance\EtatListe;
 use App\Performance\ListeLignes;
+use App\Performance\PanneauLigne;
 use App\Performance\Portefeuille;
 use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -198,6 +199,7 @@ final class LigneController extends AbstractController
     {
         $etat = EtatListe::depuisRequete($request);
         $toutes = $this->portefeuille->lignes();
+        $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne);
 
         return $this->render('ligne/liste.html.twig', [
             'lignes' => ListeLignes::composer($toutes, $etat),
@@ -206,9 +208,9 @@ final class LigneController extends AbstractController
             'colonnes' => ColonneTri::cases(),
             'chiffres' => CalculPerformance::portefeuille($toutes),
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
-            'panneau' => null === $ligne ? null : $this->portefeuille->panneau($ligne),
-            'focus' => null === $ligne ? null : $this->operationAFocaliser($request),
-            'formulaire_exclusion' => null === $ligne ? null : $this->formulaireExclusion(),
+            'panneau' => $panneau,
+            'focus' => null === $panneau ? null : $this->operationAFocaliser($request),
+            'formulaires_exclusion' => null === $panneau ? [] : $this->formulairesExclusion($panneau),
         ]);
     }
 
@@ -218,11 +220,13 @@ final class LigneController extends AbstractController
             return $this->rendreLaListe($request, $ligne);
         }
 
+        $panneau = $this->portefeuille->panneau($ligne);
+
         return $this->render('ligne/panneau.html.twig', [
-            'panneau' => $this->portefeuille->panneau($ligne),
+            'panneau' => $panneau,
             'etat' => EtatListe::depuisRequete($request),
             'focus' => $this->operationAFocaliser($request),
-            'formulaire_exclusion' => $this->formulaireExclusion(),
+            'formulaires_exclusion' => $this->formulairesExclusion($panneau),
         ]);
     }
 
@@ -236,9 +240,20 @@ final class LigneController extends AbstractController
         return \is_int($id) ? $id : null;
     }
 
-    private function formulaireExclusion(): FormView
+    /**
+     * Un formulaire (donc une vue) par opération : un champ de formulaire ne se rend qu'une fois, et chaque bouton doit porter le champ de jeton
+     * complet (data-controller="csrf-protection"), faute de quoi le jeton n'est pas doublé dans un cookie et la requête est refusée (RG-93).
+     *
+     * @return array<int, FormView>
+     */
+    private function formulairesExclusion(PanneauLigne $panneau): array
     {
-        return $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
+        $formulaires = [];
+        foreach ($panneau->elements as $element) {
+            $formulaires[(int) $element->operation->getId()] = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
+        }
+
+        return $formulaires;
     }
 
     /**

@@ -91,6 +91,21 @@ final class ExclusionOperationTest extends NavigateurTestCase
         self::assertSame($position, $this->script('return Math.round(window.scrollY)'));
     }
 
+    #[TestDox('RG-93 — Exclusion après l\'envoi d\'un autre formulaire dans la même session (ratio, import…) : acceptée, jamais « La page a expiré… » (jeton double envoi)')]
+    public function testRG93ExclusionApresUnAutreFormulaire(): void
+    {
+        $boite = $this->preparerBoite('ratio');
+        $this->ouvrir($boite);
+        $this->saisirLeRatio('20');
+        $this->agir();
+        $this->attendreMessageDeLaPage('Ratio de division enregistré.');
+
+        $this->cliquer($this->bouton('Exclure : Achat du 10/01/2023'));
+
+        $this->attendre(fn (): bool => 'Opération exclue du calcul.' === $this->texte('#messages-panneau'), 'L\'exclusion a été refusée : '.$this->texte('#messages-panneau'));
+        self::assertSame(1, $this->nombreExclues());
+    }
+
     /**
      * @return iterable<string, array{bool}>
      */

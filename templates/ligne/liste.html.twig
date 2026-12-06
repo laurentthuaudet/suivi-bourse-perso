@@ -151,7 +151,7 @@
         {# Annonce aux lecteurs d'écran du message d'une action (RG-93, RG-94) : région vide à l'insertion, remplie ensuite par le contrôleur ; une région insérée déjà remplie n'est pas lue. #}
         <p id="annonce-panneau" class="sr-only" role="status" data-panneau-target="annonce"></p>
         {% if panneau %}
-            {{ include('ligne/panneau.html.twig', {panneau: panneau, etat: etat, focus: focus, formulaire_exclusion: formulaire_exclusion}) }}
+            {{ include('ligne/panneau.html.twig', {panneau: panneau, etat: etat, focus: focus, formulaires_exclusion: formulaires_exclusion}) }}
         {% endif %}
     </dialog>
 {% endblock %}

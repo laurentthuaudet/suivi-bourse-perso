@@ -119,6 +119,22 @@ final class ExclusionOperationTest extends TestFonctionnel
         self::assertSame('Réintégrer', $apres->filter('tr.element.exclue td.calcul button')->text());
     }
 
+    #[TestDox('RG-93 — Jeton de chaque bouton : champ complet « data-controller=csrf-protection » (jeton doublé par cookie, sans quoi la requête est refusée après un autre formulaire), identifiants uniques')]
+    public function testRG93JetonDoubleParLeNavigateur(): void
+    {
+        $panneau = $this->panneau($this->sanofi());
+
+        $jetons = $panneau->filter('td.calcul form input[name="exclusion[_token]"]');
+
+        self::assertCount(3, $jetons);
+        $identifiants = $jetons->each(static function (Crawler $jeton): string {
+            self::assertSame('csrf-protection', $jeton->attr('data-controller'));
+
+            return (string) $jeton->attr('id');
+        });
+        self::assertSame($identifiants, array_values(array_unique($identifiants)));
+    }
+
     #[TestDox('RG-93 / RG-77 — Tri et recherche de la liste repris dans l\'adresse d\'action et de retour')]
     public function testRG93TriEtRechercheConserves(): void
     {

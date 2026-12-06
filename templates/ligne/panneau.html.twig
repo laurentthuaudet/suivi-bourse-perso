@@ -1,6 +1,6 @@
 {#
     Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
-    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaire_exclusion (FormView), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
+    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaires_exclusion (FormView par identifiant d'opération), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
 #}
 {% set performance = panneau.performance %}
 {% set ligne = performance.ligne %}
@@ -125,12 +125,14 @@
                             <td class="montant nombre {{ element.operation.exclueDuCalcul ? '' : element.montant|tendance }}">{{ element.montant|montant }}</td>
                             <td class="calcul">
                                 {% set exclue = element.operation.exclueDuCalcul %}
+                                {% set formulaire = formulaires_exclusion[element.operation.id] %}
                                 {% set intitule = element.operation.type.libelle ~ ' du ' ~ element.date|date('d/m/Y') %}
                                 {% if exclue %}<span class="mention-exclue">Exclue du calcul</span>{% endif %}
-                                {{ form_start(formulaire_exclusion, {action: path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: element.operation.id}|merge(etat.parametres)), attr: {'data-turbo-action': 'replace', 'data-panneau-ecriture': ''}}) }}
-                                    <input type="hidden" name="{{ formulaire_exclusion._token.vars.full_name }}" value="{{ formulaire_exclusion._token.vars.value }}">
+                                {{ form_start(formulaire, {action: path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: element.operation.id}|merge(etat.parametres)), attr: {'data-turbo-action': 'replace', 'data-panneau-ecriture': ''}}) }}
+                                    {# Le champ du jeton porte data-controller="csrf-protection" : sans lui, le jeton n'est pas doublé dans un cookie et la requête est refusée dès qu'un autre formulaire a servi dans la session (RG-93). Identifiant propre à chaque bouton. #}
+                                    {{ form_widget(formulaire._token, {id: 'exclusion-jeton-' ~ element.operation.id}) }}
                                     <button type="submit" class="{{ exclue ? 'reintegrer' : 'exclure' }}" aria-label="{{ exclue ? 'Réintégrer' : 'Exclure' }} : {{ intitule }}"{% if focus == element.operation.id %} data-panneau-focus{% endif %}>{{ exclue ? 'Réintégrer' : 'Exclure' }}</button>
-                                {{ form_end(formulaire_exclusion, {render_rest: false}) }}
+                                {{ form_end(formulaire, {render_rest: false}) }}
                             </td>
                         </tr>
                     {% endfor %}
