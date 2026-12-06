@@ -302,6 +302,7 @@ final class TriLignesTest extends TestCase
             moinsDUnAn: false,
             gain: null === $gain ? null : F::nombre($gain),
             flux: [],
+            nombreExclues: 0,
         );
     }
 

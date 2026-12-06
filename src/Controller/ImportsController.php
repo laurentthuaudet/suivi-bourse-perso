@@ -49,6 +49,7 @@ final class ImportsController extends AbstractController
             'import' => $import,
             'nb_operations' => $nbOperations,
             'nb_ratios' => $operations->nombreRatiosDeLImport($import),
+            'nb_exclues' => $operations->nombreExcluesDeLImport($import),
             'nb_lignes' => $lignes->nombreSansAutreOperation($import),
             'avertissement' => $nbOperations > 0 && $imports->aUnPlusRecentAvecDesIgnorees($import),
             'formulaire' => $this->createForm(SuppressionImportType::class, null, [

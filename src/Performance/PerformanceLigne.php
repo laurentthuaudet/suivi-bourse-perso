@@ -28,6 +28,7 @@ final readonly class PerformanceLigne
         public bool $moinsDUnAn,
         public ?Number $gain,
         public array $flux,
+        public int $nombreExclues,
     ) {
     }
 

@@ -23,8 +23,8 @@ use PHPUnit\Framework\Attributes\TestDox;
  */
 final class InsertionParLotsTest extends TestFonctionnel
 {
-    /** Colonnes de la table « operation » : toute colonne ajoutée doit être ajoutée aussi à l'insertion par lots. */
-    private const array COLONNES = ['id', 'quantite', 'cours', 'montant_eur', 'taux_change', 'ratio_division', 'ligne_fichier', 'type', 'date', 'id_courtier', 'devise_cours', 'ligne_id', 'import_id'];
+    /** Colonnes de la table « operation » : toute colonne ajoutée doit être ajoutée aussi à l'insertion par lots, ou porter un défaut en base : « exclue_du_calcul » vaut false (opération importée incluse, RG-93). */
+    private const array COLONNES = ['id', 'quantite', 'cours', 'montant_eur', 'taux_change', 'ratio_division', 'ligne_fichier', 'type', 'date', 'id_courtier', 'devise_cours', 'ligne_id', 'import_id', 'exclue_du_calcul'];
 
     #[TestDox('RG-04 — Opération insérée par lot et opération enregistrée par l\'ORM : mêmes valeurs dans chaque colonne, pour chaque type d\'opération et avec des valeurs nulles')]
     public function testEquivalenceAvecLORM(): void

@@ -21,6 +21,7 @@ final readonly class ElementHistorique
         public ?Number $cours,
         public ?string $devise,
         public ?Number $montant,
+        public Operation $operation,
         public ?Operation $division = null,
     ) {
     }
@@ -31,9 +32,9 @@ final readonly class ElementHistorique
     public static function depuisOperation(Operation $operation): self
     {
         return match ($operation->type) {
-            TypeOperation::Division => new self($operation->date, self::libelleDivision($operation->ratioDivision()), null, null, null, null, $operation),
-            TypeOperation::Dividende => new self($operation->date, $operation->type->libelle(), null, null, null, $operation->montantEur()),
-            default => new self($operation->date, $operation->type->libelle(), $operation->quantite(), $operation->cours(), $operation->deviseCours, $operation->montantEur()),
+            TypeOperation::Division => new self($operation->date, self::libelleDivision($operation->ratioDivision()), null, null, null, null, $operation, $operation),
+            TypeOperation::Dividende => new self($operation->date, $operation->type->libelle(), null, null, null, $operation->montantEur(), $operation),
+            default => new self($operation->date, $operation->type->libelle(), $operation->quantite(), $operation->cours(), $operation->deviseCours, $operation->montantEur(), $operation),
         };
     }
 

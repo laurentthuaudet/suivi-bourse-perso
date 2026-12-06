@@ -66,6 +66,30 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Opérations d'un import exclues du calcul, toutes lignes confondues (RG-99).
+     */
+    public function nombreExcluesDeLImport(Import $import): int
+    {
+        return $this->count(['import' => $import, 'exclueDuCalcul' => true]);
+    }
+
+    /**
+     * Fixe l'état d'exclusion d'une opération de la ligne par une seule requête (RG-93, RG-94) : un état cible, pas une bascule,
+     * donc idempotent. `false` si l'opération n'existe plus, supprimée avec son import entre la lecture et l'écriture (RG-98).
+     */
+    public function definirExclusion(Operation $operation, bool $exclue): bool
+    {
+        $touchees = $this->getEntityManager()
+            ->createQuery('UPDATE '.Operation::class.' o SET o.exclueDuCalcul = :etat WHERE o.id = :id AND o.ligne = :ligne')
+            ->setParameter('etat', $exclue)
+            ->setParameter('id', $operation->getId())
+            ->setParameter('ligne', $operation->ligne)
+            ->execute();
+
+        return \is_int($touchees) ? $touchees > 0 : throw new \UnexpectedValueException('Nombre d\'opérations modifiées illisible.');
+    }
+
+    /**
      * @return list<int> identifiants des lignes ayant au moins une opération de l'import
      */
     public function idsLignesDeLImport(Import $import): array
@@ -93,6 +117,7 @@ class OperationRepository extends ServiceEntityRepository
 
     /**
      * ID d'opération du courtier déjà importés parmi ceux donnés (RG-04) ; un seul paramètre JSON, sans charger d'entités.
+     * Ne filtre jamais sur l'exclusion : une opération exclue reste « déjà importée » (RG-95).
      *
      * @param list<string> $ids
      *
@@ -116,6 +141,7 @@ class OperationRepository extends ServiceEntityRepository
 
     /**
      * Opérations sur titres déjà importées pour les codes ISIN donnés, regroupées par date, ISIN, type et montant (RG-04).
+     * Ne filtre jamais sur l'exclusion : une opération exclue reste « déjà importée » (RG-95).
      *
      * @param list<string> $isins
      *

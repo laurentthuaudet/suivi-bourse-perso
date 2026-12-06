@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Performance;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Performance\CalculPerformance;
+use App\Performance\OperationsLigne;
 use App\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;
 use BcMath\Number;
@@ -466,7 +467,7 @@ final class CalculPerformanceTest extends TestCase
      */
     private static function calculer(Ligne $ligne, array $operations): PerformanceLigne
     {
-        return CalculPerformance::ligne($ligne, $operations);
+        return CalculPerformance::ligne($ligne, OperationsLigne::depuis($operations));
     }
 
     private static function quantite(PerformanceLigne $performance): string

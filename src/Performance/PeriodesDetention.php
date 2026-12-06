@@ -29,7 +29,7 @@ final readonly class PeriodesDetention
     }
 
     /**
-     * @param list<Operation> $operations
+     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
      */
     public static function calculer(array $operations): self
     {
