@@ -250,7 +250,7 @@ final class LigneController extends AbstractController
     {
         $formulaires = [];
         foreach ($panneau->elements as $element) {
-            $formulaires[(int) $element->operation->getId()] = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
+            $formulaires[$element->operation->getId() ?? throw new \LogicException('Opération non enregistrée.')] = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
         }
 
         return $formulaires;
