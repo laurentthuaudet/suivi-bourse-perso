@@ -10,6 +10,7 @@ use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Tests\Double\CoursEnMemoire;
+use App\Tests\Double\HistoriqueCw8EnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\EffaceurBaseNavigateur;
@@ -76,6 +77,7 @@ abstract class NavigateurTestCase extends PantherTestCase
         self::bootKernel();
         EffaceurBaseNavigateur::effacer($this->connexion());
         CoursEnMemoire::reinitialiser();
+        HistoriqueCw8EnMemoire::reinitialiser();
         TauxChangeEnMemoire::reinitialiser();
 
         $this->navigateur = self::createPantherClient([

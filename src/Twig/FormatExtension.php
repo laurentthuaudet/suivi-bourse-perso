@@ -72,6 +72,35 @@ final class FormatExtension
     }
 
     /**
+     * Écart avec le CW8 en points, 1 décimale, précédé de « + » s'il est positif une fois arrondi (RG-103).
+     */
+    #[AsTwigFilter('ecart')]
+    public function ecart(?float $points): string
+    {
+        if (null === $points) {
+            return self::NON_CALCULABLE;
+        }
+        $arrondi = round($points, 1);
+
+        return ($arrondi > 0 ? '+' : '').number_format(0.0 === $arrondi ? 0.0 : $arrondi, 1, ',', ' ');
+    }
+
+    /**
+     * Classe de couleur d'un écart avec le CW8, décidée sur la valeur affichée après arrondi (RG-103) : vert si positif, rouge si négatif,
+     * vide s'il est nul.
+     */
+    #[AsTwigFilter('tendance_ecart')]
+    public function tendanceEcart(?float $points): string
+    {
+        return match (true) {
+            null === $points => '',
+            round($points, 1) > 0 => 'positif',
+            round($points, 1) < 0 => 'negatif',
+            default => '',
+        };
+    }
+
+    /**
      * Pourcentage déjà exprimé en points (rendement total, RG-85), à 2 décimales ; « — » si non calculable.
      */
     #[AsTwigFilter('rendement')]

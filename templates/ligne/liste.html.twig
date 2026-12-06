@@ -59,6 +59,16 @@
                 <dd class="{{ chiffres.performance|tendance }}">{{ chiffres.performance|pourcentage }}</dd>
                 {% if chiffres.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
             </div>
+            {# RG-105, RG-108 : placement CW8 recevant les flux retenus de toutes les lignes. #}
+            <div class="chiffre" id="chiffre-cw8">
+                <dt>CW8 à flux identiques</dt>
+                <dd class="{{ cw8.performance|tendance }}">{{ cw8.performance|pourcentage }}</dd>
+                {% if cw8.ecart is not null %}
+                    <dd class="sous-ligne ecart {{ cw8.ecart|tendance_ecart }}">Écart : {{ cw8.ecart|ecart }} pts</dd>
+                {% elseif cw8.jourSansCours %}
+                    <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ cw8.jourSansCours|date('d/m/Y') }}</dd>
+                {% endif %}
+            </div>
         </dl>
 
         {# Toutes les lignes sont rendues, dans l'ordre de l'adresse ; celles que la recherche écarte sont masquées. Sans JavaScript, le formulaire GET

@@ -39,6 +39,7 @@ final class CalculPerformance
             };
         }
 
+        $fluxOperations = $flux;
         [$valeurActuelle, $dateValeur] = $detenue && !$quantite->divisionARenseigner
             ? self::valeurActuelle($ligne, $quantite->quantite, $flux)
             : [null, null];
@@ -63,6 +64,7 @@ final class CalculPerformance
             gain: self::gain($detenue, $quantite->divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
             flux: $flux,
             nombreExclues: $operations->nombreExclues,
+            fluxOperations: $fluxOperations,
         );
     }
 

@@ -46,6 +46,16 @@ class OperationRepository extends ServiceEntityRepository
         return $this->findBy(['ligne' => $ligne], self::ORDRE);
     }
 
+    /**
+     * Date de la plus ancienne opération importée, exclues comprises : l'historique du CW8 doit couvrir aussi celles qu'on réintégrerait (RG-106).
+     */
+    public function plusAncienneDate(): ?\DateTimeImmutable
+    {
+        $date = $this->getEntityManager()->getConnection()->fetchOne('SELECT MIN(date) FROM operation');
+
+        return \is_string($date) ? new \DateTimeImmutable($date) : null;
+    }
+
     public function nombreDeLImport(Import $import): int
     {
         return $this->count(['import' => $import]);

@@ -364,7 +364,7 @@ final class PanneauLigneTest extends TestFonctionnel
 
     // RG-83 — Chiffres clés
 
-    #[TestDox('RG-83 — Ligne détenue valorisée : cinq chiffres clés dans l\'ordre, mêmes valeurs que la liste (scénario)')]
+    #[TestDox('RG-83 — Ligne détenue valorisée : six chiffres clés dans l\'ordre, mêmes valeurs que la liste (scénario)')]
     public function testRG83LigneDetenue(): void
     {
         $ligne = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
@@ -375,7 +375,7 @@ final class PanneauLigneTest extends TestFonctionnel
         $liste = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Performance annualisée', 'Rendement total', 'Gain', 'Capital max engagé', 'Dernier cours'],
+            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé', 'Dernier cours'],
             $panneau->filter('#chiffres-ligne .chiffre dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
         self::assertSame(self::cellule($liste, 'FR0000121014', 'gain'), $panneau->filter('#ligne-gain .valeur')->text());
@@ -385,13 +385,13 @@ final class PanneauLigneTest extends TestFonctionnel
         self::assertSame('18,83 %', $panneau->filter('#ligne-rendement .valeur')->text());
     }
 
-    #[TestDox('RG-83 — Ligne soldée : quatre chiffres clés, sans « Dernier cours » (scénario)')]
+    #[TestDox('RG-83 — Ligne soldée : cinq chiffres clés, sans « Dernier cours » (scénario)')]
     public function testRG83LigneSoldee(): void
     {
         $panneau = $this->historique($this->sanofi());
 
         self::assertSame(
-            ['Performance annualisée', 'Rendement total', 'Gain', 'Capital max engagé'],
+            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé'],
             $panneau->filter('#chiffres-ligne .chiffre dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
     }
@@ -744,7 +744,7 @@ final class PanneauLigneTest extends TestFonctionnel
         $page = $this->pagePleine($this->sanofi());
 
         self::assertSame('Sanofi', $page->filter('#panneau-titre')->text());
-        self::assertCount(4, $page->filter('#chiffres-ligne .chiffre'));
+        self::assertCount(5, $page->filter('#chiffres-ligne .chiffre'));
         foreach (['periodes', 'flux-retenus', 'operations'] as $section) {
             self::assertCount(1, $page->filter('#'.$section));
         }

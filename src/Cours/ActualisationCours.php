@@ -7,6 +7,8 @@ namespace App\Cours;
 use App\Change\FournisseurTauxChange;
 use App\Entity\Ligne;
 use App\Performance\Portefeuille;
+use App\Repository\CoursCw8Repository;
+use App\Repository\OperationRepository;
 use BcMath\Number;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -22,11 +24,18 @@ final readonly class ActualisationCours
         private FournisseurCours $fournisseurCours,
         private FournisseurTauxChange $tauxChange,
         private EntityManagerInterface $entityManager,
+        private FournisseurHistoriqueCw8 $historiqueCw8,
+        private OperationRepository $operations,
+        private CoursCw8Repository $coursCw8,
     ) {
     }
 
     public function actualiser(): ResultatActualisation
     {
+        // La demande du CW8 part avant celles des lignes et progresse pendant qu'on attend leurs réponses (RG-106).
+        $depuis = $this->operations->plusAncienneDate();
+        $historique = null === $depuis ? null : $this->historiqueCw8->demander($depuis);
+
         $detenues = $this->portefeuille->lignesDetenues();
         $cours = $this->fournisseurCours->coursDes($detenues);
         $obtenus = 0;
@@ -40,7 +49,27 @@ final readonly class ActualisationCours
         }
         $this->entityManager->flush();
 
-        return new ResultatActualisation($obtenus, \count($detenues), $indisponibles);
+        return new ResultatActualisation($obtenus, \count($detenues), $indisponibles, null === $historique ? null : $this->actualiserCw8($historique));
+    }
+
+    /**
+     * RG-106, RG-107 : les cours obtenus remplacent ceux conservés ; sinon les cours conservés restent et l'avertissement est rendu.
+     * Un historique partiel est conservé sans avertissement.
+     */
+    private function actualiserCw8(HistoriqueCw8Attendu $historique): ?string
+    {
+        $cours = $historique->cours();
+        if (null !== $cours) {
+            $this->coursCw8->remplacer($cours);
+
+            return null;
+        }
+
+        $dernier = $this->coursCw8->dernierJour();
+
+        return null === $dernier
+            ? 'Cours indisponible pour le CW8 : aucun cours connu.'
+            : \sprintf('Cours indisponible pour le CW8 : dernier cours connu du %s conservé.', $dernier->format('d/m/Y'));
     }
 
     private function actualiserLigne(Ligne $ligne, ?CoursObtenu $cours): bool

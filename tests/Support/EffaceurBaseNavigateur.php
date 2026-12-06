@@ -21,6 +21,6 @@ final class EffaceurBaseNavigateur
             throw new \RuntimeException(\sprintf('Effacement refusé : la connexion pointe sur la base « %s », pas sur « %s ». Lancez « composer test:navigateur ».', \is_string($nom) ? $nom : 'inconnue', self::BASE));
         }
 
-        $connexion->executeStatement('TRUNCATE operation, import, ligne RESTART IDENTITY CASCADE');
+        $connexion->executeStatement('TRUNCATE operation, import, ligne, cours_cw8 RESTART IDENTITY CASCADE');
     }
 }

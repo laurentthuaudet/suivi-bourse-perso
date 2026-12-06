@@ -200,13 +200,15 @@ final class LigneController extends AbstractController
         $etat = EtatListe::depuisRequete($request);
         $toutes = $this->portefeuille->lignes();
         $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne);
+        $chiffres = CalculPerformance::portefeuille($toutes);
 
         return $this->render('ligne/liste.html.twig', [
             'lignes' => ListeLignes::composer($toutes, $etat),
             'total' => \count($toutes),
             'etat' => $etat,
             'colonnes' => ColonneTri::cases(),
-            'chiffres' => CalculPerformance::portefeuille($toutes),
+            'chiffres' => $chiffres,
+            'cw8' => $this->portefeuille->comparaisonCw8($toutes, $chiffres),
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => $panneau,
             'focus' => null === $panneau ? null : $this->operationAFocaliser($request),

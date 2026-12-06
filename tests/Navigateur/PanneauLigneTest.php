@@ -494,7 +494,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         self::assertTrue($mesures['affiche']);
         self::assertTrue($mesures['listeMasquee']);
         self::assertSame('LVMH Moët Hennessy Louis Vuitton SE', $mesures['titre']);
-        self::assertSame(5, $mesures['tuiles']);
+        self::assertSame(6, $mesures['tuiles']);
         self::assertTrue($mesures['sections']);
         self::assertSame('page', $mesures['menu']);
 

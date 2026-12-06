@@ -59,7 +59,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         }
         $tickers = [];
         foreach ($recherches as $isin => $reponse) {
-            $ticker = null === $reponse ? null : self::tickerDeRecherche($this->lire($reponse));
+            $ticker = null === $reponse ? null : self::tickerDeRecherche(ReponseYahoo::lire($reponse));
             if (null !== $ticker) {
                 $tickers[$isin] = $ticker;
             }
@@ -97,7 +97,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
 
         $cours = [];
         foreach ($reponses as $isin => $reponse) {
-            $unCours = null === $reponse ? null : self::coursDeChart($this->lire($reponse));
+            $unCours = null === $reponse ? null : self::coursDeChart(ReponseYahoo::lire($reponse));
             if (null !== $unCours) {
                 $cours[$isin] = $unCours;
             }
@@ -118,18 +118,6 @@ final readonly class YahooFournisseurCours implements FournisseurCours
 
         try {
             return $this->yahooClient->request('GET', $chemin, ['query' => $parametres, 'max_duration' => $reste, 'timeout' => $reste]);
-        } catch (ExceptionInterface) {
-            return null;
-        }
-    }
-
-    /**
-     * @return array<mixed>|null null si la source est injoignable, en erreur ou illisible (RG-17)
-     */
-    private function lire(ResponseInterface $reponse): ?array
-    {
-        try {
-            return $reponse->toArray();
         } catch (ExceptionInterface) {
             return null;
         }
@@ -158,7 +146,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
      */
     private static function coursDeChart(?array $reponse): ?CoursObtenu
     {
-        $meta = null === $reponse ? null : self::chemin($reponse, 'chart', 'result', 0, 'meta');
+        $meta = null === $reponse ? null : ReponseYahoo::chemin($reponse, 'chart', 'result', 0, 'meta');
         if (!\is_array($meta)) {
             return null;
         }
@@ -195,21 +183,5 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         return 'GBp' === $devise || 'GBX' === $devise
             ? [$valeur->div(100, 6), 'GBP']
             : [$valeur, strtoupper($devise)];
-    }
-
-    /**
-     * @param array<mixed> $donnees
-     */
-    private static function chemin(array $donnees, string|int ...$cles): mixed
-    {
-        $courant = $donnees;
-        foreach ($cles as $cle) {
-            if (!\is_array($courant) || !\array_key_exists($cle, $courant)) {
-                return null;
-            }
-            $courant = $courant[$cle];
-        }
-
-        return $courant;
     }
 }
