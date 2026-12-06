@@ -180,16 +180,16 @@ Aucun choix n'a été ajouté depuis la validation de la proposition.
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Exclure un dividende | KO (06/12/2026) | « C'est ko dès le début. Quand je cherche à exclure une opération sur Sanofo j'ai un message "La page a expiré : rechargez-la puis recommencez." » |
-| 2. Réintégrer le dividende | | |
-| 3. La liste derrière le panneau | | |
-| 4. Exclure un achat d'une ligne détenue | | |
-| 5. Exclure une vente : une ligne soldée redevient détenue | | |
-| 6. Exclure une division d'actions | | |
-| 7. Exclure toutes les opérations d'une ligne | | |
-| 8. Au clavier (et avec un lecteur d'écran) | | |
-| 9. Supprimer un import qui a des opérations exclues | | |
-| 10. Deux onglets | | |
-| 11. Sur téléphone | | |
-| 12. Lisibilité en thème clair et sombre | | |
-| Choix par défaut | | |
+| 1. Exclure un dividende | KO (06/12/2026) | « C'est ko dès le début. Quand je cherche à exclure une opération sur Sanofo j'ai un message "La page a expiré : rechargez-la puis recommencez." » Corrigé (8ed198c), puis OK (06/12/2026) : « Tout est OK » |
+| 2. Réintégrer le dividende | OK (06/12/2026) | « Tout est OK » |
+| 3. La liste derrière le panneau | OK (06/12/2026) | « Tout est OK » |
+| 4. Exclure un achat d'une ligne détenue | OK (06/12/2026) | « Tout est OK » |
+| 5. Exclure une vente : une ligne soldée redevient détenue | OK (06/12/2026) | « Tout est OK » |
+| 6. Exclure une division d'actions | OK (06/12/2026) | « Tout est OK » |
+| 7. Exclure toutes les opérations d'une ligne | OK (06/12/2026) | « Tout est OK » |
+| 8. Au clavier (et avec un lecteur d'écran) | OK (06/12/2026) | « Tout est OK » |
+| 9. Supprimer un import qui a des opérations exclues | OK (06/12/2026) | « Tout est OK » |
+| 10. Deux onglets | OK (06/12/2026) | « Tout est OK » |
+| 11. Sur téléphone | OK (06/12/2026) | « Tout est OK » |
+| 12. Lisibilité en thème clair et sombre | OK (06/12/2026) | « Tout est OK » |
+| Choix par défaut | OK (06/12/2026) | « Tout est OK » |
