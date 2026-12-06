@@ -163,7 +163,7 @@ Après le remplacement prévu par RG-36, une opération d'un import suivant SHAL
 - **THEN** le nom et le symbole de la ligne sont ceux de l'opération de 2022
 
 ### Requirement: RG-45 Suppression d'un import dans une boîte de dialogue
-La confirmation de suppression d'un import (RG-31), avec son avertissement éventuel (RG-34), SHALL s'afficher dans une boîte de dialogue (RG-41) intitulée « Supprimer un import », au-dessus de la page « Imports ». Le bouton « Annuler » est sélectionné à l'ouverture.
+La confirmation de suppression d'un import (RG-31), avec ses avertissements éventuels (RG-99, RG-34), SHALL s'afficher dans une boîte de dialogue (RG-41) intitulée « Supprimer un import », au-dessus de la page « Imports ». Le bouton « Annuler » est sélectionné à l'ouverture.
 
 #### Scenario: Ouverture de la confirmation
 - **WHEN** l'utilisateur clique sur « Supprimer » pour un import de la page « Imports »
@@ -235,3 +235,10 @@ L'application MUST refuser un fichier qu'elle n'a pas pu recevoir en entier ou c
 #### Scenario: Fichier reçu en partie
 - **WHEN** l'utilisateur importe un fichier dont l'application n'a reçu qu'une partie
 - **THEN** le message « Import refusé : le fichier n'a pas pu être reçu. Recommencez l'import. Aucune opération n'a été importée. » est affiché et aucune opération n'est enregistrée
+
+### Requirement: RG-99 Avertissement sur les opérations exclues
+Si l'import à supprimer a créé au moins une opération exclue du calcul (RG-93), la confirmation SHALL afficher aussi « Opération(s) exclue(s) du calcul : <e>. Si vous réimportez ce fichier, elles y seront de nouveau incluses. », où <e> est le nombre de ces opérations, avant l'avertissement éventuel de RG-34.
+
+#### Scenario: Import avec deux opérations exclues
+- **WHEN** l'utilisateur a exclu deux opérations créées par un import et clique sur « Supprimer » pour cet import
+- **THEN** la confirmation affiche aussi « Opération(s) exclue(s) du calcul : 2. Si vous réimportez ce fichier, elles y seront de nouveau incluses. »
