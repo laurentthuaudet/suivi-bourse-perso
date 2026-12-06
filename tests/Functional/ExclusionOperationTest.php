@@ -398,6 +398,25 @@ final class ExclusionOperationTest extends TestFonctionnel
         self::assertSame('2 000,00 €', array_column(self::flux($page), 2)[1]);
     }
 
+    #[TestDox('RG-95 — Exclure un achat change la performance CW8 de la ligne et du portefeuille ; le réintégrer la rétablit')]
+    public function testRG95ComparaisonCw8(): void
+    {
+        $ligne = F::ligne('LVMH', Jeu::LVMH, '200', '2026-11-30');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [F::achat($ligne, '2021-01-05', '10', '-1000.00', $import), F::achat($ligne, '2024-02-01', '10', '-1500.00', $import)]);
+        $this->conserverCoursCw8(['2021-01-05' => '50', '2024-02-01' => '100', '2026-11-30' => '150']);
+        $tuiles = static fn (Crawler $page): array => [$page->filter('#ligne-cw8')->text(), $page->filter('#chiffre-cw8')->text()];
+        $avant = $tuiles($this->client->request('GET', '/ligne/'.$ligne->getId()));
+        self::assertStringStartsNotWith('CW8 à flux identiques —', $avant[0]);
+
+        $exclu = $tuiles($this->cliquer($this->panneau($ligne), 'Exclure : Achat du 05/01/2021'));
+        $retabli = $tuiles($this->cliquer($this->panneau($ligne), 'Réintégrer : Achat du 05/01/2021'));
+
+        self::assertNotSame($avant[0], $exclu[0]);
+        self::assertNotSame($avant[1], $exclu[1]);
+        self::assertSame($avant, $retabli);
+    }
+
     #[TestDox('RG-95 — Vente exclue : quantité conservée, ligne soldée redevenue détenue, sans cours connu « — » partout et reprise par l\'actualisation des cours (RG-16)')]
     public function testRG95VenteExclueSansCours(): void
     {

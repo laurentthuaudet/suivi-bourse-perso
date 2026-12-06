@@ -9,6 +9,7 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
+use App\Performance\SerieCw8;
 use BcMath\Number;
 
 /**
@@ -29,6 +30,18 @@ final class Fabrique
         }
 
         return new Number($texte);
+    }
+
+    /**
+     * Cours de clôture du CW8 écrits dans le test, jour « AAAA-MM-JJ » => clôture.
+     *
+     * @param array<string, string> $cours
+     */
+    public static function serieCw8(array $cours): SerieCw8
+    {
+        ksort($cours);
+
+        return new SerieCw8(array_keys($cours), array_values(array_map(self::nombre(...), $cours)));
     }
 
     public static function ligne(string $instrument = 'Action fictive', string $isin = 'FR0000000001', ?string $coursEur = null, ?string $coursDate = null): Ligne

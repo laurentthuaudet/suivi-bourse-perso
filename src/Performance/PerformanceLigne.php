@@ -13,7 +13,8 @@ use BcMath\Number;
 final readonly class PerformanceLigne
 {
     /**
-     * @param list<Flux> $flux flux de la ligne, valeur actuelle comprise
+     * @param list<Flux> $flux           flux de la ligne, valeur actuelle comprise
+     * @param list<Flux> $fluxOperations flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
      */
     public function __construct(
         public Ligne $ligne,
@@ -29,6 +30,7 @@ final readonly class PerformanceLigne
         public ?Number $gain,
         public array $flux,
         public int $nombreExclues,
+        public array $fluxOperations,
     ) {
     }
 

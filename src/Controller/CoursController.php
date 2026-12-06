@@ -26,7 +26,7 @@ final class CoursController extends AbstractController
         if ($formulaire->isSubmitted() && $formulaire->isValid()) {
             $resultat = $actualisation->actualiser();
             $this->addFlash('succes', $resultat->message());
-            foreach ($resultat->indisponibles as $message) {
+            foreach ($resultat->avertissements() as $message) {
                 $this->addFlash('avertissement', $message);
             }
         } else {

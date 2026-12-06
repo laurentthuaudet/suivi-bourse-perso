@@ -25,6 +25,16 @@
             <dd class="valeur {{ performance.performance|tendance }}">{{ performance.performance|pourcentage }}</dd>
             {% if performance.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
         </div>
+        {# RG-102 à RG-104 : performance du placement CW8 à flux identiques, écart avec la ligne, ou « — » et le jour sans cours. #}
+        <div class="chiffre" id="ligne-cw8">
+            <dt>CW8 à flux identiques</dt>
+            <dd class="valeur {{ panneau.cw8.performance|tendance }}">{{ panneau.cw8.performance|pourcentage }}</dd>
+            {% if panneau.cw8.ecart is not null %}
+                <dd class="sous-ligne ecart {{ panneau.cw8.ecart|tendance_ecart }}">Écart : {{ panneau.cw8.ecart|ecart }} pts</dd>
+            {% elseif panneau.cw8.jourSansCours %}
+                <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ panneau.cw8.jourSansCours|date('d/m/Y') }}</dd>
+            {% endif %}
+        </div>
         <div class="chiffre" id="ligne-rendement">
             <dt>Rendement total</dt>
             <dd class="valeur {{ panneau.rendementTotal|tendance }}">{{ panneau.rendementTotal|rendement }}</dd>

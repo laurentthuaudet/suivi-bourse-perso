@@ -10,9 +10,12 @@ use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Import\ResultatSuppression;
 use App\Import\SuppressionImport;
+use App\Repository\CoursCw8Repository;
 use App\Tests\Double\CoursEnMemoire;
+use App\Tests\Double\HistoriqueCw8EnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport;
+use App\Tests\Support\Fabrique;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -30,6 +33,9 @@ abstract class TestFonctionnel extends WebTestCase
     {
         $this->client = static::createClient();
         CoursEnMemoire::reinitialiser();
+        HistoriqueCw8EnMemoire::reinitialiser();
+        // Source disponible par défaut : un test de RG-107 la rend indisponible.
+        HistoriqueCw8EnMemoire::definir('2000-01-03', '100');
         TauxChangeEnMemoire::reinitialiser();
     }
 
@@ -112,6 +118,34 @@ abstract class TestFonctionnel extends WebTestCase
     protected static function cellule(Crawler $crawler, string $isin, string $colonne): string
     {
         return $crawler->filter(\sprintf('tr.ligne[data-isin="%s"] .%s', $isin, $colonne))->text();
+    }
+
+    /**
+     * Cours de clôture du CW8 déjà conservés en base (RG-106), jour « AAAA-MM-JJ » => clôture.
+     *
+     * @param array<string, string> $cours
+     */
+    protected function conserverCoursCw8(array $cours): void
+    {
+        static::getContainer()->get(CoursCw8Repository::class)->remplacer(array_map(Fabrique::nombre(...), $cours));
+    }
+
+    /**
+     * Cours du CW8 conservés en base, jour => clôture.
+     *
+     * @return array<string, string>
+     */
+    protected function coursCw8Conserves(): array
+    {
+        $cours = [];
+        foreach ($this->entityManager()->getConnection()->fetchAllKeyValue('SELECT jour, cloture FROM cours_cw8 ORDER BY jour') as $jour => $cloture) {
+            if (!\is_string($jour) || !\is_string($cloture)) {
+                throw new \UnexpectedValueException('Cours du CW8 illisible.');
+            }
+            $cours[$jour] = $cloture;
+        }
+
+        return $cours;
     }
 
     protected function entityManager(): EntityManagerInterface

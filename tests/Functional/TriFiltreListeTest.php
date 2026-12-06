@@ -321,7 +321,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertCount(0, $crawler->filter('tr.ligne:not([hidden])'));
         self::assertCount(0, $crawler->filter('#compte-lignes:not([hidden])'));
         self::assertCount(1, $crawler->filter('#effacer-recherche:not([hidden])'));
-        self::assertCount(5, $crawler->filter('#chiffres-cles .chiffre'));
+        self::assertCount(6, $crawler->filter('#chiffres-cles .chiffre'));
         self::assertSame('Derniers cours : 01/12/2026', $crawler->filter('#derniers-cours')->text());
         self::assertSame('Aucune ligne ne correspond à votre recherche.', $crawler->filter('#liste-lignes')->attr('data-liste-annonce-value'));
     }
@@ -366,7 +366,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         $avec = $this->client->request('GET', '/', ['q' => $recherche]);
 
         self::assertSame($sans, self::chiffres($avec));
-        self::assertSame(['Total investi', 'Total perçu', 'Valeur actuelle', 'Gain total', 'Performance annualisée'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
+        self::assertSame(['Total investi', 'Total perçu', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
     }
 
     /**
@@ -606,7 +606,7 @@ final class TriFiltreListeTest extends TestFonctionnel
     private static function chiffres(Crawler $crawler): array
     {
         $chiffres = [];
-        foreach (['total-investi', 'total-percu', 'valeur-actuelle', 'gain-total', 'performance'] as $nom) {
+        foreach (['total-investi', 'total-percu', 'valeur-actuelle', 'gain-total', 'performance', 'cw8'] as $nom) {
             $chiffres[$nom] = $crawler->filter('#chiffre-'.$nom.' dd')->first()->text();
         }
 

@@ -25,6 +25,7 @@ final readonly class PanneauLigne
         public ?Number $rendementTotal,
         public ?Number $coursDevise,
         public ?string $devise,
+        public ResultatCw8 $cw8,
     ) {
     }
 

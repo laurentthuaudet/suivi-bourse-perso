@@ -6,6 +6,7 @@ namespace App\Performance;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Repository\CoursCw8Repository;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
 use Symfony\Component\Clock\ClockInterface;
@@ -21,6 +22,7 @@ final readonly class Portefeuille
         private LigneRepository $lignes,
         private OperationRepository $operations,
         private ClockInterface $horloge,
+        private CoursCw8Repository $coursCw8,
     ) {
     }
 
@@ -74,6 +76,17 @@ final readonly class Portefeuille
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
+            cw8: ComparaisonCw8::ligne($performance, $this->coursCw8->serie()),
         );
+    }
+
+    /**
+     * Comparaison du portefeuille au CW8 (RG-105, RG-108), sur toutes les lignes quelle que soit la recherche (RG-76).
+     *
+     * @param list<PerformanceLigne> $lignes
+     */
+    public function comparaisonCw8(array $lignes, PerformancePortefeuille $total): ResultatCw8
+    {
+        return ComparaisonCw8::portefeuille($lignes, $total, $this->coursCw8->serie());
     }
 }
