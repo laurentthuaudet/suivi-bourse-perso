@@ -122,7 +122,10 @@
         "cs": "@php vendor/bin/php-cs-fixer fix --dry-run --diff",
         "cs:fix": "@php vendor/bin/php-cs-fixer fix",
         "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=1G",
-        "test": "@php bin/phpunit",
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php bin/phpunit"
+        ],
         "test:navigateur": [
             "Composer\\Config::disableProcessTimeout",
             "@putenv TEST_TOKEN=_navigateur",
