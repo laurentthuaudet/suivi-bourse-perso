@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Portefeuille\Liste;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\RechercheLignes;
+use App\Portefeuille\Performance\IndicateursListe;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -129,6 +130,6 @@ final class RechercheLignesTest extends TestCase
 
     private static function ligne(string $nom, string $isin, string $quantite = '1'): PerformanceLigne
     {
-        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, [], PeriodesDetention::calculer([]));
+        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, [], PeriodesDetention::calculer([]), new IndicateursListe(0, null));
     }
 }
