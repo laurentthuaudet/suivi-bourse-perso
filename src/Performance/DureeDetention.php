@@ -15,6 +15,16 @@ final class DureeDetention
         return intdiv($jours * 96 + 1461, 2922);
     }
 
+    /**
+     * RG-111 : clé de tri qui suit la durée affichée : les jours sous un mois (« 12 jours »), puis les mois arrondis (deux durées de « 8 mois » sont égales).
+     */
+    public static function cleDeTri(int $jours): int
+    {
+        $mois = self::mois($jours);
+
+        return 0 === $mois ? $jours : 100 * $mois;
+    }
+
     public static function libelle(int $jours): string
     {
         $mois = self::mois($jours);

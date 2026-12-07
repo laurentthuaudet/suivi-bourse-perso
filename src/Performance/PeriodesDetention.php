@@ -29,6 +29,14 @@ final readonly class PeriodesDetention
     }
 
     /**
+     * RG-88 : somme des jours des périodes, la période en cours comptant jusqu'à aujourd'hui.
+     */
+    public function joursTotal(\DateTimeImmutable $aujourdhui): int
+    {
+        return array_sum(array_map(static fn (PeriodeDetention $p): int => $p->jours($aujourdhui), $this->periodes));
+    }
+
+    /**
      * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
      */
     public static function calculer(array $operations): self

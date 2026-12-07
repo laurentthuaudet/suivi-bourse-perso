@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Performance;
 
 use App\Performance\ColonneTri;
 use App\Performance\PerformanceLigne;
+use App\Performance\PeriodesDetention;
 use App\Performance\SensTri;
 use App\Performance\TriLignes;
 use App\Tests\Support\Fabrique as F;
@@ -17,7 +18,7 @@ final class TriLignesTest extends TestCase
 {
     // RG-69 — Tri par colonne
 
-    #[TestDox('RG-69 — Premier sens : « Instrument » de A à Z, les six colonnes chiffrées du plus grand au plus petit')]
+    #[TestDox('RG-69 — Premier sens : « Instrument » de A à Z, les huit autres colonnes du plus grand au plus petit')]
     public function testRG69PremierSens(): void
     {
         foreach (ColonneTri::cases() as $colonne) {
@@ -25,7 +26,7 @@ final class TriLignesTest extends TestCase
         }
     }
 
-    #[TestDox('RG-72 — Phrase annoncée après un tri : « Instrument » alphabétique, colonnes chiffrées de la plus grande valeur à la plus petite, et inversement')]
+    #[TestDox('RG-72 / RG-110 — Phrase annoncée après un tri : « Instrument » alphabétique, « Statut » par quantité, les autres colonnes de la plus grande valeur à la plus petite, et inversement')]
     public function testRG72AnnoncesTri(): void
     {
         self::assertSame([
@@ -36,6 +37,10 @@ final class TriLignesTest extends TestCase
             'desc' => 'Lignes triées par « Performance annualisée », de la plus grande valeur à la plus petite.',
             'asc' => 'Lignes triées par « Performance annualisée », de la plus petite valeur à la plus grande.',
         ], ColonneTri::Performance->annoncesTri());
+        self::assertSame([
+            'desc' => 'Lignes triées par « Statut », de la plus grande quantité à la plus petite.',
+            'asc' => 'Lignes triées par « Statut », de la plus petite quantité à la plus grande.',
+        ], ColonneTri::Statut->annoncesTri());
     }
 
     /**
@@ -59,9 +64,14 @@ final class TriLignesTest extends TestCase
         yield 'RG-69 — Gain croissant (inversion du sens)' => [ColonneTri::Gain, SensTri::Croissant, ['LVMH', 'Danone', 'Sanofi', 'NVIDIA']];
         yield 'RG-69 — Instrument de A à Z' => [ColonneTri::Instrument, SensTri::Croissant, ['Danone', 'LVMH', 'NVIDIA', 'Sanofi']];
         yield 'RG-69 — Instrument de Z à A' => [ColonneTri::Instrument, SensTri::Decroissant, ['Sanofi', 'NVIDIA', 'LVMH', 'Danone']];
-        yield 'RG-69 — Quantité détenue décroissante' => [ColonneTri::Quantite, SensTri::Decroissant, ['NVIDIA', 'Danone', 'LVMH', 'Sanofi']];
+        yield 'RG-110 — Statut décroissant : détenues par quantité, puis soldée' => [ColonneTri::Statut, SensTri::Decroissant, ['NVIDIA', 'Danone', 'LVMH', 'Sanofi']];
+        yield 'RG-110 — Statut croissant : soldée d\'abord (nouveau clic)' => [ColonneTri::Statut, SensTri::Croissant, ['Sanofi', 'LVMH', 'Danone', 'NVIDIA']];
         yield 'RG-69 — Total investi décroissant' => [ColonneTri::TotalInvesti, SensTri::Decroissant, ['Sanofi', 'LVMH', 'NVIDIA', 'Danone']];
-        yield 'RG-69 — Total perçu décroissant' => [ColonneTri::TotalPercu, SensTri::Decroissant, ['Sanofi', 'Danone', 'LVMH', 'NVIDIA']];
+        yield 'RG-85 — Rendement total décroissant : « — » en dernier' => [ColonneTri::RendementTotal, SensTri::Decroissant, ['Danone', 'Sanofi', 'LVMH', 'NVIDIA']];
+        yield 'RG-85 — Rendement total croissant : « — » en dernier aussi' => [ColonneTri::RendementTotal, SensTri::Croissant, ['LVMH', 'Sanofi', 'Danone', 'NVIDIA']];
+        yield 'RG-111 — Durée de détention décroissante : « — » en dernier' => [ColonneTri::Duree, SensTri::Decroissant, ['Sanofi', 'LVMH', 'Danone', 'NVIDIA']];
+        yield 'RG-112 — Écart avec le CW8 décroissant : « — » en dernier' => [ColonneTri::EcartCw8, SensTri::Decroissant, ['Sanofi', 'Danone', 'LVMH', 'NVIDIA']];
+        yield 'RG-112 — Écart avec le CW8 croissant : « — » en dernier aussi' => [ColonneTri::EcartCw8, SensTri::Croissant, ['LVMH', 'Danone', 'Sanofi', 'NVIDIA']];
         yield 'RG-69 — Valeur actuelle décroissante' => [ColonneTri::ValeurActuelle, SensTri::Decroissant, ['LVMH', 'Danone', 'NVIDIA', 'Sanofi']];
         yield 'RG-69 — Performance annualisée décroissante' => [ColonneTri::Performance, SensTri::Decroissant, ['Danone', 'Sanofi', 'LVMH', 'NVIDIA']];
     }
@@ -74,8 +84,8 @@ final class TriLignesTest extends TestCase
         self::assertSame(['abeille', 'Danone', 'éco', 'Faurecia', 'zèbre'], self::noms(TriLignes::trier($lignes, ColonneTri::Instrument, SensTri::Croissant)));
     }
 
-    #[TestDox('RG-69 — Quantité : « 5 (division à renseigner) » comme 5, négative à sa valeur, soldées à 0 départagées par nom')]
-    public function testRG69Quantite(): void
+    #[TestDox('RG-110 — Statut : « 5 (division à renseigner) » trié sur 5, quantité négative comme une ligne soldée (0), soldées départagées par nom')]
+    public function testRG110Statut(): void
     {
         $lignes = [
             self::ligne('Zéro B', 'FR1', quantite: '0'),
@@ -83,32 +93,35 @@ final class TriLignesTest extends TestCase
             self::ligne('Cinq', 'FR3', quantite: '5', divisionARenseigner: true),
             self::ligne('Zéro A', 'FR4', quantite: '0'),
             self::ligne('Dix', 'FR5', quantite: '10'),
+            self::ligne('Cinq bis', 'FR6', quantite: '5'),
         ];
 
-        self::assertSame(['Dix', 'Cinq', 'Zéro A', 'Zéro B', 'Négative'], self::noms(TriLignes::trier($lignes, ColonneTri::Quantite, SensTri::Decroissant)));
-        self::assertSame(['Négative', 'Zéro A', 'Zéro B', 'Cinq', 'Dix'], self::noms(TriLignes::trier($lignes, ColonneTri::Quantite, SensTri::Croissant)));
+        self::assertSame(['Dix', 'Cinq', 'Cinq bis', 'Négative', 'Zéro A', 'Zéro B'], self::noms(TriLignes::trier($lignes, ColonneTri::Statut, SensTri::Decroissant)));
+        self::assertSame(['Négative', 'Zéro A', 'Zéro B', 'Cinq', 'Cinq bis', 'Dix'], self::noms(TriLignes::trier($lignes, ColonneTri::Statut, SensTri::Croissant)));
     }
 
-    #[TestDox('RG-69 — Total perçu à « 0,00 € » : trié comme zéro, pas comme une valeur absente')]
-    public function testRG69TotalPercuZero(): void
+    #[TestDox('RG-110 — Égalités de quantité : départagées par nom puis code ISIN, dans l\'ordre alphabétique quel que soit le sens')]
+    public function testRG110EgalitesDeQuantite(): void
     {
-        $lignes = [self::ligne('Dix', 'FR1', percu: '10'), self::ligne('Zéro', 'FR2', percu: '0.00'), self::ligne('Vingt', 'FR3', percu: '20')];
+        $lignes = [self::ligne('Même', 'FR2', quantite: '4'), self::ligne('Autre', 'FR9', quantite: '4'), self::ligne('Même', 'FR1', quantite: '4')];
 
-        self::assertSame(['Zéro', 'Dix', 'Vingt'], self::noms(TriLignes::trier($lignes, ColonneTri::TotalPercu, SensTri::Croissant)));
+        self::assertSame(['FR9', 'FR1', 'FR2'], self::isins(TriLignes::trier($lignes, ColonneTri::Statut, SensTri::Decroissant)));
+        self::assertSame(['FR9', 'FR1', 'FR2'], self::isins(TriLignes::trier($lignes, ColonneTri::Statut, SensTri::Croissant)));
     }
 
-    #[TestDox('RG-69 — Gains et performances négatifs : triés à leur valeur, sous zéro')]
+    #[TestDox('RG-69 / RG-112 — Gains, performances et écarts négatifs : triés à leur valeur, sous zéro')]
     public function testRG69NegatifsSousZero(): void
     {
         $lignes = [
-            self::ligne('Zéro', 'FR1', gain: '0', performance: 0.0),
-            self::ligne('Grosse perte', 'FR2', gain: '-500', performance: -0.30),
-            self::ligne('Gain', 'FR3', gain: '397.30', performance: 0.12),
-            self::ligne('Petite perte', 'FR4', gain: '-1', performance: -0.01),
+            self::ligne('Zéro', 'FR1', gain: '0', performance: 0.0, ecart: 0.0),
+            self::ligne('Grosse perte', 'FR2', gain: '-500', performance: -0.30, ecart: -106.0),
+            self::ligne('Gain', 'FR3', gain: '397.30', performance: 0.12, ecart: 30.3),
+            self::ligne('Petite perte', 'FR4', gain: '-1', performance: -0.01, ecart: -0.4),
         ];
 
         self::assertSame(['Grosse perte', 'Petite perte', 'Zéro', 'Gain'], self::noms(TriLignes::trier($lignes, ColonneTri::Gain, SensTri::Croissant)));
         self::assertSame(['Grosse perte', 'Petite perte', 'Zéro', 'Gain'], self::noms(TriLignes::trier($lignes, ColonneTri::Performance, SensTri::Croissant)));
+        self::assertSame(['Grosse perte', 'Petite perte', 'Zéro', 'Gain'], self::noms(TriLignes::trier($lignes, ColonneTri::EcartCw8, SensTri::Croissant)));
     }
 
     #[TestDox('RG-69 — Une seule ligne : le tri n\'a aucun effet visible')]
@@ -141,6 +154,9 @@ final class TriLignesTest extends TestCase
         yield 'RG-70 — Gain croissant' => [ColonneTri::Gain, SensTri::Croissant, ['Bas', 'Haut', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
         yield 'RG-70 — Gain décroissant' => [ColonneTri::Gain, SensTri::Decroissant, ['Haut', 'Bas', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
         yield 'RG-70 — Valeur actuelle croissante : « — » puis case vide (soldée)' => [ColonneTri::ValeurActuelle, SensTri::Croissant, ['Bas', 'Haut', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
+        yield 'RG-85 — Rendement total croissant : « — » puis soldées sans investissement' => [ColonneTri::RendementTotal, SensTri::Croissant, ['Bas', 'Haut', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
+        yield 'RG-112 — Écart croissant : « — » en dernier' => [ColonneTri::EcartCw8, SensTri::Croissant, ['Bas', 'Haut', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
+        yield 'RG-112 — Écart décroissant : « — » en dernier aussi' => [ColonneTri::EcartCw8, SensTri::Decroissant, ['Haut', 'Bas', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
         yield 'RG-70 — Valeur actuelle décroissante : même fin de liste' => [ColonneTri::ValeurActuelle, SensTri::Decroissant, ['Haut', 'Bas', 'Absent A', 'Absent B', 'Soldée A', 'Soldée B']];
     }
 
@@ -152,10 +168,10 @@ final class TriLignesTest extends TestCase
     public function testRG70EgalitesArrondies(ColonneTri $colonne, SensTri $sens, array $attendu): void
     {
         $lignes = [
-            self::ligne('Charlie', 'FR3', investi: '100.004', percu: '5.001', valeur: '10.004', gain: '10.004', performance: 0.100004),
-            self::ligne('Alpha', 'FR9', investi: '100.001', percu: '5.004', valeur: '10.001', gain: '10.001', performance: 0.100001),
-            self::ligne('Alpha', 'FR2', investi: '100.002', percu: '5.002', valeur: '10.002', gain: '10.002', performance: 0.100002),
-            self::ligne('Bravo', 'FR5', investi: '100.003', percu: '5.003', valeur: '10.003', gain: '10.003', performance: 0.100003),
+            self::ligne('Charlie', 'FR3', investi: '100.004', valeur: '10.004', gain: '10.004', performance: 0.100004, ecart: 3.04, jours: 243),
+            self::ligne('Alpha', 'FR9', investi: '100.001', valeur: '10.001', gain: '10.001', performance: 0.100001, ecart: 3.01, jours: 240),
+            self::ligne('Alpha', 'FR2', investi: '100.002', valeur: '10.002', gain: '10.002', performance: 0.100002, ecart: 3.02, jours: 241),
+            self::ligne('Bravo', 'FR5', investi: '100.003', valeur: '10.003', gain: '10.003', performance: 0.100003, ecart: 3.03, jours: 242),
         ];
 
         self::assertSame($attendu, self::isins(TriLignes::trier($lignes, $colonne, $sens)));
@@ -166,7 +182,7 @@ final class TriLignesTest extends TestCase
      */
     public static function egalitesArrondies(): iterable
     {
-        foreach ([ColonneTri::TotalInvesti, ColonneTri::TotalPercu, ColonneTri::ValeurActuelle, ColonneTri::Gain, ColonneTri::Performance] as $colonne) {
+        foreach ([ColonneTri::TotalInvesti, ColonneTri::ValeurActuelle, ColonneTri::Gain, ColonneTri::RendementTotal, ColonneTri::Duree, ColonneTri::Performance, ColonneTri::EcartCw8] as $colonne) {
             yield 'RG-70 — '.$colonne->value.' décroissant' => [$colonne, SensTri::Decroissant, ['FR2', 'FR9', 'FR5', 'FR3']];
             yield 'RG-70 — '.$colonne->value.' croissant' => [$colonne, SensTri::Croissant, ['FR2', 'FR9', 'FR5', 'FR3']];
         }
@@ -240,10 +256,10 @@ final class TriLignesTest extends TestCase
         yield 'RG-69 — portefeuille complet' => [self::portefeuille()];
         yield 'RG-70 — « — », cases vides et lignes soldées' => [self::absents()];
         yield 'RG-70 — valeurs égales une fois arrondies, noms égaux à la casse et à l\'accent près' => [[
-            self::ligne('Charlie', 'FR3', investi: '100.004', percu: '5.001', valeur: '10.004', gain: '10.004', performance: 0.100004),
-            self::ligne('Alpha', 'FR9', investi: '100.001', percu: '5.004', valeur: '10.001', gain: '10.001', performance: 0.100001),
-            self::ligne('éco', 'FR2', investi: '100.002', percu: '5.002', valeur: '10.002', gain: '10.002', performance: 0.100002),
-            self::ligne('ECO', 'FR5', investi: '100.003', percu: '5.003', valeur: '10.003', gain: '10.003', performance: 0.100003),
+            self::ligne('Charlie', 'FR3', investi: '100.004', valeur: '10.004', gain: '10.004', performance: 0.100004, ecart: 3.04, jours: 243),
+            self::ligne('Alpha', 'FR9', investi: '100.001', valeur: '10.001', gain: '10.001', performance: 0.100001, ecart: 3.01, jours: 240),
+            self::ligne('éco', 'FR2', investi: '100.002', valeur: '10.002', gain: '10.002', performance: 0.100002, ecart: 3.02, jours: 241),
+            self::ligne('ECO', 'FR5', investi: '100.003', valeur: '10.003', gain: '10.003', performance: 0.100003, ecart: 3.03, jours: 242),
         ]];
         yield 'RG-69 — une seule ligne' => [[self::ligne('Seule', 'FR1')]];
     }
@@ -254,10 +270,10 @@ final class TriLignesTest extends TestCase
     private static function portefeuille(): array
     {
         return [
-            self::ligne('LVMH', 'FR0000121014', quantite: '2', investi: '1300', percu: '0', valeur: '793.50', gain: '-506.50', performance: -0.20),
-            self::ligne('Sanofi', 'FR0000120578', quantite: '0', investi: '2400', percu: '2797.30', gain: '397.30', performance: 0.05),
-            self::ligne('Danone', 'FR0000120644', quantite: '3', investi: '100', percu: '5', valeur: '115', gain: '20', performance: 0.10),
-            self::ligne('NVIDIA', 'US67066G1040', quantite: '7', investi: '500', percu: '0', valeur: null, gain: null, performance: null),
+            self::ligne('LVMH', 'FR0000121014', quantite: '2', investi: '1300', valeur: '793.50', gain: '-506.50', performance: -0.20, ecart: -5.0, jours: 100),
+            self::ligne('Sanofi', 'FR0000120578', quantite: '0', investi: '2400', percu: '2797.30', gain: '397.30', performance: 0.05, ecart: 12.3, jours: 400),
+            self::ligne('Danone', 'FR0000120644', quantite: '3', investi: '100', percu: '5', valeur: '115', gain: '20', performance: 0.10, ecart: 0.4, jours: 10),
+            self::ligne('NVIDIA', 'US67066G1040', quantite: '7', investi: '500', valeur: null, gain: null, performance: null, periodes: 'division'),
         ];
     }
 
@@ -269,15 +285,18 @@ final class TriLignesTest extends TestCase
     private static function absents(): array
     {
         return [
-            self::ligne('Soldée B', 'FR6', quantite: '0'),
-            self::ligne('Absent B', 'FR4', quantite: '1', valeur: null),
-            self::ligne('Haut', 'FR1', quantite: '1', valeur: '200', gain: '50', performance: 0.30),
-            self::ligne('Soldée A', 'FR5', quantite: '0'),
-            self::ligne('Absent A', 'FR3', quantite: '1', valeur: null),
-            self::ligne('Bas', 'FR2', quantite: '1', valeur: '100', gain: '-5', performance: -0.05),
+            self::ligne('Soldée B', 'FR6', quantite: '0', periodes: 'aucune'),
+            self::ligne('Absent B', 'FR4', quantite: '1', valeur: null, periodes: 'division'),
+            self::ligne('Haut', 'FR1', quantite: '1', investi: '100', valeur: '200', gain: '50', performance: 0.30, ecart: 4.0),
+            self::ligne('Soldée A', 'FR5', quantite: '0', periodes: 'aucune'),
+            self::ligne('Absent A', 'FR3', quantite: '1', valeur: null, periodes: 'division'),
+            self::ligne('Bas', 'FR2', quantite: '1', investi: '100', valeur: '100', gain: '-5', performance: -0.05, ecart: -2.0),
         ];
     }
 
+    /**
+     * @param 'aucune'|'une'|'division' $periodes périodes de détention : aucune (case vide), une, ou division sans ratio (« — »)
+     */
     private static function ligne(
         string $nom,
         string $isin,
@@ -288,6 +307,9 @@ final class TriLignesTest extends TestCase
         ?string $gain = null,
         ?float $performance = null,
         bool $divisionARenseigner = false,
+        ?float $ecart = null,
+        int $jours = 0,
+        string $periodes = 'une',
     ): PerformanceLigne {
         return new PerformanceLigne(
             ligne: F::ligne($nom, $isin),
@@ -304,7 +326,24 @@ final class TriLignesTest extends TestCase
             flux: [],
             nombreExclues: 0,
             fluxOperations: [],
+            periodes: self::periodes($periodes),
+            joursDetention: $jours,
+            ecartCw8: $ecart,
         );
+    }
+
+    /**
+     * @param 'aucune'|'une'|'division' $type aucune période (case vide), une période, ou division sans ratio (« — »)
+     */
+    private static function periodes(string $type): PeriodesDetention
+    {
+        $ligne = F::ligne();
+
+        return PeriodesDetention::calculer(match ($type) {
+            'aucune' => [],
+            'une' => [F::achat($ligne, '2025-01-01', '1', '-100')],
+            'division' => [F::achat($ligne, '2025-01-01', '1', '-100'), F::division($ligne, '2025-02-01', null)],
+        });
     }
 
     /**

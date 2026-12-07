@@ -512,7 +512,8 @@ td.fichier {
     max-width: min(24rem, 60vw);
 }
 
-/* Liste des lignes : le nom de l'instrument reste visible pendant le défilement */
+/* Liste des lignes : le nom de l'instrument reste visible pendant le défilement ; aucune bordure verticale, seulement des traits
+   horizontaux entre les lignes (RG-114) : le fond opaque de la colonne masque les cases qui passent dessous. */
 #lignes th:first-child,
 #lignes td:first-child {
     position: sticky;
@@ -521,7 +522,55 @@ td.fichier {
     min-width: 9rem;
     max-width: min(16rem, 55vw);
     background: var(--surface);
-    border-right: 1px solid var(--bordure);
+}
+
+#lignes th {
+    vertical-align: bottom;
+}
+
+#lignes td.performance {
+    font-style: italic;
+}
+
+/* Un clic n'importe où sur la ligne ouvre le panneau (RG-113) : le curseur n'y invite qu'avec JavaScript. */
+#lignes tbody.cliquable tr.ligne {
+    cursor: pointer;
+}
+
+/* Pastille de statut (RG-109) : bleue pour une ligne détenue, grise pour une ligne soldée. */
+.pastille {
+    display: inline-block;
+    padding: .1rem .6rem;
+    border-radius: 999px;
+    font-size: .8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pastille.detenue {
+    color: var(--sur-accent-doux);
+    background: var(--accent-doux);
+}
+
+.pastille.soldee {
+    color: var(--texte);
+    background: var(--bordure);
+}
+
+td.statut .a-renseigner {
+    display: block;
+    max-width: 9rem;
+    color: var(--discret);
+    font-size: .8125rem;
+    white-space: normal;
+}
+
+.nombre-periodes {
+    display: block;
+    color: var(--discret);
+    font-size: .8rem;
+    font-weight: 400;
+    line-height: 1.3;
 }
 
 #lignes tbody tr:hover td:first-child {

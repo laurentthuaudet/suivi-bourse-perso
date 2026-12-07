@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Performance;
 
 use App\Performance\EtatListe;
 use App\Performance\PerformanceLigne;
+use App\Performance\PeriodesDetention;
 use App\Performance\RechercheLignes;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -128,6 +129,6 @@ final class RechercheLignesTest extends TestCase
 
     private static function ligne(string $nom, string $isin, string $quantite = '1'): PerformanceLigne
     {
-        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, []);
+        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, [], PeriodesDetention::calculer([]));
     }
 }

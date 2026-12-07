@@ -356,7 +356,6 @@ final class SuppressionImportTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('Soldée', self::cellule($crawler, Jeu::SANOFI, 'statut'));
-        self::assertSame('-3', self::cellule($crawler, Jeu::SANOFI, 'quantite'));
         self::assertSame('—', self::cellule($crawler, Jeu::SANOFI, 'performance'));
     }
 

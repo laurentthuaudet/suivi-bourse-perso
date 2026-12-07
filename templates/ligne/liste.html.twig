@@ -117,18 +117,21 @@
                             {% endfor %}
                         </tr>
                     </thead>
-                    <tbody data-liste-target="corps">
+                    <tbody data-liste-target="corps" data-action="click->liste#ouvrir mousedown->liste#garderLeClicDuMilieu auxclick->liste#ouvrirAilleurs">
                         {% for entree in lignes %}
                             {% set ligne = entree.performance %}
                             <tr class="ligne" data-isin="{{ ligne.ligne.isin }}"{% if not entree.visible %} hidden{% endif %} data-rang="{{ entree.rang }}" data-recherche="{{ entree.recherche }}"
                                 {%- for tri, position in entree.positions %} data-tri-{{ tri }}="{{ position }}"{% endfor %}>
                                 <td class="instrument">
                                     <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
-                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span> · <span class="statut">{{ ligne.statut }}</span>{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}</span>
+                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}</span>
                                 </td>
-                                <td class="quantite nombre">{{ ligne.quantite|nombre }}{% if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}</td>
+                                <td class="statut">
+                                    {# RG-109 : pastille de statut ; la quantité d'une ligne soldée n'est pas affichée. #}
+                                    <span class="pastille {{ ligne.estDetenue ? 'detenue' : 'soldee' }}">{{ ligne.estDetenue ? ligne.quantite|actions : 'Soldée' }}</span>
+                                    {%- if ligne.divisionARenseigner %}<span class="a-renseigner"> (division à renseigner)</span>{% endif %}
+                                </td>
                                 <td class="total-investi nombre">{{ ligne.totalInvesti|montant }}</td>
-                                <td class="total-percu nombre">{{ ligne.totalPercu|montant }}</td>
                                 <td class="valeur-actuelle nombre">
                                     {%- if ligne.estDetenue -%}
                                         {{ ligne.valeurActuelle|montant|default('—') }}
@@ -136,10 +139,20 @@
                                     {%- endif -%}
                                 </td>
                                 <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
+                                <td class="rendement nombre {{ ligne.rendementTotal|tendance }}">{{ ligne.rendementTotal|rendement }}</td>
+                                <td class="duree nombre">
+                                    {%- if not ligne.periodes.calculable -%}
+                                        —
+                                    {%- elseif ligne.periodes.periodes -%}
+                                        {{ ligne.dureeTotale }}
+                                        {%- if ligne.nombrePeriodes > 1 %}<small class="nombre-periodes">{{ ligne.nombrePeriodes }} périodes</small>{% endif -%}
+                                    {%- endif -%}
+                                </td>
                                 <td class="performance nombre {{ ligne.performance|tendance }}">
                                     {{- ligne.performance|pourcentage -}}
                                     {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
                                 </td>
+                                <td class="ecart nombre {{ ligne.ecartCw8|tendance_ecart }}">{{ ligne.ecartCw8 is null ? '—' : ligne.ecartCw8|ecart ~ ' pts' }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

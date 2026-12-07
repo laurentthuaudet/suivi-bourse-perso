@@ -50,4 +50,24 @@ final class DureeDetentionTest extends TestCase
         self::assertSame('2 mois', DureeDetention::libelle(3 * 16));
         self::assertSame(1, DureeDetention::mois(16));
     }
+
+    #[TestDox('RG-111 — Clé de tri : « 12 jours » avant « 1 mois », « 8 mois » à 240 et 245 jours à égalité')]
+    #[DataProvider('ordresDeTri')]
+    public function testRG111CleDeTri(int $joursA, int $joursB, int $attendu): void
+    {
+        self::assertSame($attendu, DureeDetention::cleDeTri($joursA) <=> DureeDetention::cleDeTri($joursB));
+    }
+
+    /**
+     * @return iterable<string, array{int, int, int}>
+     */
+    public static function ordresDeTri(): iterable
+    {
+        yield 'RG-111 — 12 jours avant 1 mois (16 jours)' => [12, 16, -1];
+        yield 'RG-111 — 15 jours avant 1 mois (16 jours)' => [15, 16, -1];
+        yield 'RG-111 — moins d\'un jour avant 1 jour' => [0, 1, -1];
+        yield 'RG-111 — 240 et 245 jours : « 8 mois » tous deux, égaux' => [240, 245, 0];
+        yield 'RG-111 — 1 an et 11 mois avant 2 ans' => [700, 730, -1];
+        yield 'RG-111 — 3 ans et 2 mois après 1 an' => [1151, 365, 1];
+    }
 }

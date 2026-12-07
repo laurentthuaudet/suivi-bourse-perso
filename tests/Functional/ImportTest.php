@@ -346,17 +346,15 @@ final class ImportTest extends TestFonctionnel
         ]));
 
         self::assertCount(1, $crawler->filter('tr.ligne'));
-        self::assertSame('Détenue', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'statut'));
-        self::assertSame('1', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'quantite'));
+        self::assertSame('1 action', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'statut'));
     }
 
-    #[TestDox('RG-05 — Dividende sur un ISIN sans achat ni transfert : ligne créée, « Soldée », quantité 0')]
+    #[TestDox('RG-05 — Dividende sur un ISIN sans achat ni transfert : ligne créée, « Soldée », sans quantité')]
     public function testRG05DividendeSeul(): void
     {
         $crawler = $this->importer(Classeur::titres([Jeu::titres()[0]]));
 
         self::assertSame('Soldée', self::cellule($crawler, Jeu::SANOFI, 'statut'));
-        self::assertSame('0', self::cellule($crawler, Jeu::SANOFI, 'quantite'));
     }
 
     #[TestDox('RG-06 — Action en devise étrangère : seul le montant en euros du fichier est utilisé')]

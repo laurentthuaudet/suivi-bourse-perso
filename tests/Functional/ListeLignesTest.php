@@ -29,7 +29,7 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertCount(0, $crawler->filter('table'));
     }
 
-    #[TestDox('RG-08 — Sept colonnes ; ISIN et statut sous le nom ; plus de « Total portefeuille » ni de colonne « Cours du »')]
+    #[TestDox('RG-08 — Neuf colonnes dans l\'ordre, sans « Quantité détenue » ni « Total perçu » ; « FR0000120578 · SAN:xpar » sous « Sanofi » ; plus de « Total portefeuille » ni de colonne « Cours du » (scénario)')]
     public function testRG08Colonnes(): void
     {
         $this->sanofiSoldee();
@@ -37,16 +37,57 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Instrument', 'Quantité détenue', 'Total investi', 'Total perçu', 'Valeur actuelle', 'Gain', 'Performance annualisée'],
+            ['Instrument', 'Statut', 'Total investi', 'Valeur actuelle', 'Gain', 'Rendement total', 'Durée de détention', 'Performance annualisée', 'Écart avec le CW8'],
             $crawler->filter('#lignes thead th')->each(static fn (Crawler $th): string => $th->text()),
         );
+        self::assertCount(9, $crawler->filter('tr.ligne td'));
         self::assertSame('Sanofi', $crawler->filter('tr.ligne td.instrument a')->text());
-        self::assertSame(self::SANOFI, $crawler->filter('tr.ligne td.instrument .isin')->text());
-        self::assertSame('Soldée', $crawler->filter('tr.ligne td.instrument .statut')->text());
+        self::assertSame('FR0000120578 · SAN:xpar', $crawler->filter('tr.ligne td.instrument .details')->text());
+        self::assertCount(0, $crawler->filter('tr.ligne td.instrument .statut, td.quantite, td.total-percu'));
         self::assertCount(0, $crawler->filter('#lignes tfoot, #total-portefeuille, td.cours-du'));
         self::assertStringNotContainsString('Total portefeuille', $crawler->text());
         self::assertStringNotContainsString('Cours du', $crawler->filter('#lignes thead')->text());
         self::assertCount(1, $crawler->selectButton('Actualiser les cours'));
+    }
+
+    #[TestDox('RG-08 — Alignement : « Instrument » et « Statut » à gauche, les sept autres colonnes à droite')]
+    public function testRG08Alignement(): void
+    {
+        $this->sanofiSoldee();
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame(
+            ['', '', 'nombre', 'nombre', 'nombre', 'nombre', 'nombre', 'nombre', 'nombre'],
+            $crawler->filter('#lignes thead th')->each(static fn (Crawler $th): string => (string) $th->attr('class')),
+        );
+        self::assertSame(
+            ['instrument', 'statut', 'total-investi nombre', 'valeur-actuelle nombre', 'gain nombre', 'rendement nombre', 'duree nombre', 'performance nombre', 'ecart nombre'],
+            array_map(static fn (string $classes): string => trim(str_replace(['positif', 'negatif'], '', $classes)), $crawler->filter('tr.ligne td')->each(static fn (Crawler $td): string => (string) $td->attr('class'))),
+        );
+    }
+
+    #[TestDox('RG-08 — Ligne sans symbole : sous le nom, le code ISIN seul, sans « · »')]
+    public function testRG08SansSymbole(): void
+    {
+        $ligne = F::ligne('Sans symbole', 'FR0000000043', symbole: null);
+        $this->enregistrer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100', self::nouvelImport())]);
+
+        self::assertSame('FR0000000043', self::cellule($this->client->request('GET', '/'), 'FR0000000043', 'details'));
+    }
+
+    #[TestDox('RG-08 / RG-73 — Recherche active : les lignes écartées restent dans la page avec leurs neuf cases, celles qui correspondent sont visibles')]
+    public function testRG08RechercheActive(): void
+    {
+        $this->sanofiSoldee();
+        $this->lvmh(coursEur: '700', coursDate: '2026-12-01');
+
+        $crawler = $this->client->request('GET', '/?q=sanofi');
+
+        self::assertCount(2, $crawler->filter('tr.ligne'));
+        self::assertCount(1, $crawler->filter('tr.ligne:not([hidden])'));
+        self::assertCount(18, $crawler->filter('tr.ligne td'));
+        self::assertSame('Sanofi', $crawler->filter('tr.ligne:not([hidden]) td.instrument a')->text());
     }
 
     #[TestDox('RG-61 — Six chiffres clés au-dessus du tableau, dans l\'ordre : investi, perçu, valeur actuelle, gain total, performance, CW8 à flux identiques')]
@@ -70,28 +111,28 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertLessThan($position('id="lignes"'), $position('id="chiffres-cles"'));
     }
 
-    #[TestDox('RG-09 — Division d\'actions renseignée : quantité détenue affichée 50')]
+    #[TestDox('RG-09 / RG-109 — Division d\'actions renseignée : pastille « 50 actions »')]
     public function testRG09DivisionRenseignee(): void
     {
         $this->nvidia(ratio: '10');
 
-        self::assertSame('50', self::cellule($this->client->request('GET', '/'), self::NVIDIA, 'quantite'));
+        self::assertSame('50 actions', self::cellule($this->client->request('GET', '/'), self::NVIDIA, 'statut'));
     }
 
-    #[TestDox('RG-09 / RG-11 / RG-59 — Division sans ratio : quantité « 5 (division à renseigner) », valeur actuelle et gain « — », performance « — »')]
+    #[TestDox('RG-09 / RG-109 / RG-11 / RG-59 — Division sans ratio : pastille « 5 actions (division à renseigner) », valeur actuelle et gain « — », performance « — »')]
     public function testRG09DivisionSansRatio(): void
     {
         $this->nvidia(ratio: null);
 
         $crawler = $this->client->request('GET', '/');
 
-        self::assertSame('5 (division à renseigner)', self::cellule($crawler, self::NVIDIA, 'quantite'));
+        self::assertSame('5 actions (division à renseigner)', self::cellule($crawler, self::NVIDIA, 'statut'));
         self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'valeur-actuelle'));
         self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'gain'));
         self::assertSame('—', self::cellule($crawler, self::NVIDIA, 'performance'));
     }
 
-    #[TestDox('RG-10 / RG-11 / RG-23 — Ligne Sanofi soldée : « Soldée », investi 2 400,00 €, perçu 2 797,30 €, valeur actuelle : case vide')]
+    #[TestDox('RG-10 / RG-11 / RG-23 / RG-109 — Ligne Sanofi soldée : pastille « Soldée », investi 2 400,00 €, valeur actuelle : case vide')]
     public function testRG10RG23LigneSoldee(): void
     {
         $this->sanofiSoldee();
@@ -100,7 +141,6 @@ final class ListeLignesTest extends TestFonctionnel
 
         self::assertSame('Soldée', self::cellule($crawler, self::SANOFI, 'statut'));
         self::assertSame('2 400,00 €', self::cellule($crawler, self::SANOFI, 'total-investi'));
-        self::assertSame('2 797,30 €', self::cellule($crawler, self::SANOFI, 'total-percu'));
         self::assertSame('', self::cellule($crawler, self::SANOFI, 'valeur-actuelle'));
     }
 
@@ -112,7 +152,6 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame('1 400,00 €', self::cellule($crawler, self::LVMH, 'valeur-actuelle'));
-        self::assertSame('0,00 €', self::cellule($crawler, self::LVMH, 'total-percu'));
         self::assertSame('+100,00 €', self::cellule($crawler, self::LVMH, 'gain'));
     }
 
@@ -443,7 +482,7 @@ final class ListeLignesTest extends TestFonctionnel
 
     private function sanofiSoldee(): Ligne
     {
-        $ligne = F::ligne('Sanofi', self::SANOFI, '95', '2026-11-30');
+        $ligne = F::ligne('Sanofi', self::SANOFI, '95', '2026-11-30', 'SAN:xpar');
         $import = self::nouvelImport();
 
         return $this->enregistrer($ligne, [

@@ -48,6 +48,11 @@
             <dt>Capital max engagé</dt>
             <dd class="valeur">{{ panneau.capitalMax is null ? '—' : panneau.capitalMax|montant }}</dd>
         </div>
+        {# RG-83 : total perçu de la ligne (ventes et dividendes), sans signe ni couleur. #}
+        <div class="chiffre" id="ligne-percu">
+            <dt>Total perçu</dt>
+            <dd class="valeur">{{ performance.totalPercu|montant }}</dd>
+        </div>
         {% if performance.estDetenue %}
             <div class="chiffre" id="ligne-dernier-cours">
                 <dt>Dernier cours</dt>

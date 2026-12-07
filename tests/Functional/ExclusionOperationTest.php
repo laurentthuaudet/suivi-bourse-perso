@@ -26,6 +26,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 {
     private const string SANOFI = 'FR0000120578';
     private const string DIVIDENDE = 'Dividende du 10/05/2022';
+    private const string DIVIDENDE_SANS_SYMBOLE = 'Dividende du 01/07/2026';
     private const string EXCLUE = 'Opération exclue du calcul.';
     private const string REINTEGREE = 'Opération réintégrée dans le calcul.';
     private const string OPERATION_SUPPRIMEE = 'Cette opération n\'existe plus. Rien n\'a été modifié.';
@@ -41,7 +42,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         self::assertSame([self::EXCLUE], self::messages($page));
         self::assertSame(['Transfert entrant', 'Vente'], array_column(self::flux($page), 1));
-        self::assertSame('2 696,50 €', self::cellule($page, self::SANOFI, 'total-percu'));
+        self::assertSame('2 696,50 €', $page->filter('#ligne-percu .valeur')->text());
         self::assertTrue($this->exclue($sanofi, TypeOperation::Dividende));
     }
 
@@ -248,7 +249,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         self::assertSame([self::REINTEGREE], self::messages($page));
         self::assertSame(['Transfert entrant', 'Dividende', 'Vente'], array_column(self::flux($page), 1));
-        self::assertSame('2 797,30 €', self::cellule($page, self::SANOFI, 'total-percu'));
+        self::assertSame('2 797,30 €', $page->filter('#ligne-percu .valeur')->text());
         self::assertSame('Exclure : '.self::DIVIDENDE, $page->filter('button[data-panneau-focus]')->attr('aria-label'));
         self::assertFalse($this->exclue($sanofi, TypeOperation::Dividende));
     }
@@ -389,7 +390,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Achat du 05/01/2021');
 
-        self::assertSame('10', self::cellule($page, Jeu::LVMH, 'quantite'));
+        self::assertSame('10 actions', self::cellule($page, Jeu::LVMH, 'statut'));
         self::assertSame('1 500,00 €', self::cellule($page, Jeu::LVMH, 'total-investi'));
         self::assertSame('2 000,00 €', self::cellule($page, Jeu::LVMH, 'valeur-actuelle'));
         self::assertSame('+500,00 €', self::cellule($page, Jeu::LVMH, 'gain'));
@@ -427,8 +428,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Vente du 01/06/2025');
 
-        self::assertSame('Détenue', self::cellule($page, 'FR0000000011', 'statut'));
-        self::assertSame('10', self::cellule($page, 'FR0000000011', 'quantite'));
+        self::assertSame('10 actions', self::cellule($page, 'FR0000000011', 'statut'));
         foreach (['valeur-actuelle', 'gain', 'performance'] as $colonne) {
             self::assertSame('—', self::cellule($page, 'FR0000000011', $colonne));
         }
@@ -477,8 +477,8 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Achat du 01/01/2025');
 
-        self::assertSame('-4', self::cellule($page, Jeu::LVMH, 'quantite'));
         self::assertSame('Soldée', self::cellule($page, Jeu::LVMH, 'statut'));
+        self::assertSame('Soldée · Quantité détenue : -4', $page->filter('#resume')->text());
     }
 
     #[TestDox('RG-95 — Division sans ratio exclue (scénario NVIDIA) : plus de « (division à renseigner) », valeur actuelle, gain et performance calculés, ligne et portefeuille')]
@@ -490,7 +490,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Division d\'actions du 10/06/2024');
 
-        self::assertSame('5', self::cellule($page, Jeu::NVIDIA, 'quantite'));
+        self::assertSame('5 actions', self::cellule($page, Jeu::NVIDIA, 'statut'));
         self::assertNotSame('—', self::cellule($page, Jeu::NVIDIA, 'performance'));
         self::assertNotSame('—', self::chiffre($page, 'performance'));
         self::assertNotSame('—', self::chiffre($page, 'valeur-actuelle'));
@@ -512,10 +512,10 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $this->entityManager()->clear();
         self::assertSame('10.000000', $this->entityManager()->find(Operation::class, $division->getId())?->ratioDivision()?->value);
-        self::assertSame('5', self::cellule($exclue, Jeu::NVIDIA, 'quantite'));
+        self::assertSame('5 actions', self::cellule($exclue, Jeu::NVIDIA, 'statut'));
 
         $reintegree = $this->cliquer($this->panneau($ligne), 'Réintégrer : Division d\'actions du 10/06/2024');
-        self::assertSame('50', self::cellule($reintegree, Jeu::NVIDIA, 'quantite'));
+        self::assertSame('50 actions', self::cellule($reintegree, Jeu::NVIDIA, 'statut'));
     }
 
     #[TestDox('RG-95 — Dividende exclu : absent du total perçu et du gain ; sans effet sur la quantité et le capital max engagé')]
@@ -527,7 +527,7 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         $page = $this->cliquer($avant, 'Exclure : '.self::DIVIDENDE);
 
-        self::assertSame('0', self::cellule($page, self::SANOFI, 'quantite'));
+        self::assertSame('Soldée', self::cellule($page, self::SANOFI, 'statut'));
         self::assertSame('+296,50 €', self::cellule($page, self::SANOFI, 'gain'));
         self::assertSame($capital, $page->filter('#ligne-capital .valeur')->text());
     }
@@ -553,10 +553,10 @@ final class ExclusionOperationTest extends TestFonctionnel
 
         self::assertCount(1, $page->filter('#lignes tr.ligne'));
         self::assertSame('Soldée', self::cellule($page, self::SANOFI, 'statut'));
-        self::assertSame('0', self::cellule($page, self::SANOFI, 'quantite'));
-        foreach (['total-investi' => '0,00 €', 'total-percu' => '0,00 €', 'valeur-actuelle' => '', 'gain' => '0,00 €', 'performance' => '—'] as $colonne => $attendu) {
+        foreach (['total-investi' => '0,00 €', 'valeur-actuelle' => '', 'gain' => '0,00 €', 'performance' => '—'] as $colonne => $attendu) {
             self::assertSame($attendu, self::cellule($page, self::SANOFI, $colonne), $colonne);
         }
+        self::assertSame('0,00 €', $page->filter('#ligne-percu .valeur')->text());
         self::assertSame('—', $page->filter('#ligne-rendement .valeur')->text());
         self::assertSame('0,00 €', $page->filter('#ligne-capital .valeur')->text());
         self::assertSame('Aucune période de détention.', $page->filter('#periodes .vide-section')->text());
@@ -648,27 +648,38 @@ final class ExclusionOperationTest extends TestFonctionnel
 
     // RG-97 — Signalement dans la liste
 
-    #[TestDox('RG-97 — Une opération exclue : « FR0000120578 · Soldée · 1 opération exclue » sous « Sanofi » (scénario)')]
+    #[TestDox('RG-97 — Une opération exclue : « FR0000120578 · FIC:xpar · 1 opération exclue » sous « Sanofi », sans le statut (scénario)')]
     public function testRG97UneOperationExclue(): void
     {
         $sanofi = $this->sanofi();
 
         $page = $this->cliquer($this->panneau($sanofi), 'Exclure : '.self::DIVIDENDE);
 
-        self::assertSame('FR0000120578 · Soldée · 1 opération exclue', self::cellule($page, self::SANOFI, 'details'));
+        self::assertSame('FR0000120578 · FIC:xpar · 1 opération exclue', self::cellule($page, self::SANOFI, 'details'));
     }
 
     #[TestDox('RG-97 — Aucune exclue : pas de mention ; plusieurs : « <n> opérations exclues » ; divisions et dividendes comptés ; hors de la recherche')]
     public function testRG97PluralEtAbsence(): void
     {
         $ligne = $this->toutesLesOperations();
-        self::assertSame('FR0000000031 · Détenue', self::cellule($this->client->request('GET', '/'), 'FR0000000031', 'details'));
+        self::assertSame('FR0000000031 · FIC:xpar', self::cellule($this->client->request('GET', '/'), 'FR0000000031', 'details'));
 
         $this->cliquer($this->panneau($ligne), 'Exclure : '.self::DIVIDENDE);
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Division d\'actions du 01/01/2022');
 
-        self::assertSame('FR0000000031 · Détenue · 2 opérations exclues', self::cellule($page, 'FR0000000031', 'details'));
+        self::assertSame('FR0000000031 · FIC:xpar · 2 opérations exclues', self::cellule($page, 'FR0000000031', 'details'));
         self::assertStringNotContainsString('exclue', (string) $page->filter('tr.ligne[data-isin="FR0000000031"]')->attr('data-recherche'));
+    }
+
+    #[TestDox('RG-97 — Ligne sans symbole : « FR0000000032 · 1 opération exclue », sans « · » superflu')]
+    public function testRG97SansSymbole(): void
+    {
+        $ligne = F::ligne('Sans symbole', 'FR0000000032', symbole: null);
+        $this->enregistrer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100', self::nouvelImport()), F::dividende($ligne, '2026-07-01', '5', self::nouvelImport())]);
+
+        $page = $this->cliquer($this->panneau($ligne), 'Exclure : '.self::DIVIDENDE_SANS_SYMBOLE);
+
+        self::assertSame('FR0000000032 · 1 opération exclue', self::cellule($page, 'FR0000000032', 'details'));
     }
 
     #[TestDox('RG-96 — Division exclue avec ratio : bouton « Modifier le ratio » toujours disponible')]

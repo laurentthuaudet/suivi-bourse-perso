@@ -27,7 +27,7 @@ final class TriFiltreListeTest extends TestFonctionnel
     private const string NVIDIA = 'US67066G1040';
     private const string SANOFI = 'FR0000120578';
 
-    private const array COLONNES = ['instrument', 'quantite', 'investi', 'percu', 'valeur', 'gain', 'performance'];
+    private const array COLONNES = ['instrument', 'statut', 'investi', 'valeur', 'gain', 'rendement', 'duree', 'performance', 'ecart'];
 
     // RG-26 / RG-71 — Ordre par défaut et retour
 
@@ -93,15 +93,16 @@ final class TriFiltreListeTest extends TestFonctionnel
     {
         yield 'RG-69 — Instrument de A à Z' => ['instrument.asc', [self::AIR_LIQUIDE, self::LVMH, self::NVIDIA, self::SANOFI]];
         yield 'RG-69 — Instrument de Z à A' => ['instrument.desc', [self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]];
-        yield 'RG-69 — Quantité détenue décroissante' => ['quantite.desc', [self::AIR_LIQUIDE, self::NVIDIA, self::LVMH, self::SANOFI]];
+        yield 'RG-110 — Statut décroissant : détenues par quantité (8, 5, 2), puis la soldée' => ['statut.desc', [self::AIR_LIQUIDE, self::NVIDIA, self::LVMH, self::SANOFI]];
+        yield 'RG-110 — Statut croissant : la soldée d\'abord, puis détenues de la plus petite quantité à la plus grande' => ['statut.asc', [self::SANOFI, self::LVMH, self::NVIDIA, self::AIR_LIQUIDE]];
         yield 'RG-69 — Total investi décroissant : 2 400 avant 925,30 (valeurs, pas texte)' => ['investi.desc', [self::SANOFI, self::LVMH, self::AIR_LIQUIDE, self::NVIDIA]];
         yield 'RG-69 — Total investi croissant' => ['investi.asc', [self::NVIDIA, self::AIR_LIQUIDE, self::LVMH, self::SANOFI]];
-        yield 'RG-69 — Total perçu décroissant : Sanofi puis égalités à zéro par nom' => ['percu.desc', [self::SANOFI, self::AIR_LIQUIDE, self::LVMH, self::NVIDIA]];
-        yield 'RG-69 — Total perçu croissant : zéro avant les valeurs' => ['percu.asc', [self::AIR_LIQUIDE, self::LVMH, self::NVIDIA, self::SANOFI]];
         yield 'RG-70 — Valeur actuelle décroissante : « — » puis case vide en dernier' => ['valeur.desc', [self::LVMH, self::NVIDIA, self::AIR_LIQUIDE, self::SANOFI]];
         yield 'RG-70 — Valeur actuelle croissante : « — » puis case vide en dernier' => ['valeur.asc', [self::NVIDIA, self::LVMH, self::AIR_LIQUIDE, self::SANOFI]];
         yield 'RG-69 — Gain décroissant : Sanofi (soldée) avant LVMH (détenue)' => ['gain.desc', [self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]];
         yield 'RG-69 — Gain croissant : « — » en dernier' => ['gain.asc', [self::LVMH, self::NVIDIA, self::SANOFI, self::AIR_LIQUIDE]];
+        yield 'RG-85 — Rendement total décroissant : « — » (Air Liquide) en dernier' => ['rendement.desc', [self::SANOFI, self::NVIDIA, self::LVMH, self::AIR_LIQUIDE]];
+        yield 'RG-85 — Rendement total croissant : « — » en dernier aussi' => ['rendement.asc', [self::LVMH, self::NVIDIA, self::SANOFI, self::AIR_LIQUIDE]];
     }
 
     #[TestDox('RG-69 — Tri par « Performance annualisée » dans les deux sens : « — » toujours en fin de liste')]
@@ -117,7 +118,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame(array_reverse(\array_slice($decroissant, 0, 3)), \array_slice($croissant, 0, 3));
     }
 
-    #[TestDox('RG-69 — Les sept en-têtes sont des boutons ; clic : premier sens, nouveau clic : sens inverse, autre colonne : son premier sens')]
+    #[TestDox('RG-69 — Les neuf en-têtes sont des boutons ; clic : premier sens, nouveau clic : sens inverse, autre colonne : son premier sens')]
     public function testRG69ClicSurLesEntetes(): void
     {
         $this->portefeuille();
@@ -244,7 +245,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame([self::SANOFI, self::LVMH, self::AIR_LIQUIDE], self::ordre($crawler));
     }
 
-    #[TestDox('RG-26 / RG-69 / RG-70 / RG-73 — Pour trier et filtrer dans le navigateur : toutes les lignes sont rendues dans l\'ordre de l\'adresse, celles que la recherche écarte masquées, avec leur rang par défaut, leur texte de recherche et leur position dans les quatorze tris')]
+    #[TestDox('RG-26 / RG-69 / RG-70 / RG-73 — Pour trier et filtrer dans le navigateur : toutes les lignes sont rendues dans l\'ordre de l\'adresse, celles que la recherche écarte masquées, avec leur rang par défaut, leur texte de recherche et leur position dans les dix-huit tris')]
     public function testRG73LignesRenduesPourLeNavigateur(): void
     {
         $this->portefeuille();
@@ -268,7 +269,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame('3', self::positions($lignes, 'performance-asc')[3], 'RG-70 : Air Liquide, à « — », reste en dernier dans les deux sens.');
         self::assertSame('3', self::positions($lignes, 'performance-desc')[3]);
         self::assertSame('instrument', $crawler->filter('th button[data-premier-sens=asc]')->attr('data-colonne'), 'Premier sens de « Instrument » : de A à Z.');
-        self::assertCount(6, $crawler->filter('th button[data-premier-sens=desc]'));
+        self::assertCount(8, $crawler->filter('th button[data-premier-sens=desc]'));
         self::assertSame('Lignes triées par « Instrument », dans l\'ordre alphabétique.', $crawler->filter('th button[data-colonne=instrument]')->attr('data-annonce-asc'), 'RG-72');
         self::assertSame('Lignes triées par « Instrument », dans l\'ordre alphabétique inverse.', $crawler->filter('th button[data-colonne=instrument]')->attr('data-annonce-desc'));
         self::assertSame('Lignes triées par « Gain », de la plus grande valeur à la plus petite.', $crawler->filter('th button[data-colonne=gain]')->attr('data-annonce-desc'));
@@ -431,6 +432,21 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertSame('/', $crawler->filter('#menu-lignes')->attr('href'));
         self::assertSame([self::LVMH], self::ordre($crawler));
         self::assertSame([self::LVMH], self::ordre($this->client->request('GET', '/?tri=gain.desc&q=lvmh')));
+    }
+
+    #[TestDox('RG-77 — Adresse ou favori trié par une colonne disparue (« Quantité détenue », « Total perçu ») : tri ignoré, ordre par défaut, sans message, recherche conservée')]
+    public function testRG77ColonnesDisparues(): void
+    {
+        $this->portefeuille();
+
+        foreach (['quantite.desc', 'percu.asc'] as $tri) {
+            $crawler = $this->client->request('GET', '/?tri='.$tri.'&q=fr00');
+
+            self::assertSame([self::LVMH, self::AIR_LIQUIDE, self::SANOFI], self::ordre($crawler), $tri);
+            self::assertCount(0, $crawler->filter('th[aria-sort]'), $tri);
+            self::assertCount(0, $crawler->filter('#retablir-ordre:not([hidden])'), $tri);
+            self::assertSame([], self::messages($crawler), $tri);
+        }
     }
 
     #[TestDox('RG-77 — Tri, colonne, sens ou recherche invalides dans l\'adresse : ignorés sans message ; recherche coupée à 100 caractères')]

@@ -44,9 +44,9 @@ final class Fabrique
         return new SerieCw8(array_keys($cours), array_values(array_map(self::nombre(...), $cours)));
     }
 
-    public static function ligne(string $instrument = 'Action fictive', string $isin = 'FR0000000001', ?string $coursEur = null, ?string $coursDate = null): Ligne
+    public static function ligne(string $instrument = 'Action fictive', string $isin = 'FR0000000001', ?string $coursEur = null, ?string $coursDate = null, ?string $symbole = 'FIC:xpar'): Ligne
     {
-        $ligne = new Ligne($isin, $instrument, 'FIC:xpar', new \DateTimeImmutable('2000-01-01'));
+        $ligne = new Ligne($isin, $instrument, $symbole, new \DateTimeImmutable('2000-01-01'));
         if (null !== $coursEur && null !== $coursDate) {
             $ligne->enregistrerCours(self::nombre($coursEur), new \DateTimeImmutable($coursDate), self::nombre($coursEur), 'EUR', new Number(1));
         }

@@ -25,7 +25,7 @@ final class PresentationTest extends NavigateurTestCase
         parent::tearDown();
     }
 
-    #[TestDox('RG-67 — Liste des lignes à 360 px, nom de 255 caractères : coupé sur plusieurs lignes, la page ne défile pas, le tableau défile dans son cadre jusqu\'à « Performance annualisée » et le nom reste visible')]
+    #[TestDox('RG-67 — Liste des lignes à 360 px, nom de 255 caractères : coupé sur plusieurs lignes, la page ne défile pas, le tableau défile dans son cadre jusqu\'à « Écart avec le CW8 » et le nom reste visible')]
     public function testRG67ListeDesLignesSurTelephone(): void
     {
         $this->portefeuille();
@@ -48,7 +48,7 @@ final class PresentationTest extends NavigateurTestCase
             };
             JS);
         self::assertIsArray($resultat);
-        self::assertTrue($resultat['derniereVisible'], '« Performance annualisée » est accessible dans le cadre.');
+        self::assertTrue($resultat['derniereVisible'], '« Écart avec le CW8 » est accessible dans le cadre.');
         self::assertTrue($resultat['nomVisible'], 'Le nom de l\'instrument reste visible pendant le défilement.');
         self::assertTrue($resultat['defileDansLeCadre']);
         self::assertSame(0, $resultat['pageDecalee']);
@@ -172,7 +172,8 @@ final class PresentationTest extends NavigateurTestCase
         $insuffisants = $this->contrastesInsuffisants([
             'body', 'h1', '.marque', 'header nav a', 'header nav a[aria-current="page"]', '.sous-titre',
             '.chiffre dt', '.chiffre dd', '.chiffre dd.positif, .chiffre dd.negatif',
-            'th', 'td.instrument a', '.details', 'td.nombre', 'td.gain.positif', 'td.gain.negatif', 'td.performance.positif', 'td.performance.negatif',
+            'th', 'td.instrument a', '.details', 'td.nombre', 'td.gain.positif', 'td.gain.negatif', 'td.performance.positif', 'td.performance.negatif', 'td.rendement.positif', 'td.rendement.negatif',
+            '.pastille.detenue', '.pastille.soldee',
             '.moins-d-un-an', '.cours-ancien',
             '.message-succes', '.message-avertissement', '.message-erreur',
             'button.importer', '#formulaire-actualisation button',
@@ -181,7 +182,7 @@ final class PresentationTest extends NavigateurTestCase
 
         $this->enregistrerDivision(null, '2024-06-10', 'FR0000000088');
         $this->navigateur->request('GET', '/');
-        $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['td.quantite .a-renseigner', '.chiffre dd'])];
+        $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisants(['td.statut .a-renseigner', '.chiffre dd'])];
 
         $this->cliquerOuvreur('button.importer');
         $this->attendreBoiteOuverte();
@@ -294,14 +295,14 @@ final class PresentationTest extends NavigateurTestCase
         self::assertFalse($resultat['contenuDefile'], 'Le contenu ne défile pas horizontalement.');
     }
 
-    #[TestDox('RG-67 — Liste à 360 px : « (division à renseigner) » passe à la ligne, la colonne « Quantité détenue » reste étroite (C5)')]
-    public function testRG67ColonneQuantiteEtroite(): void
+    #[TestDox('RG-67 / RG-109 — Liste à 360 px : « (division à renseigner) » passe à la ligne, la colonne « Statut » reste étroite (C5)')]
+    public function testRG67ColonneStatutEtroite(): void
     {
         $this->enregistrerDivision(null, '2024-06-10', 'FR0000000088');
         $this->ecran(360);
         $this->navigateur->request('GET', '/');
 
-        $largeur = $this->script('return Math.round(document.querySelector("#lignes td.quantite").getBoundingClientRect().width)');
+        $largeur = $this->script('return Math.round(document.querySelector("#lignes td.statut").getBoundingClientRect().width)');
 
         self::assertIsInt($largeur);
         self::assertLessThanOrEqual(150, $largeur);

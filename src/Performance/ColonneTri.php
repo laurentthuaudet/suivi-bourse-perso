@@ -5,34 +5,41 @@ declare(strict_types=1);
 namespace App\Performance;
 
 /**
- * Les sept colonnes triables de la liste des lignes (RG-69) ; la valeur est celle de l'adresse de la page.
+ * Les neuf colonnes triables de la liste des lignes (RG-69), dans l'ordre du tableau ; la valeur est celle de l'adresse de la page.
  */
 enum ColonneTri: string
 {
     case Instrument = 'instrument';
-    case Quantite = 'quantite';
+    case Statut = 'statut';
     case TotalInvesti = 'investi';
-    case TotalPercu = 'percu';
     case ValeurActuelle = 'valeur';
     case Gain = 'gain';
+    case RendementTotal = 'rendement';
+    case Duree = 'duree';
     case Performance = 'performance';
+    case EcartCw8 = 'ecart';
 
     public function libelle(): string
     {
         return match ($this) {
             self::Instrument => 'Instrument',
-            self::Quantite => 'Quantité détenue',
+            self::Statut => 'Statut',
             self::TotalInvesti => 'Total investi',
-            self::TotalPercu => 'Total perçu',
             self::ValeurActuelle => 'Valeur actuelle',
             self::Gain => 'Gain',
+            self::RendementTotal => 'Rendement total',
+            self::Duree => 'Durée de détention',
             self::Performance => 'Performance annualisée',
+            self::EcartCw8 => 'Écart avec le CW8',
         };
     }
 
+    /**
+     * Colonne alignée à droite ; « Instrument » et « Statut » restent à gauche (RG-08).
+     */
     public function estChiffree(): bool
     {
-        return self::Instrument !== $this;
+        return self::Instrument !== $this && self::Statut !== $this;
     }
 
     /**
@@ -43,23 +50,24 @@ enum ColonneTri: string
     public function annoncesTri(): array
     {
         $debut = 'Lignes triées par « '.$this->libelle().' », ';
+        $nom = self::Statut === $this ? 'quantité' : 'valeur';
 
-        return $this->estChiffree()
+        return self::Instrument === $this
             ? [
-                SensTri::Decroissant->value => $debut.'de la plus grande valeur à la plus petite.',
-                SensTri::Croissant->value => $debut.'de la plus petite valeur à la plus grande.',
-            ]
-            : [
                 SensTri::Croissant->value => $debut."dans l'ordre alphabétique.",
                 SensTri::Decroissant->value => $debut."dans l'ordre alphabétique inverse.",
+            ]
+            : [
+                SensTri::Decroissant->value => $debut.'de la plus grande '.$nom.' à la plus petite.',
+                SensTri::Croissant->value => $debut.'de la plus petite '.$nom.' à la plus grande.',
             ];
     }
 
     /**
-     * RG-69 : « Instrument » de A à Z, les colonnes chiffrées de la plus grande valeur à la plus petite.
+     * RG-69, RG-110 : « Instrument » de A à Z, les autres colonnes de la plus grande valeur à la plus petite.
      */
     public function premierSens(): SensTri
     {
-        return $this->estChiffree() ? SensTri::Decroissant : SensTri::Croissant;
+        return self::Instrument === $this ? SensTri::Croissant : SensTri::Decroissant;
     }
 }

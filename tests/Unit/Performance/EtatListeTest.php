@@ -38,6 +38,10 @@ final class EtatListeTest extends TestCase
         yield 'RG-77 — adresse sans paramètre : ordre par défaut' => [[], null, SensTri::Croissant, '', []];
         yield 'RG-77 — tri valide' => [['tri' => 'gain.desc'], ColonneTri::Gain, SensTri::Decroissant, '', ['tri' => 'gain.desc']];
         yield 'RG-77 — tri et recherche' => [['tri' => 'instrument.asc', 'q' => 'lvmh'], ColonneTri::Instrument, SensTri::Croissant, 'lvmh', ['tri' => 'instrument.asc', 'q' => 'lvmh']];
+        yield 'RG-77 — colonne « Statut » (RG-110)' => [['tri' => 'statut.desc'], ColonneTri::Statut, SensTri::Decroissant, '', ['tri' => 'statut.desc']];
+        yield 'RG-77 — colonnes ajoutées : rendement, durée, écart' => [['tri' => 'ecart.asc'], ColonneTri::EcartCw8, SensTri::Croissant, '', ['tri' => 'ecart.asc']];
+        yield 'RG-77 — tri par « quantite », colonne disparue : ordre par défaut, sans message' => [['tri' => 'quantite.desc'], null, SensTri::Croissant, '', []];
+        yield 'RG-77 — tri par « percu », colonne disparue : ordre par défaut, recherche conservée' => [['tri' => 'percu.asc', 'q' => 'lvmh'], null, SensTri::Croissant, 'lvmh', ['q' => 'lvmh']];
         yield 'RG-77 — colonne inexistante' => [['tri' => 'couleur.asc'], null, SensTri::Croissant, '', []];
         yield 'RG-77 — sens inconnu' => [['tri' => 'gain.haut'], null, SensTri::Croissant, '', []];
         yield 'RG-77 — sens absent' => [['tri' => 'gain'], null, SensTri::Croissant, '', []];
