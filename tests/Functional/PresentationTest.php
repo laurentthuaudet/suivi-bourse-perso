@@ -101,6 +101,24 @@ final class PresentationTest extends TestFonctionnel
         self::assertCount(0, $imports->selectButton('Actualiser les cours'));
     }
 
+    #[TestDox('RG-114 — Feuille de style : aucune bordure verticale (gauche, droite, ni pourtour) sur le tableau, ses lignes et ses cases ; seules des bordures basses séparent les lignes')]
+    public function testRG114SansBordureVerticale(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../assets/styles/app.css');
+        self::assertIsString($css);
+        preg_match_all('/([^{}]+)\{([^}]*)\}/', $css, $regles, \PREG_SET_ORDER);
+
+        $concernees = array_filter($regles, static fn (array $regle): bool => 1 === preg_match('/#lignes|(^|,)\s*(table|th|td|tr|tbody|thead)/m', $regle[1]));
+
+        self::assertNotEmpty($concernees);
+        foreach ($concernees as $regle) {
+            self::assertDoesNotMatchRegularExpression('/border(-left|-right|-inline[a-z-]*)?\s*:/', $regle[2], 'Bordure verticale dans : '.trim($regle[1]));
+        }
+        self::assertMatchesRegularExpression('/
+th,\s*
+td\s*\{[^}]*border-bottom:/', $css, 'Séparation horizontale entre les lignes.');
+    }
+
     #[TestDox('RG-66 — « Importer » mis en avant, « Actualiser les cours » non')]
     public function testRG66BoutonsDeLaListe(): void
     {

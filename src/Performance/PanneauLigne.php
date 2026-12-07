@@ -50,6 +50,6 @@ final readonly class PanneauLigne
      */
     public function dureeTotale(): string
     {
-        return DureeDetention::libelle(array_sum(array_map(fn (PeriodeDetention $p): int => $p->jours($this->aujourdhui), $this->periodes->periodes)));
+        return DureeDetention::libelle($this->periodes->joursTotal($this->aujourdhui));
     }
 }

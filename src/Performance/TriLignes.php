@@ -48,7 +48,7 @@ final class TriLignes
     }
 
     /**
-     * Position de chaque ligne dans chacun des quatorze tris par colonne (de la forme « colonne-sens »), dans l'ordre des lignes
+     * Position de chaque ligne dans chacun des dix-huit tris par colonne (de la forme « colonne-sens »), dans l'ordre des lignes
      * reçues : le navigateur trie sur ces positions, donc exactement comme le serveur (RG-69, RG-70).
      *
      * @param list<PerformanceLigne> $lignes
@@ -75,32 +75,40 @@ final class TriLignes
     }
 
     /**
-     * Rang de présence de la valeur (RG-70) et clé de comparaison, arrondie comme affichée (centime, 0,01 %).
+     * Rang de présence de la valeur (RG-70) et clé de comparaison, arrondie comme affichée (centime, 0,01 %, 0,1 point d'écart).
      *
-     * @return array{int, Number|float|string|null}
+     * @return array{int, Number|float|int|string|null}
      */
     private static function valeur(PerformanceLigne $ligne, ColonneTri $colonne): array
     {
         return match ($colonne) {
             ColonneTri::Instrument => [self::PRESENTE, $ligne->ligne->instrument],
-            ColonneTri::Quantite => [self::PRESENTE, $ligne->quantite],
+            // RG-110 : une ligne soldée compte pour 0 ; une ligne détenue à division sans ratio, pour la quantité affichée.
+            ColonneTri::Statut => [self::PRESENTE, $ligne->estDetenue() ? $ligne->quantite : new Number(0)],
             ColonneTri::TotalInvesti => [self::PRESENTE, $ligne->totalInvesti->round(2)],
-            ColonneTri::TotalPercu => [self::PRESENTE, $ligne->totalPercu->round(2)],
             ColonneTri::ValeurActuelle => match (true) {
                 !$ligne->estDetenue() => [self::VIDE, null],
                 null === $ligne->valeurActuelle => [self::NON_CALCULABLE, null],
                 default => [self::PRESENTE, $ligne->valeurActuelle->round(2)],
             },
             ColonneTri::Gain => null === $ligne->gain ? [self::NON_CALCULABLE, null] : [self::PRESENTE, $ligne->gain->round(2)],
+            ColonneTri::RendementTotal => null === $ligne->rendementTotal() ? [self::NON_CALCULABLE, null] : [self::PRESENTE, $ligne->rendementTotal()->round(2)],
+            // RG-111 : « — » (division sans ratio) puis case vide (aucune période) ; sinon la durée telle qu'affichée.
+            ColonneTri::Duree => match (true) {
+                !$ligne->periodes->calculable => [self::NON_CALCULABLE, null],
+                [] === $ligne->periodes->periodes => [self::VIDE, null],
+                default => [self::PRESENTE, DureeDetention::cleDeTri($ligne->joursDetention)],
+            },
             ColonneTri::Performance => null === $ligne->performance ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->performance * 100, 2)],
+            ColonneTri::EcartCw8 => null === $ligne->ecartCw8 ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->ecartCw8, 1)],
         };
     }
 
-    private static function comparer(Number|float|string|null $a, Number|float|string|null $b, \Collator $collator): int
+    private static function comparer(Number|float|int|string|null $a, Number|float|int|string|null $b, \Collator $collator): int
     {
         return match (true) {
             $a instanceof Number && $b instanceof Number => $a->compare($b),
-            \is_float($a) && \is_float($b) => $a <=> $b,
+            \is_float($a) && \is_float($b), \is_int($a) && \is_int($b) => $a <=> $b,
             \is_string($a) && \is_string($b) => $collator->compare($a, $b) ?: 0,
             default => 0,
         };

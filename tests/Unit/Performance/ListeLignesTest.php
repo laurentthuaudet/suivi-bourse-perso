@@ -9,6 +9,7 @@ use App\Performance\EtatListe;
 use App\Performance\LigneListee;
 use App\Performance\ListeLignes;
 use App\Performance\PerformanceLigne;
+use App\Performance\PeriodesDetention;
 use App\Performance\SensTri;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -60,7 +61,7 @@ final class ListeLignesTest extends TestCase
 
     private static function ligne(string $nom, string $isin): PerformanceLigne
     {
-        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre('1'), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, []);
+        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre('1'), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, [], PeriodesDetention::calculer([]));
     }
 
     /**

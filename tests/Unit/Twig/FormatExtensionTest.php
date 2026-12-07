@@ -156,4 +156,25 @@ final class FormatExtensionTest extends TestCase
         yield 'RG-85 — milliers' => ['1250.5', '1 250,50 %'];
         yield 'RG-85 — non calculable' => [null, '—'];
     }
+
+    #[TestDox('RG-109 — Pastille de statut : « actions » au pluriel à partir de 2, « action » en dessous, quantité décimale sans zéros inutiles')]
+    #[DataProvider('pastilles')]
+    public function testRG109Actions(string $quantite, string $attendu): void
+    {
+        self::assertSame($attendu, new FormatExtension()->actions(Fabrique::nombre($quantite)));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function pastilles(): iterable
+    {
+        yield 'RG-109 — 9 000 actions (scénario)' => ['9000', '9 000 actions'];
+        yield 'RG-109 — quantité 1 : « 1 action »' => ['1', '1 action'];
+        yield 'RG-109 — quantité 1,5 (ratio 0,5 sur 3 actions) : « 1,5 action »' => ['1.5', '1,5 action'];
+        yield 'RG-109 — quantité 2 : « 2 actions »' => ['2', '2 actions'];
+        yield 'RG-109 — quantité 2,5 : « 2,5 actions »' => ['2.5', '2,5 actions'];
+        yield 'RG-109 — quantité 0,5 : « 0,5 action »' => ['0.5', '0,5 action'];
+        yield 'RG-109 — zéros inutiles supprimés' => ['5.00', '5 actions'];
+    }
 }

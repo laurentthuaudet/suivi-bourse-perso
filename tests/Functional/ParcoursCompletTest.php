@@ -21,7 +21,7 @@ final class ParcoursCompletTest extends TestFonctionnel
 
         $crawler = $this->importer(Classeur::titres(Jeu::titres()));
         self::assertSame(['2 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], self::messages($crawler));
-        self::assertSame('7 (division à renseigner)', self::cellule($crawler, Jeu::NVIDIA, 'quantite'));
+        self::assertSame('7 actions (division à renseigner)', self::cellule($crawler, Jeu::NVIDIA, 'statut'));
         self::assertSame('—', $crawler->filter('#chiffre-performance dd')->first()->text());
 
         $historique = $this->client->click($crawler->selectLink('NVIDIA Corp.')->link());
@@ -40,17 +40,16 @@ final class ParcoursCompletTest extends TestFonctionnel
         $crawler = $this->actualiserLesCours();
 
         self::assertSame(['Cours actualisés : 3 sur 3.'], self::messages($crawler));
-        self::assertSame('52', self::cellule($crawler, Jeu::NVIDIA, 'quantite'));
+        self::assertSame('52 actions', self::cellule($crawler, Jeu::NVIDIA, 'statut'));
         self::assertSame('8 424,00 €', self::cellule($crawler, Jeu::NVIDIA, 'valeur-actuelle'));
         self::assertSame('Soldée', self::cellule($crawler, Jeu::SANOFI, 'statut'));
         self::assertSame('2 400,00 €', self::cellule($crawler, Jeu::SANOFI, 'total-investi'));
-        self::assertSame('2 797,30 €', self::cellule($crawler, Jeu::SANOFI, 'total-percu'));
-        self::assertSame('7', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'quantite'));
+        self::assertSame('7 actions', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'statut'));
         self::assertSame('1 190,00 €', self::cellule($crawler, Jeu::AIR_LIQUIDE, 'valeur-actuelle'));
         self::assertMatchesRegularExpression('/^-?[\d ]+,\d{2} %$/', $crawler->filter('#chiffre-performance dd')->first()->text());
         self::assertSame('11 014,00 €', $crawler->filter('#chiffre-valeur-actuelle dd')->text());
 
-        $lignes = $crawler->filter('tr.ligne')->each(static fn (Crawler $tr): array => [$tr->filter('.statut')->text(), $tr->filter('td.performance')->text()]);
+        $lignes = $crawler->filter('tr.ligne')->each(static fn (Crawler $tr): array => ['Soldée' === $tr->filter('td.statut')->text() ? 'Soldée' : 'Détenue', $tr->filter('td.performance')->text()]);
         $statuts = array_column($lignes, 0);
         $soldeesApres = $statuts;
         usort($soldeesApres, static fn (string $a, string $b): int => ('Soldée' === $a) <=> ('Soldée' === $b));

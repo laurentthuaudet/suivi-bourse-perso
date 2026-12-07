@@ -65,6 +65,7 @@ final class CalculPerformance
             flux: $flux,
             nombreExclues: $operations->nombreExclues,
             fluxOperations: $fluxOperations,
+            periodes: PeriodesDetention::calculer($operations->retenues),
         );
     }
 

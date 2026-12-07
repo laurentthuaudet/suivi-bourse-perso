@@ -309,7 +309,7 @@ final class PanneauLigneTest extends NavigateurTestCase
 
         $this->attendrePanneauFerme();
         self::assertSame(0, $this->script('return document.querySelectorAll("#messages .message").length'), 'Le message n\'est pas sur la liste.');
-        self::assertSame('100', $this->script('return document.querySelector("tr.ligne[data-isin=\"'.self::DIVISEE.'\"] td.quantite").textContent.trim()'), 'La liste affiche la quantité à jour.');
+        self::assertSame('100 actions', $this->script('return document.querySelector("tr.ligne[data-isin=\"'.self::DIVISEE.'\"] td.statut").textContent.trim()'), 'La liste affiche la quantité à jour.');
         self::assertSame(self::DIVISEE, $this->script('return document.activeElement.closest("tr.ligne")?.dataset.isin'));
         $this->pilote()->navigate()->back();
         $this->attendre(fn (): bool => str_ends_with($this->adresse(), '/imports'), '« Précédent » ramène à la page avant la liste.');
@@ -334,7 +334,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         $this->pilote()->navigate()->back();
 
         $this->attendrePanneauFerme();
-        self::assertSame('100', $this->script('return document.querySelector("tr.ligne[data-isin=\"'.self::DIVISEE.'\"] td.quantite").textContent.trim()'));
+        self::assertSame('100 actions', $this->script('return document.querySelector("tr.ligne[data-isin=\"'.self::DIVISEE.'\"] td.statut").textContent.trim()'));
         $this->pilote()->navigate()->back();
         $this->attendre(fn (): bool => str_ends_with($this->adresse(), '/imports'), 'Page avant la liste.');
     }
@@ -494,7 +494,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         self::assertTrue($mesures['affiche']);
         self::assertTrue($mesures['listeMasquee']);
         self::assertSame('LVMH Moët Hennessy Louis Vuitton SE', $mesures['titre']);
-        self::assertSame(6, $mesures['tuiles']);
+        self::assertSame(7, $mesures['tuiles']);
         self::assertTrue($mesures['sections']);
         self::assertSame('page', $mesures['menu']);
 

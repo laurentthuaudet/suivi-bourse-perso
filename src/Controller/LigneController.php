@@ -198,7 +198,7 @@ final class LigneController extends AbstractController
     private function rendreLaListe(Request $request, ?Ligne $ligne): Response
     {
         $etat = EtatListe::depuisRequete($request);
-        $toutes = $this->portefeuille->lignes();
+        $toutes = $this->portefeuille->lignesDeLaListe();
         $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne);
         $chiffres = CalculPerformance::portefeuille($toutes);
 

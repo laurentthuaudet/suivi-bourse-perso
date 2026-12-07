@@ -17,6 +17,9 @@ const normaliser = (texte) => texte.normalize('NFD').replace(/\p{Mn}+/gu, '').to
 
 const sansModificateur = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
+// RG-113 : l'adresse du panneau est celle du nom de l'instrument de la ligne, seul élément de la ligne atteint avec Tab.
+const lienDeLaLigne = (cible) => (cible instanceof Element ? cible.closest('tr.ligne')?.querySelector('a[data-panneau-lien]') : null);
+
 export default class extends Controller {
     static targets = ['formulaire', 'champ', 'effacer', 'defaut', 'etat', 'compte', 'retablir', 'annonce', 'aucun', 'tableau', 'corps', 'entete'];
     static values = {
@@ -34,6 +37,7 @@ export default class extends Controller {
     #texteAnnonce = '';
 
     connect() {
+        this.corpsTarget.classList.add('cliquable');
         const trie = this.enteteTargets.find((bouton) => bouton.closest('th').hasAttribute('aria-sort'));
         if (trie) {
             this.#colonne = trie.dataset.colonne;
@@ -104,6 +108,41 @@ export default class extends Controller {
         if (event.type === 'keyup') {
             event.currentTarget.click();
         }
+    }
+
+    // RG-113 : un clic n'importe où sur la ligne a l'effet d'un clic sur le nom ; le nom lui-même, les autres liens et boutons agissent seuls,
+    // et une sélection de texte (copier un code ISIN) n'ouvre rien.
+    ouvrir(event) {
+        const lien = lienDeLaLigne(event.target);
+        if (!lien || event.target.closest('a, button') || this.#texteSelectionne()) {
+            return;
+        }
+        if (sansModificateur(event)) {
+            lien.click();
+        } else if (event.button === 0) {
+            window.open(lien.href, '_blank', 'noopener');
+        }
+    }
+
+    // RG-113 : le clic du milieu sur la ligne ouvre un onglet ; sans cela, la page, si elle défile, entrerait en défilement automatique.
+    garderLeClicDuMilieu(event) {
+        if (event.button === 1 && lienDeLaLigne(event.target) && !event.target.closest('a, button')) {
+            event.preventDefault();
+        }
+    }
+
+    // RG-113 : clic du milieu ailleurs que sur le nom, comme sur le nom : l'adresse du panneau dans un nouvel onglet.
+    ouvrirAilleurs(event) {
+        const lien = lienDeLaLigne(event.target);
+        if (event.button !== 1 || !lien || event.target.closest('a, button')) {
+            return;
+        }
+        event.preventDefault();
+        window.open(lien.href, '_blank', 'noopener');
+    }
+
+    #texteSelectionne() {
+        return (window.getSelection()?.toString() ?? '') !== '';
     }
 
     // RG-71 : « Rétablir l'ordre par défaut » disparaît ; la sélection clavier passe sur l'en-tête « Instrument ».

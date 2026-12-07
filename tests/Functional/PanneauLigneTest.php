@@ -236,7 +236,7 @@ final class PanneauLigneTest extends TestFonctionnel
         $liste = $this->client->request('GET', '/');
 
         self::assertNull($this->rafraichir($division)->ratioDivision());
-        self::assertSame('5 (division à renseigner)', self::cellule($liste, 'US67066G1040', 'quantite'));
+        self::assertSame('5 actions (division à renseigner)', self::cellule($liste, 'US67066G1040', 'statut'));
         self::assertSame('—', self::cellule($liste, 'US67066G1040', 'performance'));
     }
 
@@ -245,13 +245,13 @@ final class PanneauLigneTest extends TestFonctionnel
     {
         [$ligne, $division] = $this->nvidia('10');
         $avant = $this->client->request('GET', '/');
-        self::assertSame('50', self::cellule($avant, 'US67066G1040', 'quantite'));
+        self::assertSame('50 actions', self::cellule($avant, 'US67066G1040', 'statut'));
         $performanceAvant = self::cellule($avant, 'US67066G1040', 'performance');
 
         $this->saisirRatio($ligne, $division, '20');
         $apres = $this->client->request('GET', '/');
 
-        self::assertSame('100', self::cellule($apres, 'US67066G1040', 'quantite'));
+        self::assertSame('100 actions', self::cellule($apres, 'US67066G1040', 'statut'));
         self::assertSame('15 000,00 €', self::cellule($apres, 'US67066G1040', 'valeur-actuelle'));
         self::assertNotSame($performanceAvant, self::cellule($apres, 'US67066G1040', 'performance'));
         self::assertNotSame($performanceAvant, $apres->filter('#chiffre-performance dd')->first()->text());
@@ -364,7 +364,7 @@ final class PanneauLigneTest extends TestFonctionnel
 
     // RG-83 — Chiffres clés
 
-    #[TestDox('RG-83 — Ligne détenue valorisée : six chiffres clés dans l\'ordre, mêmes valeurs que la liste (scénario)')]
+    #[TestDox('RG-83 — Ligne détenue valorisée : sept chiffres clés dans l\'ordre, « Total perçu » juste après « Capital max engagé », mêmes valeurs que la liste (scénario)')]
     public function testRG83LigneDetenue(): void
     {
         $ligne = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
@@ -375,7 +375,7 @@ final class PanneauLigneTest extends TestFonctionnel
         $liste = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé', 'Dernier cours'],
+            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé', 'Total perçu', 'Dernier cours'],
             $panneau->filter('#chiffres-ligne .chiffre dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
         self::assertSame(self::cellule($liste, 'FR0000121014', 'gain'), $panneau->filter('#ligne-gain .valeur')->text());
@@ -383,17 +383,59 @@ final class PanneauLigneTest extends TestFonctionnel
         self::assertSame('Total investi : '.self::cellule($liste, 'FR0000121014', 'total-investi'), $panneau->filter('#ligne-rendement .total-investi')->text());
         self::assertSame('+226,00 €', $panneau->filter('#ligne-gain .valeur')->text());
         self::assertSame('18,83 %', $panneau->filter('#ligne-rendement .valeur')->text());
+        self::assertSame('26,00 €', $panneau->filter('#ligne-percu .valeur')->text());
+        self::assertSame(self::cellule($liste, 'FR0000121014', 'rendement'), $panneau->filter('#ligne-rendement .valeur')->text(), 'RG-85 : même rendement dans la liste et le panneau.');
     }
 
-    #[TestDox('RG-83 — Ligne soldée : cinq chiffres clés, sans « Dernier cours » (scénario)')]
+    #[TestDox('RG-83 — Total perçu : « 0,00 € » sans vente ni dividende, sans signe, couleur ni sous-ligne ; affiché même quand le gain est « — » (ligne sans cours, division sans ratio)')]
+    public function testRG83TotalPercuSansVenteNiDividendeEtGainNonCalculable(): void
+    {
+        $sansCours = F::ligne('Sans cours', 'FR0000000041');
+        $this->enregistrer($sansCours, [F::achat($sansCours, '2026-06-01', '1', '-100', self::nouvelImport()), F::dividende($sansCours, '2026-07-01', '12.50', self::nouvelImport())]);
+        [$divisee] = $this->nvidia(null);
+        $jamais = F::ligne('Rien perçu', 'FR0000000042', '100', '2026-12-01');
+        $this->enregistrer($jamais, [F::achat($jamais, '2026-06-01', '1', '-100', self::nouvelImport())]);
+
+        $panneauSansCours = $this->historique($sansCours);
+        $panneauDivise = $this->historique($divisee);
+        $panneauJamais = $this->historique($jamais);
+
+        self::assertSame('—', $panneauSansCours->filter('#ligne-gain .valeur')->text());
+        self::assertSame('12,50 €', $panneauSansCours->filter('#ligne-percu .valeur')->text());
+        self::assertSame('—', $panneauDivise->filter('#ligne-gain .valeur')->text());
+        self::assertSame('0,00 €', $panneauDivise->filter('#ligne-percu .valeur')->text());
+        self::assertSame('0,00 €', $panneauJamais->filter('#ligne-percu .valeur')->text());
+        self::assertSame('valeur', $panneauJamais->filter('#ligne-percu .valeur')->attr('class'), 'Ni signe, ni couleur.');
+        self::assertCount(0, $panneauJamais->filter('#ligne-percu .sous-ligne'));
+    }
+
+    #[TestDox('RG-83 / RG-27 — Total perçu de chaque ligne : la somme des lignes est le chiffre clé « Total perçu » du portefeuille')]
+    public function testRG83TotalPercuDesLignesEgalAuPortefeuille(): void
+    {
+        $sanofi = $this->sanofi();
+        $lvmh = F::ligne('LVMH', 'FR0000121014', '700', '2026-12-01');
+        $this->enregistrer($lvmh, [F::achat($lvmh, '2025-02-03', '2', '-1200', self::nouvelImport()), F::dividende($lvmh, '2025-04-24', '26', self::nouvelImport())]);
+
+        $percus = array_map(
+            static fn (Crawler $panneau): string => $panneau->filter('#ligne-percu .valeur')->text(),
+            [$this->historique($sanofi), $this->historique($lvmh)],
+        );
+        $liste = $this->client->request('GET', '/');
+
+        self::assertSame(['2 797,30 €', '26,00 €'], $percus);
+        self::assertSame('2 823,30 €', $liste->filter('#chiffre-total-percu dd')->text());
+    }
+
+    #[TestDox('RG-83 — Ligne soldée : six chiffres clés, sans « Dernier cours », le dernier étant « Total perçu » à « 2 797,30 € » (scénario)')]
     public function testRG83LigneSoldee(): void
     {
         $panneau = $this->historique($this->sanofi());
 
         self::assertSame(
-            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé'],
+            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé', 'Total perçu'],
             $panneau->filter('#chiffres-ligne .chiffre dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
+        self::assertSame('2 797,30 €', $panneau->filter('#chiffres-ligne .chiffre')->last()->filter('dd')->text());
     }
 
     #[TestDox('RG-83 — Ligne détenue sans cours : performance, rendement, gain et dernier cours « — » ; capital max affiché')]
@@ -744,7 +786,11 @@ final class PanneauLigneTest extends TestFonctionnel
         $page = $this->pagePleine($this->sanofi());
 
         self::assertSame('Sanofi', $page->filter('#panneau-titre')->text());
-        self::assertCount(5, $page->filter('#chiffres-ligne .chiffre'));
+        self::assertSame(
+            ['Performance annualisée', 'CW8 à flux identiques', 'Rendement total', 'Gain', 'Capital max engagé', 'Total perçu'],
+            $page->filter('#chiffres-ligne .chiffre dt')->each(static fn (Crawler $dt): string => $dt->text()),
+            'RG-83 : mêmes chiffres clés, dans le même ordre, sur la page de secours.',
+        );
         foreach (['periodes', 'flux-retenus', 'operations'] as $section) {
             self::assertCount(1, $page->filter('#'.$section));
         }

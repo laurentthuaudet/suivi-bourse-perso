@@ -129,6 +129,15 @@ final class FormatExtension
     }
 
     /**
+     * Quantité détenue d'une ligne détenue, « 9 000 actions » ; « action » au singulier en dessous de 2 (RG-109).
+     */
+    #[AsTwigFilter('actions')]
+    public function actions(Number $quantite): string
+    {
+        return $this->nombre($quantite).' '.($quantite->compare(2) < 0 ? 'action' : 'actions');
+    }
+
+    /**
      * Date et heure de Paris, « 02/12/2026 14:05 » (RG-30, RG-31) ; les dates enregistrées sont en UTC.
      */
     #[AsTwigFilter('date_paris')]

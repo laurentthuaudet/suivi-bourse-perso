@@ -47,6 +47,23 @@ final readonly class Portefeuille
     }
 
     /**
+     * Lignes de la page « Lignes » (RG-08) : comme `lignes()`, avec la durée de détention (RG-111) et l'écart avec le CW8 (RG-112) de chacune,
+     * la série du CW8 n'étant lue qu'une fois.
+     *
+     * @return list<PerformanceLigne>
+     */
+    public function lignesDeLaListe(): array
+    {
+        $aujourdhui = $this->aujourdhui();
+        $serie = $this->coursCw8->serie();
+
+        return array_map(
+            static fn (PerformanceLigne $p): PerformanceLigne => $p->avecIndicateursListe($p->periodes->joursTotal($aujourdhui), ComparaisonCw8::ligne($p, $serie)->ecart),
+            $this->lignes(),
+        );
+    }
+
+    /**
      * @return list<Ligne>
      */
     public function lignesDetenues(): array
@@ -70,8 +87,8 @@ final readonly class Portefeuille
         return new PanneauLigne(
             performance: $performance,
             elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations->toutes),
-            periodes: PeriodesDetention::calculer($operations->retenues),
-            aujourdhui: $this->horloge->now()->setTimezone(new \DateTimeZone('Europe/Paris')),
+            periodes: $performance->periodes,
+            aujourdhui: $this->aujourdhui(),
             flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
@@ -88,5 +105,10 @@ final readonly class Portefeuille
     public function comparaisonCw8(array $lignes, PerformancePortefeuille $total): ResultatCw8
     {
         return ComparaisonCw8::portefeuille($lignes, $total, $this->coursCw8->serie());
+    }
+
+    private function aujourdhui(): \DateTimeImmutable
+    {
+        return $this->horloge->now()->setTimezone(new \DateTimeZone('Europe/Paris'));
     }
 }

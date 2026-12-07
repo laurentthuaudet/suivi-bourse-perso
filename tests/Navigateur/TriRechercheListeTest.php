@@ -251,7 +251,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
                 $this->champ()->sendKeys($recherche);
                 $this->controlerMemeAffichage('recherche « '.$recherche.' »');
             }
-            foreach (['instrument', 'quantite', 'investi', 'percu', 'valeur', 'gain', 'performance'] as $colonne) {
+            foreach (['instrument', 'statut', 'investi', 'valeur', 'gain', 'rendement', 'duree', 'performance', 'ecart'] as $colonne) {
                 foreach (['premier clic', 'second clic'] as $clic) {
                     $this->cliquer('th button[data-colonne='.$colonne.']');
                     $this->controlerMemeAffichage('« '.$recherche.' », '.$colonne.', '.$clic);
@@ -306,7 +306,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->navigateur->request('GET', '/');
         $this->champ()->click();
 
-        foreach (['instrument', 'quantite', 'investi', 'percu', 'valeur'] as $colonne) {
+        foreach (['instrument', 'statut', 'investi', 'valeur'] as $colonne) {
             $this->pilote()->switchTo()->activeElement()->sendKeys(WebDriverKeys::TAB);
             self::assertSame($colonne, $this->colonneActive(), 'Tab atteint l\'en-tête « '.$colonne.' ».');
         }
@@ -477,7 +477,7 @@ final class TriRechercheListeTest extends NavigateurTestCase
             };
             JS);
         self::assertIsArray($resultat);
-        self::assertTrue($resultat['derniereVisible'], 'L\'en-tête « Performance annualisée » défile avec le tableau.');
+        self::assertTrue($resultat['derniereVisible'], 'L\'en-tête « Écart avec le CW8 » défile avec le tableau.');
         self::assertTrue($resultat['nomVisible'], 'Le nom de l\'instrument reste visible.');
         self::assertTrue($resultat['defile']);
         self::assertSame(0, $resultat['page']);
