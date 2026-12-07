@@ -54,7 +54,7 @@ final class PageDeSecoursTest extends NavigateurTestCase
         $this->cliquer($b['ouvreur']);
         $this->attendrePageDeSecours($b['titre']);
 
-        $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
+        $this->cliquerAction('body > turbo-frame#boite [data-boite-action]');
 
         $this->attendreMessageDeLaPage('Import supprimé : 2 opération(s) et 1 ligne(s) supprimée(s).');
         self::assertSame(0, $this->nombreImports());
@@ -69,12 +69,12 @@ final class PageDeSecoursTest extends NavigateurTestCase
         $this->cliquer($b['ouvreur']);
         $this->attendrePageDeSecours($b['titre']);
 
-        $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
+        $this->cliquerAction('body > turbo-frame#boite [data-boite-action]');
         $this->attendre(fn (): bool => str_contains($this->texteErreursDeLaPage(), 'Choisissez un fichier à importer.'), 'Erreur absente de la page de secours.');
         self::assertSame('Importer des exports', $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite h1'))->getText());
 
         $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite input[type=file]'))->sendKeys($this->exportEuros());
-        $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
+        $this->cliquerAction('body > turbo-frame#boite [data-boite-action]');
 
         $this->attendreMessageDeLaPage('9 opération(s) importée(s), 0 déjà présente(s) ignorée(s).');
         self::assertSame(9, $this->nombreOperations());
@@ -92,12 +92,12 @@ final class PageDeSecoursTest extends NavigateurTestCase
 
         $champ->clear();
         $champ->sendKeys('abc');
-        $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
+        $this->cliquerAction('body > turbo-frame#boite [data-boite-action]');
         $this->attendre(fn (): bool => str_contains($this->texteErreursDeLaPage(), 'Le ratio doit être un nombre strictement positif.'), 'Erreur absente de la page de secours.');
         $champ = $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite input[type=text]'));
         $champ->clear();
         $champ->sendKeys('20');
-        $this->pilote()->findElement(WebDriverBy::cssSelector('body > turbo-frame#boite [data-boite-action]'))->click();
+        $this->cliquerAction('body > turbo-frame#boite [data-boite-action]');
 
         $this->attendreMessageDeLaPage('Ratio de division enregistré.');
         self::assertSame('20.000000', $this->etat()[2]);

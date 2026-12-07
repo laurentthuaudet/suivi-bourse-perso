@@ -292,7 +292,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         $this->saisirLeRatio('20');
         $this->ralentirLeReseau(1500);
 
-        $this->elementBoite('[data-boite-action]')->click();
+        $this->agir();
         $this->attendreMessageBoite('Traitement en cours.');
         $this->echap();
         $this->clicSurLaListe();
@@ -328,7 +328,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         $this->cliquerOuvreur('dialog.panneau button.ratio');
         $this->attendreBoiteOuverte();
         $this->saisirLeRatio('20');
-        $this->elementBoite('[data-boite-action]')->click();
+        $this->agir();
         $this->attendre(fn (): bool => str_contains($this->texteDuPanneau('#messages-panneau'), 'Ratio de division enregistré.'), 'Message du ratio dans le panneau.');
 
         $this->pilote()->navigate()->back();
@@ -391,7 +391,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         $em->remove($ligne);
         $em->flush();
 
-        $this->elementBoite('[data-boite-action]')->click();
+        $this->agir();
 
         $this->attendreMessageDeLaPage('Cette ligne n\'existe plus');
         $this->attendrePanneauPret();

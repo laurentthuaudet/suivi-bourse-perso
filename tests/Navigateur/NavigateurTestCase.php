@@ -15,10 +15,13 @@ use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\EffaceurBaseNavigateur;
 use App\Tests\Support\Fabrique;
+use App\Tests\Support\JournalReseau;
 use App\Tests\Support\ServeurPannes;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Facebook\WebDriver\Exception\TimeoutException;
+use Facebook\WebDriver\Exception\WebDriverException;
 use Facebook\WebDriver\Interactions\WebDriverActions;
 use Facebook\WebDriver\Remote\RemoteWebDriver;
 use Facebook\WebDriver\WebDriverBy;
@@ -28,6 +31,7 @@ use Facebook\WebDriver\WebDriverExpectedCondition;
 use Facebook\WebDriver\WebDriverKeys;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Panther\Client;
+use Symfony\Component\Panther\Exception\RuntimeException as PantherRuntimeException;
 use Symfony\Component\Panther\PantherTestCase;
 
 /**
@@ -42,14 +46,23 @@ abstract class NavigateurTestCase extends PantherTestCase
     public const string TOKEN = '_navigateur';
     public const int PORT = 9080;
     public const int DELAI = 30;
+    private const int REPRISES = 2;
 
     private static bool $serveurControle = false;
     private static ?string $scriptAvantChargement = null;
+    private static bool $journalInstalle = false;
 
     protected Client $navigateur;
     private string $themeEmule = '';
     private bool $animationsReduites = false;
     protected ServeurPannes $pannes;
+    private bool $journalJoint = false;
+    private JournalReseau $reseau;
+    /** Geste à refaire si la connexion à l'application est perdue avant que le résultat attendu soit là. */
+    private ?\Closure $reprise = null;
+    private bool $repriseEnvoi = false;
+    private bool $repriseEnCours = false;
+    private int $reprises = 0;
 
     public static function setUpBeforeClass(): void
     {
@@ -82,21 +95,51 @@ abstract class NavigateurTestCase extends PantherTestCase
         HistoriqueCw8EnMemoire::reinitialiser();
         TauxChangeEnMemoire::reinitialiser();
 
-        $this->navigateur = self::createPantherClient([
-            'browser' => self::CHROME,
-            'hostname' => '127.0.0.1',
-            'port' => self::PORT,
-            'env' => ['APP_ENV' => 'test', 'TEST_TOKEN' => self::TOKEN],
-        ]);
+        $this->navigateur = $this->demarrerLeNavigateur();
 
         $this->controlerLeServeur();
         $this->pannes = new ServeurPannes();
         $this->remettreLeNavigateurAZero();
     }
 
+    /**
+     * Le pilote Chrome de la classe précédente peut mettre un moment à libérer son port, surtout quand la machine est chargée :
+     * Panther refuse alors de démarrer (« The port 9515 is already in use »). Le démarrage est retenté, pendant DELAI secondes au plus.
+     */
+    private function demarrerLeNavigateur(): Client
+    {
+        $fin = microtime(true) + self::DELAI;
+        while (true) {
+            try {
+                return self::createPantherClient([
+                    'browser' => self::CHROME,
+                    'hostname' => '127.0.0.1',
+                    'port' => self::PORT,
+                    'env' => ['APP_ENV' => 'test', 'TEST_TOKEN' => self::TOKEN],
+                ], [], [
+                    // Journal réseau de Chrome (erreurs « net::ERR_… » des requêtes), lu seulement pour être joint à un échec.
+                    'capabilities' => ['goog:loggingPrefs' => ['performance' => 'ALL']],
+                ]);
+            } catch (PantherRuntimeException $e) {
+                if (!str_contains($e->getMessage(), 'already in use') || microtime(true) > $fin) {
+                    throw $e;
+                }
+                usleep(500_000);
+            }
+        }
+    }
+
     protected function tearDown(): void
     {
-        $this->pannes->arreter();
+        // Échec autre qu'une attente expirée (qui joint déjà le journal à son message) : le journal est écrit sur la sortie d'erreur.
+        if (isset($this->reseau) && !$this->journalJoint && ($this->status()->isFailure() || $this->status()->isError())) {
+            fwrite(\STDERR, \sprintf("\nJournal de la page (%s) :\n%s\n", $this->nameWithDataSet(), $this->journalDeLaPage()));
+        }
+        // Un setUp() interrompu (effacement de la base, démarrage de Chrome) laisse ces propriétés non initialisées : son erreur ne doit pas être masquée.
+        if (isset($this->pannes)) {
+            $this->pannes->arreter();
+        }
+        $this->laisserLeServeurAuRepos();
         Classeur::nettoyer();
         parent::tearDown();
     }
@@ -107,6 +150,53 @@ abstract class NavigateurTestCase extends PantherTestCase
         // Le serveur est relancé pour la classe suivante : il doit être contrôlé de nouveau (garde-fou 3).
         self::$serveurControle = false;
         self::$scriptAvantChargement = null;
+        self::$journalInstalle = false;
+    }
+
+    /**
+     * Un test qui échoue avant la fin d'une action laisse le serveur (un seul processus PHP) la poursuivre : l'effacement de la base du test
+     * suivant se bloquerait sur ses verrous. La page est quittée (ses requêtes en cours sont abandonnées), puis on attend que le serveur
+     * réponde de nouveau, donc qu'il ait fini ce qu'il traitait.
+     */
+    private function laisserLeServeurAuRepos(): void
+    {
+        try {
+            $this->pilote()->get('about:blank');
+            HttpClient::create()->request('GET', \sprintf('http://127.0.0.1:%d/imports', self::PORT), ['timeout' => self::DELAI, 'max_duration' => self::DELAI])->getStatusCode();
+        } catch (\Throwable) {
+            // Navigateur ou serveur déjà arrêté : le test suivant (ou la fin de la classe) le constatera avec son propre message.
+        }
+    }
+
+    /**
+     * Les événements notés par journal_turbo.js (clics, événements Turbo, chargements) et l'état de la boîte à chaque événement.
+     */
+    private function journalDeLaPage(): string
+    {
+        return $this->journalDesEvenements()."\n\nRequêtes de Chrome :\n".$this->reseau->texte();
+    }
+
+    private function journalDesEvenements(): string
+    {
+        try {
+            $json = $this->script('return sessionStorage.getItem("journalTurbo")');
+            $entrees = \is_string($json) ? json_decode($json, true, 512, \JSON_THROW_ON_ERROR) : [];
+            $lignes = [];
+            $debut = null;
+            foreach (\is_array($entrees) ? $entrees : [] as $entree) {
+                if (!\is_array($entree) || !\is_int($entree[0] ?? null)) {
+                    continue;
+                }
+                $debut ??= $entree[0];
+                $lignes[] = \sprintf('+%5d ms  %s  %s  %s  [%s]', $entree[0] - $debut, ...array_map(static fn (mixed $v): string => \is_string($v) ? $v : '?', \array_slice($entree, 1, 4)));
+            }
+            $adresse = $this->script('return location.pathname + location.search');
+            $lignes[] = 'Adresse actuelle : '.(\is_string($adresse) ? $adresse : '?');
+
+            return implode("\n", $lignes);
+        } catch (\Throwable $e) {
+            return 'Journal illisible : '.strtok($e->getMessage(), "\n");
+        }
     }
 
     /**
@@ -119,10 +209,22 @@ abstract class NavigateurTestCase extends PantherTestCase
             $this->cdp('Page.removeScriptToEvaluateOnNewDocument', ['identifier' => self::$scriptAvantChargement]);
             self::$scriptAvantChargement = null;
         }
+        // Le journal des événements de la page (joint au message d'un échec) est installé une fois par navigateur, avant chaque chargement.
+        if (!self::$journalInstalle) {
+            $source = file_get_contents(__DIR__.'/journal_turbo.js');
+            if (false === $source) {
+                throw new \RuntimeException('journal_turbo.js illisible.');
+            }
+            $this->cdp('Page.addScriptToEvaluateOnNewDocument', ['source' => $source]);
+            self::$journalInstalle = true;
+        }
         $this->navigateur->request('GET', '/imports');
         $this->navigateur->manage()->deleteAllCookies();
         // Le choix du thème (RG-92) est gardé par le navigateur, pas dans un cookie : il est effacé aussi.
-        $this->script('localStorage.clear()');
+        $this->script('localStorage.clear(); sessionStorage.removeItem("journalTurbo")');
+        $this->reseau = JournalReseau::demarrer($this->pilote(), \sprintf('http://127.0.0.1:%d/', self::PORT));
+        $this->reprise = null;
+        $this->reprises = 0;
         $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 900));
         $this->conditionsReseau(0);
     }
@@ -185,7 +287,24 @@ abstract class NavigateurTestCase extends PantherTestCase
      */
     protected function attendre(callable $condition, string $message = 'Condition non atteinte.'): void
     {
-        $this->navigateur->wait(self::DELAI, 50)->until(static fn (): mixed => $condition() ?: false, $message);
+        $dejaJoint = $this->journalJoint;
+        try {
+            $this->navigateur->wait(self::DELAI, 50)->until(function () use ($condition): mixed {
+                $this->reprendreSiConnexionPerdue();
+
+                return $condition() ?: false;
+            }, $message);
+            $this->reprise = null;
+        } catch (TimeoutException $e) {
+            // L'attente d'une reprise a expiré : son message porte déjà le journal.
+            if (!$dejaJoint && $this->journalJoint) {
+                throw $e;
+            }
+            // Le journal de la page explique l'attente expirée (clic perdu, page rechargée, requête en erreur…).
+            $this->journalJoint = true;
+
+            throw new TimeoutException(\sprintf("%s\n\nJournal de la page :\n%s", $e->getMessage(), $this->journalDeLaPage()));
+        }
     }
 
     protected function boiteOuverte(): bool
@@ -337,8 +456,74 @@ abstract class NavigateurTestCase extends PantherTestCase
      */
     protected function cliquerOuvreur(string $selecteur): void
     {
+        $adresse = $this->navigateur->getCurrentURL();
         $this->attendreBoitePrete();
+        $this->reseau->acquitter();
+        $this->repriseEnvoi = false;
+        // Connexion perdue pendant l'ouverture : la page est rechargée et le clic refait (voir reprendreSiConnexionPerdue()).
+        $this->reprise = function () use ($adresse, $selecteur): void {
+            $this->navigateur->request('GET', $adresse);
+            $this->attendreBoitePrete();
+            $this->cliquer($selecteur);
+        };
         $this->cliquer($selecteur);
+    }
+
+    /**
+     * Clique sur le bouton d'une action (envoi d'un formulaire de boîte ou de page de secours).
+     */
+    protected function cliquerAction(string $selecteur): void
+    {
+        $this->reseau->acquitter();
+        // Un envoi n'est refait que si le serveur n'a rien reçu (délai de connexion dépassé), jamais après une connexion réinitialisée ou fermée.
+        $this->repriseEnvoi = true;
+        // Connexion perdue pendant l'envoi : le formulaire est resté tel quel (Turbo rend la main), le clic est refait.
+        $this->reprise = function () use ($selecteur): void {
+            $this->attendre(function () use ($selecteur): bool {
+                $bouton = $this->pilote()->findElement(WebDriverBy::cssSelector($selecteur));
+                if (null !== $bouton->getAttribute('disabled')) {
+                    return false;
+                }
+                try {
+                    $bouton->click();
+                } catch (WebDriverException) {
+                    return false;
+                }
+
+                return true;
+            }, 'Le bouton de l\'action ne peut pas être cliqué de nouveau.');
+        };
+        $this->cliquer($selecteur);
+    }
+
+    /**
+     * Le serveur de l'application est le serveur PHP intégré (un seul processus, une connexion par requête) : sous Windows, Chrome perd
+     * parfois une connexion (net::ERR_CONNECTION_TIMED_OUT ou net::ERR_CONNECTION_RESET) alors que le serveur est disponible, ce qui fait
+     * charger la page de secours à l'ouverture d'une boîte ou afficher « L'application ne répond pas » à un envoi. Le geste en cours
+     * (ouverture ou action) est alors refait, au plus REPRISES fois par test ; une erreur vers un autre serveur (pannes simulées) n'est pas concernée.
+     * Une ouverture (GET) est refaite après toute connexion perdue ; un envoi (POST) seulement après net::ERR_CONNECTION_TIMED_OUT, la seule erreur
+     * qui garantit que le serveur n'a rien reçu : après un RESET, un CLOSED ou une réponse vide il a pu traiter l'envoi, et le refaire créerait un doublon.
+     */
+    private function reprendreSiConnexionPerdue(): void
+    {
+        if (null === $this->reprise || $this->repriseEnCours || $this->reprises >= self::REPRISES) {
+            return;
+        }
+        if (!($this->repriseEnvoi ? $this->reseau->delaiDeConnexionDepasse() : $this->reseau->connexionPerdue())) {
+            return;
+        }
+
+        $reprise = $this->reprise;
+        $this->reseau->acquitter();
+        ++$this->reprises;
+        fwrite(\STDERR, \sprintf("\nReprise %d dans %s : connexion à l'application perdue.\n", $this->reprises, $this->nameWithDataSet()));
+        $this->repriseEnCours = true;
+        try {
+            $reprise();
+        } finally {
+            $this->repriseEnCours = false;
+            $this->reprise = $reprise;
+        }
     }
 
     protected function echap(): void
@@ -426,18 +611,8 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function ouvrir(array $boite): void
     {
         $this->navigateur->request('GET', $boite['page']);
-        $this->attendreBoitePrete();
-        // Journal des événements du clic à l'ouverture : joint au message si la boîte ne s'ouvre pas, pour distinguer un clic perdu,
-        // une page rechargée en entier et une réponse du serveur qui n'arrive pas.
-        $this->script('sessionStorage.setItem("journal", "[]"); const noter = (texte) => sessionStorage.setItem("journal", JSON.stringify([...JSON.parse(sessionStorage.getItem("journal")), texte + " " + Math.round(performance.now())])); for (const type of ["click", "submit", "turbo:before-fetch-request", "turbo:before-fetch-response", "turbo:frame-render", "turbo:frame-missing", "turbo:fetch-request-error", "turbo:before-visit", "turbo:visit"]) { document.addEventListener(type, (e) => noter(type + " " + (e.target.tagName ?? "") + (e.target.id ? "#" + e.target.id : "") + (e.defaultPrevented ? " [annulé]" : "")), true); } window.addEventListener("beforeunload", () => noter("beforeunload")); noter("prêt, formMode=" + window.Turbo?.session?.formMode + ", frame=" + (document.getElementById("boite")?.constructor.name))');
-        $this->cliquer($boite['ouvreur']);
-        try {
-            $this->attendreBoiteOuverte();
-        } catch (\Throwable $e) {
-            $etat = $this->script('return JSON.stringify({journal: JSON.parse(sessionStorage.getItem("journal") ?? "[]"), adresse: location.pathname + location.search, maintenant: Math.round(performance.now()), cadre: document.querySelector("dialog[data-controller=boite] turbo-frame")?.outerHTML.slice(0, 300)})');
-
-            throw new \RuntimeException(\sprintf('%s État : %s', $e->getMessage(), \is_string($etat) ? $etat : '?'), 0, $e);
-        }
+        $this->cliquerOuvreur($boite['ouvreur']);
+        $this->attendreBoiteOuverte();
     }
 
     /**
@@ -487,7 +662,7 @@ abstract class NavigateurTestCase extends PantherTestCase
      */
     protected function agir(): void
     {
-        $this->elementBoite('[data-boite-action]')->click();
+        $this->cliquerAction('dialog[data-controller=boite][open] [data-boite-action]');
     }
 
     protected function messagesDeLaPage(): string
