@@ -6,7 +6,7 @@ namespace App\Controller;
 
 use App\Cours\ActualisationCours;
 use App\Form\ActualiserCoursType;
-use App\Performance\EtatListe;
+use App\Portefeuille\Liste\EtatListe;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;

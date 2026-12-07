@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portefeuille;
+
+use App\Entity\Operation;
+
+/**
+ * Les opérations d'une ligne, séparées en opérations retenues pour le calcul et opérations exclues (RG-95).
+ *
+ * Seul endroit du code de calcul qui lit l'état d'exclusion : tout calcul part de `retenues`.
+ */
+final readonly class OperationsLigne
+{
+    /**
+     * @param list<Operation> $toutes   exclues comprises, dans l'ordre reçu
+     * @param list<Operation> $retenues les mêmes sans les opérations exclues
+     */
+    private function __construct(
+        public array $toutes,
+        public array $retenues,
+        public int $nombreExclues,
+    ) {
+    }
+
+    /**
+     * @param list<Operation> $operations opérations d'une ligne, dans l'ordre du dépôt
+     */
+    public static function depuis(array $operations): self
+    {
+        $retenues = array_values(array_filter($operations, static fn (Operation $o): bool => !$o->exclueDuCalcul));
+
+        return new self($operations, $retenues, \count($operations) - \count($retenues));
+    }
+}

@@ -9,7 +9,7 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
-use App\Performance\SerieCw8;
+use App\Portefeuille\Performance\SerieCw8;
 use BcMath\Number;
 
 /**

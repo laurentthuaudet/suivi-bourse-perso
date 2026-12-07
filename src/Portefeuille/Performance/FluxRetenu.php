@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portefeuille\Performance;
+
+use App\Entity\Operation;
+use App\Enum\TypeOperation;
+use BcMath\Number;
+
+/**
+ * Une ligne de « Flux retenus pour le calcul » (RG-90) ; la valeur actuelle, sans valeur, a un montant et une date vides.
+ */
+final readonly class FluxRetenu
+{
+    public const string VALEUR_ACTUELLE = 'Valeur actuelle';
+
+    public function __construct(
+        public ?\DateTimeImmutable $date,
+        public string $libelle,
+        public ?Number $montant,
+    ) {
+    }
+
+    /**
+     * Flux des opérations (sans les divisions) par date, puis achats et transferts entrants, ventes, dividendes ; à rang égal, ordre d'entrée ;
+     * « Valeur actuelle » à la fin pour une ligne détenue.
+     *
+     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
+     *
+     * @return list<self>
+     */
+    public static function depuis(array $operations, bool $detenue, ?Number $valeurActuelle, ?\DateTimeImmutable $dateValeurActuelle): array
+    {
+        $flux = [];
+        foreach ($operations as $rang => $operation) {
+            if (!$operation->type->estUnFlux() || null === $operation->montantEur()) {
+                continue;
+            }
+            $flux[] = [$operation->date->format('Y-m-d'), self::rang($operation->type), $rang, new self($operation->date, $operation->type->libelle(), $operation->montantEur())];
+        }
+        usort($flux, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+
+        $retenus = array_map(static fn (array $f): self => $f[3], $flux);
+        if ($detenue) {
+            $retenus[] = new self(null === $valeurActuelle ? null : $dateValeurActuelle, self::VALEUR_ACTUELLE, $valeurActuelle);
+        }
+
+        return $retenus;
+    }
+
+    private static function rang(TypeOperation $type): int
+    {
+        return match ($type) {
+            TypeOperation::Achat, TypeOperation::TransfertEntrant => 0,
+            TypeOperation::Vente => 1,
+            default => 2,
+        };
+    }
+}
