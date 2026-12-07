@@ -7,10 +7,10 @@ namespace App\Portefeuille\Performance;
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
 use App\Enum\TypeOperation;
+use App\Portefeuille\Commun\Jours;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Detention\QuantiteDetenue;
-use App\Portefeuille\Jours;
-use App\Portefeuille\OperationsLigne;
 use BcMath\Number;
 
 /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Portefeuille\Repartition;
 
-use App\Portefeuille\OperationsLigne;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Repartition\LigneRepartie;

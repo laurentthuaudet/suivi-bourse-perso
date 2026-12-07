@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Portefeuille;
+namespace App\Portefeuille\Commun;
 
 use App\Entity\Operation;
 

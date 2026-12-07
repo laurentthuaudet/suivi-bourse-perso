@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Detention;
 
-use App\Portefeuille\Jours;
+use App\Portefeuille\Commun\Jours;
 
 /**
  * Une période pendant laquelle la quantité détenue était strictement positive (RG-87) ; sans fin, elle court jusqu'à aujourd'hui.

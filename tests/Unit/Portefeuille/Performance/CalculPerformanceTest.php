@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Portefeuille\Performance;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
-use App\Portefeuille\OperationsLigne;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;

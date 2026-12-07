@@ -6,6 +6,7 @@ namespace App\Portefeuille;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;

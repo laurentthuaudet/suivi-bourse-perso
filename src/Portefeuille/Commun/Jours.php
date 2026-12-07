@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Portefeuille;
+namespace App\Portefeuille\Commun;
 
 /**
  * Écart en jours calendaires entre deux dates, sans effet de l'heure ni du fuseau.
