@@ -58,7 +58,7 @@ La liste des lignes donne la performance de chaque ligne, mais pas le poids de c
 - RG-117 — Tri : valeurs actuelles décroissantes, donc parts exactes décroissantes ; à valeur actuelle égale, par nom d'instrument puis code ISIN ; deux parts différentes affichées pareil (12,34 % et 12,31 %, toutes deux « 12,3 % ») restent dans l'ordre de leur valeur actuelle ; puis lignes sans valeur actuelle, puis lignes masquées, chacun de ces groupes par nom puis code ISIN.
 - RG-117 — Ligne sans symbole : sous le nom, le code ISIN seul, sans « · ».
 - RG-117 — Plus de lignes que de couleurs : les couleurs reprennent dans le même ordre ; sans ligne masquée, deux portions voisines n'ont jamais la même couleur (11 portions : la onzième prend une couleur différente de la dixième et de la première).
-- RG-117 — Couleur d'une ligne fixée sur l'ordre sans masquage, stable quand on masque d'autres lignes ; après masquage, deux portions devenues voisines peuvent avoir la même couleur (11 lignes, les 9 du milieu masquées).
+- RG-117 — Couleur d'une ligne fixée sur l'ordre sans masquage, stable quand on masque d'autres lignes ; après masquage, deux portions devenues voisines peuvent avoir la même couleur (12 lignes, de la 2e à la 10e masquées : la 1re et la 11e, toutes deux de la première couleur, deviennent voisines).
 - RG-118 — Valeur représentée = somme des valeurs actuelles des lignes représentées, en euros avec 2 décimales ; exclut les lignes masquées et celles sans valeur actuelle.
 - RG-118 — Masquer ou afficher : la valeur représentée change aussitôt.
 - RG-119 — Cours de dates différentes : « Derniers cours : <date du plus récent> » ; une ligne au cours plus ancien porte « Cours du <date> » sous sa valeur actuelle, y compris masquée.
@@ -145,3 +145,4 @@ Aucune.
 - 07/12/2026 — Égalité dans le tri de la répartition jugée sur la valeur actuelle, donc la part exacte (analyste, Q2 de design.md).
 - 07/12/2026 — Lignes représentées valant ensemble 0,00 € : camembert remplacé par un message, parts « — » plutôt que « 0,0 % » (non calculables) (analyste, Q3 de design.md).
 - 07/12/2026 — Proposition validée, choix par défaut compris (donneur d'ordre).
+- 07/12/2026 — Exemple du cas limite RG-117 sur les couleurs après masquage corrigé : « 12 lignes, de la 2e à la 10e masquées » au lieu de « 11 lignes, les 9 du milieu masquées », qui ne produisait aucune collision (analyste, remarque C7 du contrôle).

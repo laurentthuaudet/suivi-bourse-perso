@@ -32,6 +32,30 @@
     --erreur-texte: #7a1212;
     --voile: rgba(31, 41, 51, .55);
     --ombre: 0 1px 2px rgba(31, 41, 51, .08);
+
+    /* Camembert du portefeuille actuel (RG-115) : couleurs de portion, texte lisible dessus, ligne masquée, séparation des portions. */
+    --camembert-1: #1d4ed8;
+    --camembert-1-texte: #fff;
+    --camembert-2: #b42318;
+    --camembert-2-texte: #fff;
+    --camembert-3: #0b6b34;
+    --camembert-3-texte: #fff;
+    --camembert-4: #7c3aed;
+    --camembert-4-texte: #fff;
+    --camembert-5: #b45309;
+    --camembert-5-texte: #fff;
+    --camembert-6: #0e7490;
+    --camembert-6-texte: #fff;
+    --camembert-7: #be185d;
+    --camembert-7-texte: #fff;
+    --camembert-8: #4d7c0f;
+    --camembert-8-texte: #fff;
+    --camembert-9: #475569;
+    --camembert-9-texte: #fff;
+    --camembert-10: #86198f;
+    --camembert-10-texte: #fff;
+    --camembert-masquee: #8a95a3;
+    --camembert-bord: var(--surface);
 }
 
 /* Thème sombre choisi (RG-91). */
@@ -62,6 +86,27 @@
     --erreur-texte: #ffc4bf;
     --voile: rgba(0, 0, 0, .65);
     --ombre: none;
+    --camembert-1: #8db0ff;
+    --camembert-1-texte: #0b1220;
+    --camembert-2: #ff9b92;
+    --camembert-2-texte: #0b1220;
+    --camembert-3: #4ade80;
+    --camembert-3-texte: #0b1220;
+    --camembert-4: #c4a5ff;
+    --camembert-4-texte: #0b1220;
+    --camembert-5: #fbbf24;
+    --camembert-5-texte: #0b1220;
+    --camembert-6: #67e8f9;
+    --camembert-6-texte: #0b1220;
+    --camembert-7: #f9a8d4;
+    --camembert-7-texte: #0b1220;
+    --camembert-8: #bef264;
+    --camembert-8-texte: #0b1220;
+    --camembert-9: #cbd5e1;
+    --camembert-9-texte: #0b1220;
+    --camembert-10: #f0abfc;
+    --camembert-10-texte: #0b1220;
+    --camembert-masquee: #6b7787;
 }
 
 /* Thème clair choisi (RG-91) : les éléments dessinés par le navigateur suivent le choix, pas l'appareil. */
@@ -96,6 +141,27 @@
         --erreur-texte: #ffc4bf;
         --voile: rgba(0, 0, 0, .65);
         --ombre: none;
+        --camembert-1: #8db0ff;
+        --camembert-1-texte: #0b1220;
+        --camembert-2: #ff9b92;
+        --camembert-2-texte: #0b1220;
+        --camembert-3: #4ade80;
+        --camembert-3-texte: #0b1220;
+        --camembert-4: #c4a5ff;
+        --camembert-4-texte: #0b1220;
+        --camembert-5: #fbbf24;
+        --camembert-5-texte: #0b1220;
+        --camembert-6: #67e8f9;
+        --camembert-6-texte: #0b1220;
+        --camembert-7: #f9a8d4;
+        --camembert-7-texte: #0b1220;
+        --camembert-8: #bef264;
+        --camembert-8-texte: #0b1220;
+        --camembert-9: #cbd5e1;
+        --camembert-9-texte: #0b1220;
+        --camembert-10: #f0abfc;
+        --camembert-10-texte: #0b1220;
+        --camembert-masquee: #6b7787;
     }
 }
 
@@ -151,6 +217,7 @@ a {
 
 .entete nav {
     display: flex;
+    flex-wrap: wrap;
     gap: .25rem;
 }
 
@@ -934,5 +1001,192 @@ body > turbo-frame#boite {
 
     dialog[data-controller="boite"] {
         padding: 1rem;
+    }
+}
+
+/* Portefeuille actuel (RG-115 à RG-129) */
+.portefeuille {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+}
+
+/* La répartition d'une ligne masquée n'est pas encore appliquée : la zone attend le contrôleur, sans jamais rester cachée (RG-123). */
+.portefeuille-attente {
+    visibility: hidden;
+    animation: portefeuille-revelee 0s 2s forwards;
+}
+
+@keyframes portefeuille-revelee {
+    to {
+        visibility: visible;
+    }
+}
+
+.portefeuille-graphique {
+    min-width: 0;
+}
+
+.valeur-representee {
+    margin: 0 0 .75rem;
+}
+
+.camembert-toile {
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    max-width: 26rem;
+    aspect-ratio: 1;
+}
+
+.camembert-toile[hidden] {
+    display: none;
+}
+
+.message-camembert {
+    margin: 0;
+    padding: 1.5rem 1rem;
+    border: 1px dashed var(--bordure);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--discret);
+}
+
+.message-camembert[hidden] {
+    display: none;
+}
+
+.repartition {
+    min-width: 0;
+}
+
+.repartition h2 {
+    margin: 0 0 .5rem;
+    font-size: 1.25rem;
+}
+
+.repartition-liste {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.repartition-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .75rem;
+    padding: .6rem 0;
+    border-bottom: 1px solid var(--bordure);
+}
+
+.pastille-couleur {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 1px dashed var(--discret);
+    background: transparent;
+}
+
+.repartition-nom {
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.repartition-nom .nom {
+    display: block;
+    font-weight: 600;
+}
+
+.non-representee {
+    display: block;
+    color: var(--discret);
+    font-size: .8125rem;
+}
+
+.repartition-valeur {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.part {
+    min-width: 5.5rem;
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.repartition-ligne.masquee .nom,
+.repartition-ligne.masquee .valeur,
+.repartition-ligne.masquee .part {
+    color: var(--discret);
+    font-weight: 400;
+}
+
+.repartition-ligne.masquee .pastille-couleur {
+    border-style: solid;
+    border-color: var(--camembert-masquee);
+    background: var(--camembert-masquee);
+}
+
+.bouton-repartition {
+    padding: .25rem .75rem;
+}
+
+.bouton-repartition[hidden] {
+    display: none;
+}
+
+.repartition-ligne.couleur-1 {
+    --pastille: var(--camembert-1);
+}
+
+.repartition-ligne.couleur-2 {
+    --pastille: var(--camembert-2);
+}
+
+.repartition-ligne.couleur-3 {
+    --pastille: var(--camembert-3);
+}
+
+.repartition-ligne.couleur-4 {
+    --pastille: var(--camembert-4);
+}
+
+.repartition-ligne.couleur-5 {
+    --pastille: var(--camembert-5);
+}
+
+.repartition-ligne.couleur-6 {
+    --pastille: var(--camembert-6);
+}
+
+.repartition-ligne.couleur-7 {
+    --pastille: var(--camembert-7);
+}
+
+.repartition-ligne.couleur-8 {
+    --pastille: var(--camembert-8);
+}
+
+.repartition-ligne.couleur-9 {
+    --pastille: var(--camembert-9);
+}
+
+.repartition-ligne.couleur-10 {
+    --pastille: var(--camembert-10);
+}
+
+.repartition-ligne[class*="couleur-"]:not(.masquee) .pastille-couleur {
+    border: 0;
+    background: var(--pastille);
+}
+
+@media (max-width: 50rem) {
+    .portefeuille {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
