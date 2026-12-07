@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+
+{% block menu_courant %}portefeuille{% endblock %}
+
+{% block title %}Portefeuille actuel{% endblock %}
+
+{# Le masquage et le dessin se font dans le navigateur : une copie gardée par Turbo montrerait un graphique vide et le masquage d'une autre visite (RG-123).
+   Sans JavaScript, la zone n'attend pas le contrôleur et l'emplacement du camembert disparaît (RG-128). #}
+{% block meta %}
+    <meta name="turbo-cache-control" content="no-cache">
+    <noscript><style>.portefeuille-attente { visibility: visible; animation: none; } .camembert-toile { display: none; }</style></noscript>
+{% endblock %}
+
+{% block body %}
+    <div id="page-portefeuille">
+    <div class="titre-page">
+        <div>
+            <h1>Portefeuille actuel</h1>
+            {% if not repartition.aucuneLigne and not repartition.aucuneDetenue %}
+                <p id="derniers-cours" class="sous-titre">
+                    {%- if repartition.dateDerniersCours -%}
+                        Derniers cours : {{ repartition.dateDerniersCours|date('d/m/Y') }}
+                    {%- else -%}
+                        Aucun cours connu. Actualisez les cours.
+                    {%- endif -%}
+                </p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if repartition.aucuneLigne %}
+        <p id="aucune-ligne" class="vide">{{ constant('MESSAGE_AUCUNE_LIGNE', repartition) }}</p>
+    {% elseif repartition.aucuneDetenue %}
+        <p id="aucune-ligne-detenue" class="vide">{{ constant('MESSAGE_AUCUNE_DETENUE', repartition) }}</p>
+    {% else %}
+        {% set message = repartition.message %}
+        <div id="portefeuille" class="portefeuille portefeuille-attente" data-controller="portefeuille"
+            data-portefeuille-toutes-masquees-value="{{ constant('MESSAGE_TOUTES_MASQUEES', repartition) }}"
+            data-portefeuille-aucune-valeur-value="{{ constant('MESSAGE_AUCUNE_VALEUR', repartition) }}"
+            data-portefeuille-somme-nulle-value="{{ constant('MESSAGE_SOMME_NULLE', repartition) }}">
+            <div class="portefeuille-graphique">
+                <p id="valeur-representee" class="valeur-representee">Valeur représentée : <strong data-portefeuille-target="valeur">{{ repartition.valeurRepresentee|montant }}</strong></p>
+                {# Le camembert est décoratif : la répartition donne les mêmes informations en texte (lecteurs d'écran). #}
+                <div class="camembert-toile" data-portefeuille-target="toile"><canvas id="camembert" aria-hidden="true" data-portefeuille-target="canvas"></canvas></div>
+                <p id="message-camembert" class="message-camembert" data-portefeuille-target="message"{% if not message %} hidden{% endif %}>{{ message }}</p>
+                <p id="camembert-indisponible" class="message-camembert" data-portefeuille-target="indisponible" hidden>{{ constant('MESSAGE_INDISPONIBLE', repartition) }}</p>
+                {% if not message %}<noscript><p id="camembert-sans-javascript" class="message-camembert">{{ constant('MESSAGE_INDISPONIBLE', repartition) }}</p></noscript>{% endif %}
+            </div>
+
+            <section class="repartition" aria-labelledby="repartition-titre">
+                <h2 id="repartition-titre">Répartition</h2>
+                <ul id="repartition" class="repartition-liste" data-portefeuille-target="liste">
+                    {% for entree in repartition.lignes %}
+                        {% set ligne = entree.performance.ligne %}
+                        <li class="repartition-ligne{% if entree.couleur %} couleur-{{ entree.couleur }}{% endif %}" data-portefeuille-target="ligne" data-isin="{{ ligne.isin }}" data-rang="{{ entree.rang }}"
+                            {%- if entree.centimes is not null %} data-centimes="{{ entree.centimes }}" data-couleur="{{ entree.couleur }}" data-valeur="{{ entree.valeur|montant }}"{% endif %}>
+                            <span class="pastille-couleur" aria-hidden="true"></span>
+                            <div class="repartition-nom">
+                                <span class="nom">{{ ligne.instrument }}</span>
+                                <span class="details"><span class="isin">{{ ligne.isin }}</span>{% if ligne.symbole %} · <span class="symbole">{{ ligne.symbole }}</span>{% endif %}</span>
+                                {% if entree.raison %}<span class="non-representee">{{ entree.raison }}</span>{% endif %}
+                            </div>
+                            <div class="repartition-valeur">
+                                <span class="valeur">{{ entree.valeur|montant|default('—') }}</span>
+                                {% if entree.coursAncien %}<small class="cours-ancien">Cours du {{ entree.performance.coursDu|date('d/m/Y') }}</small>{% endif %}
+                            </div>
+                            <span class="part">{{ entree.part }}</span>
+                            <button type="button" class="bouton-repartition" data-action="portefeuille#masquer" data-portefeuille-isin-param="{{ ligne.isin }}" hidden>Masquer</button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}

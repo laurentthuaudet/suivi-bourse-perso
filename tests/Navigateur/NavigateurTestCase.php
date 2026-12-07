@@ -47,6 +47,8 @@ abstract class NavigateurTestCase extends PantherTestCase
     private static ?string $scriptAvantChargement = null;
 
     protected Client $navigateur;
+    private string $themeEmule = '';
+    private bool $animationsReduites = false;
     protected ServeurPannes $pannes;
 
     public static function setUpBeforeClass(): void
@@ -508,9 +510,33 @@ abstract class NavigateurTestCase extends PantherTestCase
         $this->script(\sprintf('localStorage.setItem("theme", %s)', json_encode($choix, \JSON_THROW_ON_ERROR)));
     }
 
+    /**
+     * Thème de l'appareil émulé (« light » ou « dark »). Émuler une préférence remplace toute la liste des préférences émulées :
+     * le thème et la réduction des animations sont donc toujours envoyés ensemble.
+     */
     protected function theme(string $theme): void
     {
-        $this->cdp('Emulation.setEmulatedMedia', ['features' => [['name' => 'prefers-color-scheme', 'value' => $theme]]]);
+        $this->themeEmule = $theme;
+        $this->emulerLesPreferences();
+    }
+
+    /**
+     * L'appareil demande de réduire les animations (prefers-reduced-motion), pour des tests déterministes ; la réduction dure jusqu'à la remise à zéro.
+     */
+    protected function reduireLesAnimations(bool $reduire = true): void
+    {
+        $this->animationsReduites = $reduire;
+        $this->emulerLesPreferences();
+    }
+
+    private function emulerLesPreferences(): void
+    {
+        $preferences = [];
+        if ('' !== $this->themeEmule) {
+            $preferences[] = ['name' => 'prefers-color-scheme', 'value' => $this->themeEmule];
+        }
+        $preferences[] = ['name' => 'prefers-reduced-motion', 'value' => $this->animationsReduites ? 'reduce' : 'no-preference'];
+        $this->cdp('Emulation.setEmulatedMedia', ['features' => $preferences]);
     }
 
     /**

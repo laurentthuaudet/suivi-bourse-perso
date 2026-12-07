@@ -38,6 +38,7 @@
             <span class="marque">Portefeuille</span>
             <nav aria-label="Menu">
                 <a id="menu-lignes" href="{{ path('ligne_liste') }}"{% if 'lignes' == courant %} aria-current="page"{% endif %}>Lignes</a>
+                <a id="menu-portefeuille" href="{{ path('portefeuille_actuel') }}"{% if 'portefeuille' == courant %} aria-current="page"{% endif %}>Portefeuille actuel</a>
                 <a id="menu-imports" href="{{ path('imports_liste') }}"{% if 'imports' == courant %} aria-current="page"{% endif %}>Imports</a>
             </nav>
             {# Choix du thème (RG-91) : masqué tant que le contrôleur « theme » ne l'a pas révélé (scripts désactivés, RG-92). #}
