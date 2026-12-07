@@ -179,7 +179,7 @@ final class PlusieursFichiersTest extends NavigateurTestCase
     private function envoyer(string $racine): void
     {
         $racine = '' === $racine ? 'dialog[data-controller=boite][open] ' : $racine;
-        $this->pilote()->findElement(WebDriverBy::cssSelector($racine.'[data-boite-action]'))->click();
+        $this->cliquerAction($racine.'[data-boite-action]');
     }
 
     private function erreurs(bool $secours): string
