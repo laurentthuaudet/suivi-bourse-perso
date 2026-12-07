@@ -1,6 +1,6 @@
 /*
  * Calculs de la page « Portefeuille actuel » (RG-116 à RG-118, RG-121, RG-123, RG-126), sans dépendance ni accès au DOM.
- * Ils reproduisent exactement ceux du serveur (App\Performance\RepartitionPortefeuille) : les valeurs sont des centimes entiers (BigInt),
+ * Ils reproduisent exactement ceux du serveur (App\Portefeuille\Repartition\RepartitionPortefeuille) : les valeurs sont des centimes entiers (BigInt),
  * jamais des flottants, de sorte que 12,25 % s'arrondit à « 12,3 % » ici comme dans l'application.
  */
 

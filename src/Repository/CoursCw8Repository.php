@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\CoursCw8;
-use App\Performance\SerieCw8;
+use App\Portefeuille\Performance\SerieCw8;
 use BcMath\Number;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;

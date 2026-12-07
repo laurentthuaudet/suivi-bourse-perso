@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Twig;
 
-use App\Performance\ResultatCw8;
+use App\Portefeuille\Performance\ResultatCw8;
 use App\Twig\FormatExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;

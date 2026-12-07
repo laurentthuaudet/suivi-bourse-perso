@@ -6,7 +6,7 @@ namespace App\Cours;
 
 use App\Change\FournisseurTauxChange;
 use App\Entity\Ligne;
-use App\Performance\Portefeuille;
+use App\Portefeuille\Portefeuille;
 use App\Repository\CoursCw8Repository;
 use App\Repository\OperationRepository;
 use BcMath\Number;

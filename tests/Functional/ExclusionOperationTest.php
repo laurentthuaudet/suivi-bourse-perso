@@ -11,7 +11,7 @@ use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Form\PageExpiree;
-use App\Performance\Portefeuille;
+use App\Portefeuille\Portefeuille;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\Fabrique as F;
 use App\Tests\Support\JeuDEssai as Jeu;
