@@ -7,7 +7,7 @@ Donner à toutes les pages de l'application une présentation commune et lisible
 ## Requirements
 
 ### Requirement: RG-65 Menu commun
-Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec, dans cet ordre, les liens « Lignes » (liste des lignes), « Portefeuille actuel » (RG-115), « Objectifs de cours » (RG-141) et « Imports » (RG-30). Le lien de la page en cours est signalé ; lorsque le panneau d'une ligne est ouvert, ou sur sa page de secours (RG-82), c'est « Lignes » ; lorsque le panneau d'un import est ouvert, ou sur sa page de secours (RG-139), c'est « Imports ».
+Chaque page de l'application SHALL proposer, dans un menu latéral à gauche (RG-161), le texte « Portefeuille » puis un même menu avec, dans cet ordre, les liens « Lignes » (liste des lignes), « Portefeuille actuel » (RG-115), « Objectifs de cours » (RG-141) et « Imports » (RG-30). Le lien de la page en cours est signalé ; avec le panneau d'une ligne ouvert ou sur sa page de secours (RG-82), c'est « Lignes » ; avec celui d'un import ou sa page de secours (RG-139), « Imports ».
 
 #### Scenario: Passer d'une ligne aux imports
 - **WHEN** l'utilisateur ferme le panneau de la ligne Sanofi et clique sur « Imports » dans le menu
@@ -40,7 +40,7 @@ Le bouton « Importer » de la liste des lignes et le bouton de l'action de chaq
 - **THEN** la page elle-même ne défile pas horizontalement et le nom de chaque instrument reste visible
 
 ### Requirement: RG-68 Thème clair ou sombre
-Les pages et les boîtes de dialogue SHALL s'afficher dans le thème choisi (RG-91) : clair, sombre, ou, avec « Comme l'appareil », sombre si l'appareil est réglé ainsi et clair sinon. Dans les deux thèmes, tout texte, y compris en vert ou en rouge (RG-62), a un contraste d'au moins 4,5 pour 1 avec son fond, sauf le libellé d'un bouton inactif et la page située derrière une boîte de dialogue ouverte.
+Les pages et les boîtes de dialogue SHALL s'afficher dans le thème choisi (RG-91) : clair, sombre, ou, avec « Comme l'appareil », sombre si l'appareil est réglé ainsi et clair sinon. Dans les deux thèmes, tout texte, y compris en vert ou en rouge (RG-62), a un contraste d'au moins 4,5 pour 1 avec son fond, sauf le libellé d'un bouton inactif et la page située derrière une boîte de dialogue ou le menu latéral ouvert sur fenêtre étroite (RG-163).
 
 #### Scenario: Appareil en thème sombre
 - **WHEN** le thème choisi est « Comme l'appareil », l'appareil est réglé en thème sombre et l'utilisateur ouvre la liste des lignes
@@ -51,7 +51,7 @@ Les pages et les boîtes de dialogue SHALL s'afficher dans le thème choisi (RG-
 - **THEN** ce message, le titre et le texte de la boîte gardent un contraste d'au moins 4,5 pour 1 et seuls les boutons sont estompés
 
 ### Requirement: RG-91 Choix du thème
-En haut de chaque page, à côté du menu commun (RG-65), un champ « Thème » SHALL proposer « Comme l'appareil », « Clair » et « Sombre » et afficher le choix en cours. Un choix s'applique aussitôt à la page et à ses boîtes de dialogue, sans rechargement : la page garde son tri, sa recherche, sa saisie, son message et sa position.
+Au bas du menu latéral, sous le menu commun (RG-65), un champ « Thème » SHALL proposer « Comme l'appareil », « Clair » et « Sombre » et afficher le choix en cours. Un choix s'applique aussitôt à la page et à ses boîtes de dialogue, sans rechargement ni fermeture du menu latéral : la page garde son tri, sa recherche, sa saisie, son message et sa position.
 
 #### Scenario: Thème sombre pendant une recherche
 - **WHEN** l'appareil est réglé en thème clair, la recherche « sanofi » est active dans la liste des lignes et l'utilisateur choisit « Sombre » dans le champ « Thème »
@@ -70,3 +70,38 @@ Le tableau de la liste des lignes SHALL séparer ses lignes par des traits horiz
 #### Scenario: Liste des lignes sur téléphone
 - **WHEN** l'utilisateur ouvre la liste des lignes sur un écran de 360 pixels de large et fait défiler le tableau jusqu'à « Écart avec le CW8 »
 - **THEN** le nom de chaque instrument reste visible, sans trait vertical entre la colonne « Instrument » et les autres colonnes
+
+### Requirement: RG-161 Ouverture et fermeture du menu latéral
+En haut à gauche de chaque page, un bouton « Afficher le menu », nommé « Masquer le menu » quand le menu latéral est ouvert, SHALL ouvrir et fermer le menu latéral (RG-65), qui glisse depuis la gauche. Sans rechargement : la page garde son tri, sa recherche, sa saisie, son message et sa position.
+
+#### Scenario: Fermeture pendant une recherche
+- **WHEN** la recherche « sanofi » est active dans la liste des lignes, le menu latéral est ouvert et l'utilisateur clique sur « Masquer le menu »
+- **THEN** le menu latéral glisse vers la gauche et disparaît, et la liste reste filtrée sur Sanofi, sans rechargement de la page
+
+### Requirement: RG-162 Menu latéral sur fenêtre large
+Sur une fenêtre d'au moins 1024 pixels de large, le menu latéral ouvert SHALL se placer à côté de la page, qui se resserre pour lui laisser la place sans rien masquer. Seul le bouton du menu (RG-161) le ferme ; la touche Échap et un clic dans la page sont sans effet sur lui.
+
+#### Scenario: Liste des lignes menu ouvert
+- **WHEN** la fenêtre fait 1280 pixels de large, le menu latéral est ouvert et l'utilisateur affiche la liste des lignes
+- **THEN** le menu est à gauche de la liste, dont toutes les colonnes restent accessibles, sans défilement horizontal de la page
+
+### Requirement: RG-163 Menu latéral sur fenêtre étroite
+Sur une fenêtre de moins de 1024 pixels de large, chaque page SHALL s'afficher menu latéral fermé. Ouvert, le menu s'affiche par-dessus la page estompée, inutilisable ; un clic sur un lien, la touche Échap, un clic en dehors du menu ou le bouton du menu le ferment, et un clic en dehors n'agit pas sur la page.
+
+#### Scenario: Clic en dehors du menu
+- **WHEN** la fenêtre fait 360 pixels de large, le menu latéral est ouvert par-dessus la liste des lignes et l'utilisateur clique sur la page estompée, à droite du menu, à la hauteur de la ligne Sanofi
+- **THEN** le menu se ferme et le panneau de la ligne Sanofi ne s'ouvre pas
+
+### Requirement: RG-164 État du menu latéral retenu
+Sur fenêtre large (RG-162), l'état ouvert ou fermé du menu latéral SHALL être retenu par le navigateur d'une page à l'autre et d'une visite à l'autre, et s'appliquer dès l'affichage de chaque page, sans animation ni montrer d'abord l'autre état. Chaque navigateur garde son propre état ; tant qu'aucun n'est retenu, le menu est ouvert.
+
+#### Scenario: Menu fermé puis changement de page
+- **WHEN** la fenêtre fait 1280 pixels de large, l'utilisateur ferme le menu latéral sur la liste des lignes, ferme le navigateur, puis rouvre la page « Imports » le lendemain
+- **THEN** la page « Imports » s'affiche directement menu fermé, sans animation
+
+### Requirement: RG-165 Animations réduites
+Lorsque l'appareil est réglé pour réduire les animations, le menu latéral SHALL s'ouvrir et se fermer immédiatement, sans glissement ni transition de la page.
+
+#### Scenario: Ouverture sans animation
+- **WHEN** l'appareil est réglé pour réduire les animations et l'utilisateur clique sur « Afficher le menu »
+- **THEN** le menu latéral apparaît aussitôt, sans glisser
