@@ -8,9 +8,11 @@ use App\Change\FournisseurTauxChange;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Entity\OperationIgnoree;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Repository\LigneRepository;
+use App\Repository\OperationIgnoreeRepository;
 use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Lock\LockFactory;
@@ -29,6 +31,8 @@ final readonly class ImportOperations
         private FournisseurTauxChange $tauxChange,
         private LigneRepository $lignes,
         private OperationRepository $operations,
+        private OperationIgnoreeRepository $ignorees,
+        private Dedoublonnage $dedoublonnage,
         private EntityManagerInterface $entityManager,
         private LockFactory $verrous,
         private OrdreDeTraitement $ordre,
@@ -140,11 +144,11 @@ final readonly class ImportOperations
         $nbImportees = 0;
         $nbIgnorees = 0;
         foreach ($fichiers as $i => $fichier) {
-            $aImporter = TypeImport::Operations === $fichier->type
-                ? $this->nouvellesOperations($fichier->operations)
-                : $this->nouvellesOperationsSurTitres($fichier->operations);
+            $partition = TypeImport::Operations === $fichier->type
+                ? $this->dedoublonnage->operations($fichier->operations)
+                : $this->dedoublonnage->operationsSurTitres($fichier->operations);
 
-            foreach (array_chunk($aImporter, OperationRepository::TAILLE_LOT) as $lot) {
+            foreach (array_chunk($partition->nouvelles, OperationRepository::TAILLE_LOT) as $lot) {
                 $this->operations->inserer(array_map(static fn (OperationLue $operation): Operation => new Operation(
                     ligne: $lignes[$operation->isin],
                     import: $imports[$i],
@@ -160,8 +164,25 @@ final readonly class ImportOperations
                 ), $lot));
             }
 
-            $importees = \count($aImporter);
-            $ignorees = $fichier->nbOperations - $importees;
+            // Le détail des ignorées est écrit dans la même transaction : un envoi refusé ou en erreur n'en laisse rien (RG-52, RG-134).
+            foreach (array_chunk($partition->ignorees, OperationRepository::TAILLE_LOT) as $lot) {
+                $this->ignorees->inserer(array_map(static fn (OperationLue $operation): OperationIgnoree => new OperationIgnoree(
+                    import: $imports[$i],
+                    ligneFichier: $operation->ligneFichier,
+                    type: $operation->type,
+                    date: $operation->date,
+                    isin: $operation->isin,
+                    instrument: $operation->instrument,
+                    quantite: $operation->quantite,
+                    montantEur: $operation->montantEur,
+                ), $lot));
+            }
+
+            $importees = \count($partition->nouvelles);
+            $ignorees = \count($partition->ignorees);
+            if ($importees + $ignorees !== $fichier->nbOperations) {
+                throw new \LogicException('Les opérations importées et ignorées ne couvrent pas toutes les opérations du fichier.');
+            }
             $imports[$i]->consigner($importees, $ignorees);
             $nbImportees += $importees;
             $nbIgnorees += $ignorees;
@@ -170,61 +191,6 @@ final readonly class ImportOperations
         $this->entityManager->flush();
 
         return new ResultatImport($nbImportees, $nbIgnorees, \count($fichiers));
-    }
-
-    /**
-     * Opérations dont l'ID d'opération n'est pas déjà importé, fichiers précédents de l'envoi compris (RG-04).
-     *
-     * @param list<OperationLue> $operations
-     *
-     * @return list<OperationLue>
-     */
-    private function nouvellesOperations(array $operations): array
-    {
-        $ids = array_values(array_unique(array_filter(array_map(static fn (OperationLue $o): ?string => $o->idCourtier, $operations), static fn (?string $id): bool => null !== $id)));
-        $connus = array_fill_keys($this->operations->idsCourtierExistants($ids), true);
-
-        $nouvelles = [];
-        foreach ($operations as $operation) {
-            if (null !== $operation->idCourtier) {
-                if (isset($connus[$operation->idCourtier])) {
-                    continue;
-                }
-                $connus[$operation->idCourtier] = true;
-            }
-            $nouvelles[] = $operation;
-        }
-
-        return $nouvelles;
-    }
-
-    /**
-     * Opérations sur titres en surnombre par rapport aux opérations identiques déjà importées (RG-04).
-     *
-     * @param list<OperationLue> $operations
-     *
-     * @return list<OperationLue>
-     */
-    private function nouvellesOperationsSurTitres(array $operations): array
-    {
-        $isins = array_values(array_unique(array_map(static fn (OperationLue $o): string => $o->isin, $operations)));
-        $dejaImportees = [];
-        foreach ($this->operations->operationsSurTitres($isins) as $existante) {
-            $cle = OperationLue::cle($existante['date'], $existante['isin'], TypeOperation::from($existante['type']), $existante['montant']);
-            $dejaImportees[$cle] = ($dejaImportees[$cle] ?? 0) + $existante['nombre'];
-        }
-
-        $nouvelles = [];
-        foreach ($operations as $operation) {
-            $cle = $operation->cleOperationSurTitres();
-            if (($dejaImportees[$cle] ?? 0) > 0) {
-                --$dejaImportees[$cle];
-                continue;
-            }
-            $nouvelles[] = $operation;
-        }
-
-        return $nouvelles;
     }
 
     /**

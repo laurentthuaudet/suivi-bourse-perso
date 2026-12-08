@@ -669,9 +669,10 @@ td.statut .a-renseigner {
 /* Panneau d'une ligne (RG-79 à RG-90) : tiroir à droite, par-dessus la liste estompée. */
 dialog.panneau {
     position: fixed;
-    inset: 0 0 0 auto;
-    width: min(44rem, 100vw);
-    max-width: 100vw;
+    /* Le tiroir recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée par le contrôleur « panneau »). */
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 auto;
+    width: min(44rem, 100vw + var(--barre-defilement, 0px));
+    max-width: calc(100vw + var(--barre-defilement, 0px));
     height: 100vh;
     height: 100dvh;
     max-height: none;
@@ -687,7 +688,18 @@ dialog.panneau {
     overscroll-behavior: contain;
 }
 
+/* Place de la barre de défilement toujours réservée : la page ne se décale pas quand un panneau la masque (RG-79, RG-130). */
+html {
+    scrollbar-gutter: stable;
+}
+
+/* Page derrière un panneau modal : ni défilement à la molette sur le voile (RG-79, RG-130), position conservée. */
+html:has(dialog.panneau:modal) {
+    overflow: hidden;
+}
+
 dialog.panneau::backdrop {
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 0;
     background: var(--voile);
 }
 
@@ -810,8 +822,8 @@ dialog.panneau h3 {
     font-weight: bold;
 }
 
-/* Page de secours (RG-82) : sans <dialog> utilisable, le panneau est le contenu de la page et la liste est masquée. */
-body:has(dialog.panneau[data-secours]) #page-liste {
+/* Page de secours (RG-82, RG-139) : sans <dialog> utilisable, le panneau est le contenu de la page et la page derrière (liste des lignes, page « Imports ») est masquée. */
+body:has(dialog.panneau[data-secours]) .page-sous-panneau {
     display: none;
 }
 
@@ -837,6 +849,25 @@ td.type .libelle {
 /* Colonne « Calcul » des opérations importées (RG-93, RG-94, RG-96) : pas d'opacité réduite, le contraste reste celui du texte courant. */
 td.calcul form {
     display: inline;
+}
+
+/* Panneau d'un import (RG-130 à RG-136) : nom de fichier long renvoyé à la ligne, sans défilement horizontal ; page « Imports » cliquable. */
+.panneau-entete h2.fichier {
+    overflow-wrap: anywhere;
+}
+
+#imports tbody.cliquable tr.import {
+    cursor: pointer;
+}
+
+#operations-importees td.instrument .nom,
+#operations-ignorees td.instrument .nom {
+    display: block;
+}
+
+.explication {
+    margin: 0 0 .6rem;
+    color: var(--discret);
 }
 
 td.calcul .mention-exclue {
@@ -888,6 +919,8 @@ dialog[data-controller="boite"][open] {
 }
 
 dialog[data-controller="boite"]::backdrop {
+    /* Le voile recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée dans barre_defilement.js). */
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 0;
     background: var(--voile);
 }
 

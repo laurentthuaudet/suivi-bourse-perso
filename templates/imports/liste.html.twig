@@ -1,17 +1,21 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Imports{% endblock %}
+{% block title %}{% if panneau %}{{ panneau.import.nomFichier }} — {% endif %}Imports{% endblock %}
 
 {% block menu_courant %}imports{% endblock %}
 
+{# Le panneau ouvert affiche les messages de la session : la page derrière ne les consomme pas (RG-130, comme RG-80). #}
+{% block messages %}{% if panneau %}<div id="messages"></div>{% else %}{{ parent() }}{% endif %}{% endblock %}
+
 {% block body %}
-    <div class="titre-page">
+    {# Les éléments de la page portent « page-sous-panneau » : la page de secours du panneau les masque (RG-139). #}
+    <div class="titre-page page-sous-panneau">
         <h1>Imports</h1>
     </div>
     {% if imports is empty %}
-        <p id="aucun-import">Aucun import. Importez un export de votre courtier.</p>
+        <p id="aucun-import" class="page-sous-panneau">Aucun import. Importez un export de votre courtier.</p>
     {% else %}
-        <div class="tableau-defilant">
+        <div class="tableau-defilant page-sous-panneau">
             <table id="imports">
                 <thead>
                     <tr>
@@ -23,11 +27,11 @@
                         <th></th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody data-controller="rangee-panneau" data-action="click->rangee-panneau#ouvrir mousedown->rangee-panneau#garderLeClicDuMilieu auxclick->rangee-panneau#ouvrirAilleurs">
                     {% for import in imports %}
                         <tr class="import" data-id="{{ import.id }}">
                             <td class="importe-le">{{ import.importeLe|date_paris }}</td>
-                            <td class="fichier">{{ import.nomFichier }}</td>
+                            <td class="fichier"><a href="{{ path('import_panneau', {id: import.id}) }}" data-panneau-id="{{ import.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ import.nomFichier }}</a></td>
                             <td class="export">{{ import.type.libelle }}</td>
                             <td class="nombre importees">{{ import.nbImportees }}</td>
                             <td class="nombre ignorees">{{ import.nbIgnorees }}</td>
@@ -38,4 +42,13 @@
             </table>
         </div>
     {% endif %}
+
+    {# Panneau d'un import (RG-130) : le squelette est commun avec le panneau d'une ligne. #}
+    {{ include('panneau/_dialogue.html.twig', {
+        adresse: '^/imports/(\\d+)$',
+        fermer: path('imports_liste'),
+        ouvert: panneau is not null,
+        contenu: 'imports/panneau.html.twig',
+        variables: panneau ? {panneau: panneau} : {},
+    }) }}
 {% endblock %}

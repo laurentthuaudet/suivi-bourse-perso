@@ -1,0 +1,21 @@
+{#
+    Squelette commun du <dialog> d'un panneau (RG-79, RG-130) : « Fermer », zone de message, zone d'annonce, titre annoncé par le cadre « panneau ».
+    Le cadre « panneau » n'existe que si le panneau est rendu : une réponse à la page seule n'a pas de cadre (élément supprimé, RG-37, RG-140) ; le contrôleur le crée.
+    Rendu ouvert, il sert au rechargement (RG-81, RG-138) ; tant que « data-secours » est là (sans JavaScript ou sans <dialog>), c'est la page de secours (RG-82, RG-139).
+    Variables : adresse (expression régulière de l'adresse d'un panneau, un groupe pour l'identifiant), fermer (adresse de la page derrière),
+    ouvert (le panneau est servi ouvert), contenu (gabarit du cadre « panneau »), variables (ses variables).
+#}
+<dialog id="dialogue-panneau" class="panneau" data-controller="panneau" closedby="any" aria-labelledby="panneau-titre"{% if ouvert %} data-panneau-ouvert-value="true" data-secours{% endif %}
+    data-panneau-adresse-value="{{ adresse }}"
+    data-panneau-injoignable-value="L'application ne répond pas. Rechargez la page."
+    data-panneau-erreur-value="L'application a rencontré une erreur. Rechargez la page."
+    data-panneau-injoignable-ecriture-value="L'application ne répond pas. Rechargez la page pour vérifier le résultat avant de recommencer."
+    data-panneau-erreur-ecriture-value="L'application a rencontré une erreur. Rechargez la page pour vérifier le résultat avant de recommencer.">
+    <a id="fermer-panneau" class="bouton fermer" href="{{ fermer }}" aria-label="Fermer" data-panneau-target="fermer">×</a>
+    <p role="status" class="panneau-message" data-panneau-target="message"></p>
+    {# Annonce aux lecteurs d'écran du message d'une action (RG-93, RG-94) : région vide à l'insertion, remplie ensuite par le contrôleur ; une région insérée déjà remplie n'est pas lue. #}
+    <p id="annonce-panneau" class="sr-only" role="status" data-panneau-target="annonce"></p>
+    {% if ouvert %}
+        {{ include(contenu, variables) }}
+    {% endif %}
+</dialog>

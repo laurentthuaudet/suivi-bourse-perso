@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 import * as Turbo from '@hotwired/turbo';
 
 /*
- * Panneau d'une ligne (RG-79 à RG-82) : un <dialog> modal natif qui contient un <turbo-frame id="panneau">.
+ * Panneau d'une ligne (RG-79 à RG-82) et d'un import (RG-130, RG-137, RG-138) : un <dialog> modal natif qui contient un <turbo-frame id="panneau">.
  * Le contenu vient du serveur. Ce contrôleur ouvre et ferme le panneau et tient l'adresse :
  * - à l'ouverture depuis la liste, l'adresse du panneau est poussée dans l'historique (history.pushState, sans clé « turbo » : Turbo ne
  *   revisite rien et la liste, avec son tri, sa recherche, son défilement et son message, reste telle quelle) ; la clé de cette entrée
@@ -16,10 +16,11 @@ import * as Turbo from '@hotwired/turbo';
  *   La page est remplacée par Turbo, qui la fait défiler en haut : la position de la liste est gardée en sessionStorage à l'envoi et rétablie
  *   à l'arrivée ; le message d'action est recopié, après l'ouverture, dans une région d'annonce vide (une région insérée remplie n'est pas lue).
  * Sans <dialog> ou sans JavaScript, l'attribut data-secours laisse le panneau affiché comme une page (RG-82).
+ * Le contrôleur sert les deux pages : l'adresse d'un panneau (expression régulière, un groupe pour l'identifiant) vient de la valeur
+ * data-panneau-adresse-value, et le lien à refocaliser à la fermeture porte le même identifiant dans data-panneau-id.
  */
 const CLE_POUSSE = 'panneau-pousse';
 const CLE_DEFILEMENT = 'panneau-defilement';
-const ADRESSE_PANNEAU = /^\/ligne\/(\d+)$/;
 
 // Turbo n'écoute plus « popstate » (voir plus haut) : l'état doit survivre à un remplacement de page, donc le contrôleur.
 let historiqueArrete = false;
@@ -28,6 +29,7 @@ const sansModificateur = (event) => event.button === 0 && !event.metaKey && !eve
 
 export default class extends Controller {
     static values = {
+        adresse: String,
         ouvert: Boolean,
         injoignable: String,
         erreur: String,
@@ -39,7 +41,7 @@ export default class extends Controller {
 
     #ecouteurs = [];
     #adresse = null;
-    #ligne = null;
+    #id = null;
     #aPousser = false;
     // Panneau ouvert du point de vue du contrôleur : il reste vrai tant que la fermeture n'est pas terminée, même si le <dialog> s'est déjà fermé.
     #ouvert = false;
@@ -74,7 +76,7 @@ export default class extends Controller {
         // Le panneau est servi ouvert (rechargement, favori) : le drapeau d'une ouverture précédente se garde, il dit si la liste précède.
         this.element.removeAttribute('data-secours');
         if (this.ouvertValue) {
-            this.#ligne = ADRESSE_PANNEAU.exec(window.location.pathname)?.[1] ?? null;
+            this.#id = this.#adresseDuPanneau.exec(window.location.pathname)?.[1] ?? null;
             this.#ouvrirLeDialogue();
             this.#donnerLaSelection();
             this.#restaurerLeDefilement();
@@ -126,6 +128,10 @@ export default class extends Controller {
         return typeof HTMLDialogElement !== 'undefined' && typeof this.element.showModal === 'function' && this.#historiqueArretable();
     }
 
+    get #adresseDuPanneau() {
+        return new RegExp(this.adresseValue);
+    }
+
     get #cadre() {
         return this.element.querySelector('turbo-frame#panneau');
     }
@@ -148,7 +154,7 @@ export default class extends Controller {
 
             return;
         }
-        this.#ligne = lien.dataset.ligne;
+        this.#id = lien.dataset.panneauId;
         this.#adresse = url.pathname + url.search;
         this.#aPousser = true;
         this.#message('');
@@ -268,7 +274,7 @@ export default class extends Controller {
         if (!this.#ouvert || this.#retourEnAttente) {
             return;
         }
-        if (!ADRESSE_PANNEAU.test(window.location.pathname)) {
+        if (!this.#adresseDuPanneau.test(window.location.pathname)) {
             this.#vider();
 
             return;
@@ -300,8 +306,8 @@ export default class extends Controller {
             // Retour vers une autre page de l'application : Turbo n'a pas vu l'événement, la page est chargée.
             this.#fermerSansHistorique();
             window.location.reload();
-        } else if (event.state?.panneau && ADRESSE_PANNEAU.test(window.location.pathname)) {
-            this.#ligne = ADRESSE_PANNEAU.exec(window.location.pathname)[1];
+        } else if (event.state?.panneau && this.#adresseDuPanneau.test(window.location.pathname)) {
+            this.#id = this.#adresseDuPanneau.exec(window.location.pathname)[1];
             this.#aPousser = false;
             sessionStorage.setItem(CLE_POUSSE, this.#cleDeLEntree());
             this.#cadre.src = window.location.pathname + window.location.search;
@@ -323,8 +329,8 @@ export default class extends Controller {
         this.#fermerSansHistorique();
         this.#message('');
         sessionStorage.removeItem(CLE_POUSSE);
-        // RG-80 : la sélection clavier est sur le nom de l'instrument de la ligne, à sa place dans la liste.
-        document.querySelector(`a[data-panneau-lien][data-ligne="${this.#ligne}"]`)?.focus({ preventScroll: true });
+        // RG-80, RG-137 : la sélection clavier est sur le lien de l'élément (nom de l'instrument, nom du fichier), à sa place dans la page.
+        document.querySelector(`a[data-panneau-lien][data-panneau-id="${this.#id}"]`)?.focus({ preventScroll: true });
     }
 
     #recreerLeCadre() {

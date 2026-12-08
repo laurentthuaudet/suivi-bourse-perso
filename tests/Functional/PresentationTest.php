@@ -60,6 +60,7 @@ final class PresentationTest extends TestFonctionnel
         yield 'RG-65 — panneau d\'une ligne' => ['/ligne/{ligne}', 'Lignes'];
         yield 'RG-65 — page « Portefeuille actuel »' => ['/portefeuille', 'Portefeuille actuel'];
         yield 'RG-65 — page « Imports »' => ['/imports', 'Imports'];
+        yield 'RG-65 — panneau d\'un import ouvert, ou sa page de secours (RG-139)' => ['/imports/{import}', 'Imports'];
         yield 'RG-65 — page de secours de l\'import : aucune entrée signalée' => ['/import', null];
         yield 'RG-65 — page de secours de la suppression : aucune entrée signalée' => ['/imports/{import}/suppression', null];
     }

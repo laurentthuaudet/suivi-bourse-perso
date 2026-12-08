@@ -26,15 +26,14 @@ final readonly class ElementHistorique
     }
 
     /**
-     * Libellés et cases vides de RG-25 : quantité et cours vides pour un dividende, tout vide pour une division.
+     * Libellés et cases vides de RG-25 (voir CasesOperation).
      */
     public static function depuisOperation(Operation $operation): self
     {
-        return match ($operation->type) {
-            TypeOperation::Division => new self($operation->date, self::libelleDivision($operation->ratioDivision()), null, null, null, null, $operation),
-            TypeOperation::Dividende => new self($operation->date, $operation->type->libelle(), null, null, null, $operation->montantEur(), $operation),
-            default => new self($operation->date, $operation->type->libelle(), $operation->quantite(), $operation->cours(), $operation->deviseCours, $operation->montantEur(), $operation),
-        };
+        $cases = CasesOperation::de($operation->type, $operation->quantite(), $operation->cours(), $operation->deviseCours, $operation->montantEur());
+        $libelle = TypeOperation::Division === $operation->type ? self::libelleDivision($operation->ratioDivision()) : $operation->type->libelle();
+
+        return new self($operation->date, $libelle, $cases->quantite, $cases->cours, $cases->devise, $cases->montant, $operation);
     }
 
     /**
