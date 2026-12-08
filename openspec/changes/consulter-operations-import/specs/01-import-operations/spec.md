@@ -40,7 +40,7 @@ Le panneau d'un import SHALL afficher, sous le titre « Opérations ignorées »
 - **THEN** la section « Opérations ignorées » affiche le seul achat de LVMH du 05/01/2021, et les deux autres opérations figurent dans les opérations importées
 
 ### Requirement: RG-135 Opérations ignorées d'un import ancien
-Pour un import fait avant la conservation du détail des opérations ignorées et qui en a ignoré au moins une, le panneau SHALL afficher sous « Opérations ignorées », à la place du tableau, « Le détail des opérations ignorées n'a pas été conservé pour cet import, antérieur à leur affichage. »
+Pour un import fait avant la conservation du détail des opérations ignorées et qui en a ignoré au moins une, le panneau SHALL afficher sous « Opérations ignorées » et le texte « Déjà présentes lors de cet import : elles n'ont pas été ajoutées. », à la place du tableau, « Le détail des opérations ignorées n'a pas été conservé pour cet import, antérieur à leur affichage. »
 
 #### Scenario: Import antérieur avec 9 opérations ignorées
 - **WHEN** l'utilisateur ouvre le panneau d'un import fait avant ce changement, qui a ignoré 9 opérations

@@ -59,6 +59,16 @@ final class Fabrique
         return self::$import ??= new Import(TypeImport::Operations, 'test.xlsx', new \DateTimeImmutable('2026-01-01'));
     }
 
+    /**
+     * Import fait avant la conservation du détail des opérations ignorées (RG-135) ; en base, la migration donne `false` aux imports existants.
+     */
+    public static function importAncien(Import $import): Import
+    {
+        new \ReflectionProperty(Import::class, 'detailIgnoreesConserve')->setValue($import, false);
+
+        return $import;
+    }
+
     public static function achat(Ligne $ligne, string $date, string $quantite, string $montant, ?Import $import = null): Operation
     {
         return self::operation($ligne, TypeOperation::Achat, $date, $quantite, $montant, $import);

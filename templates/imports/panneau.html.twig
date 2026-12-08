@@ -1,0 +1,102 @@
+{#
+    Contenu du panneau d'un import (RG-131 à RG-136) : le cadre « panneau », servi seul à l'ouverture et inclus dans la page « Imports »
+    pour le rechargement et la page de secours (RG-138, RG-139). Consultation seule : aucun formulaire, aucun bouton de modification (RG-130).
+    Variable : panneau (PanneauImport).
+#}
+{% set import = panneau.import %}
+<turbo-frame id="panneau" target="_top">
+    <div id="messages-panneau">
+        {% for type, messages in app.flashes %}
+            {% for message in messages %}
+                <p class="message message-{{ type }}">{{ message }}</p>
+            {% endfor %}
+        {% endfor %}
+    </div>
+
+    <header class="panneau-entete">
+        <h2 id="panneau-titre" class="fichier">{{ import.nomFichier }}</h2>
+        <p id="export-import" class="identifiants">{{ import.type.libelle }} · Importé le {{ import.importeLe|date_paris }}</p>
+        <p id="resume" class="statut-ligne">{{ panneau.resume }}</p>
+        {% if panneau.nbExclues > 0 %}
+            <p id="exclues" class="statut-ligne">Opération(s) exclue(s) du calcul : {{ panneau.nbExclues }}.</p>
+        {% endif %}
+    </header>
+
+    <section id="operations-importees" aria-labelledby="titre-importees">
+        <h3 id="titre-importees">Opérations importées</h3>
+        {% if panneau.importees %}
+            <div class="tableau-defilant">
+                <table id="importees">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Instrument</th>
+                            <th>Opération</th>
+                            <th class="nombre">Quantité</th>
+                            <th class="nombre">Montant</th>
+                            <th>Calcul</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for element in panneau.importees %}
+                            {% set exclue = element.operation.exclueDuCalcul %}
+                            <tr class="element{% if exclue %} exclue{% endif %}">
+                                <td class="date">{{ element.date|date('d/m/Y') }}</td>
+                                <td class="instrument">
+                                    <span class="nom">{{ element.operation.ligne.instrument }}</span>
+                                    <span class="details isin">{{ element.operation.ligne.isin }}</span>
+                                </td>
+                                <td class="type">{{ element.libelle }}</td>
+                                <td class="quantite nombre">{{ element.quantite|nombre }}</td>
+                                <td class="montant nombre {{ exclue ? '' : element.montant|tendance }}">{{ element.montant|montant }}</td>
+                                <td class="calcul">{% if exclue %}<span class="mention-exclue">Exclue du calcul</span>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="vide-section">Aucune opération importée par ce fichier.</p>
+        {% endif %}
+    </section>
+
+    <section id="operations-ignorees" aria-labelledby="titre-ignorees">
+        <h3 id="titre-ignorees">Opérations ignorées</h3>
+        {% if 0 == import.nbIgnorees %}
+            <p class="vide-section">Aucune opération ignorée.</p>
+        {% else %}
+            <p class="explication">Déjà présentes lors de cet import : elles n'ont pas été ajoutées.</p>
+            {% if panneau.ignorees is null %}
+                <p class="vide-section">Le détail des opérations ignorées n'a pas été conservé pour cet import, antérieur à leur affichage.</p>
+            {% else %}
+                <div class="tableau-defilant">
+                    <table id="ignorees">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Instrument</th>
+                                <th>Opération</th>
+                                <th class="nombre">Quantité</th>
+                                <th class="nombre">Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for element in panneau.ignorees %}
+                                <tr class="element">
+                                    <td class="date">{{ element.date|date('d/m/Y') }}</td>
+                                    <td class="instrument">
+                                        <span class="nom">{{ element.instrument }}</span>
+                                        <span class="details isin">{{ element.isin }}</span>
+                                    </td>
+                                    <td class="type">{{ element.libelle }}</td>
+                                    <td class="quantite nombre">{{ element.quantite|nombre }}</td>
+                                    <td class="montant nombre">{{ element.montant|montant }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+        {% endif %}
+    </section>
+</turbo-frame>

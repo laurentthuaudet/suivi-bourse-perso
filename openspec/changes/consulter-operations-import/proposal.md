@@ -84,6 +84,7 @@ Aucune.
 - RG-134 — Suppression de l'import : le détail de ses opérations ignorées est supprimé avec lui ; il ne compte pas comme déjà importé (RG-04).
 - RG-134 — Nombre d'opérations listées égal au nombre « Opérations ignorées » de la page « Imports ».
 - RG-135 — Import fait avant ce changement avec au moins une opération ignorée : texte de RG-135 à la place du tableau, nombre repris de l'en-tête.
+- RG-134 / RG-135 — Texte « Déjà présentes lors de cet import : elles n'ont pas été ajoutées. » sous le titre « Opérations ignorées » dès que l'import a au moins une opération ignorée, au-dessus du tableau (RG-134) ou du texte de RG-135 ; absent quand la section affiche « Aucune opération ignorée. » (RG-136).
 - RG-135 — Import fait avant ce changement sans opération ignorée : « Aucune opération ignorée. » (RG-136), pas le texte de RG-135.
 - RG-136 — Import sans opération importée (fichier entièrement déjà présent) : « Aucune opération importée par ce fichier. » sous « Opérations importées », pas de tableau.
 - RG-136 — Import sans opération ignorée : « Aucune opération ignorée. » sous « Opérations ignorées », pas de tableau.
@@ -127,3 +128,4 @@ Aucune.
 - 08/12/2026 — Choix par défaut et wording ci-dessus (analyste).
 - 08/12/2026 — Q1 : le détail des opérations ignorées est conservé pour chaque nouvel import (date, instrument, opération, quantité, montant, tels que lus dans le fichier) et supprimé avec l'import ; les imports antérieurs n'affichent que leur nombre d'opérations ignorées, avec une explication ; pas de reprise ni d'indication de l'import qui contenait déjà l'opération (donneur d'ordre).
 - 08/12/2026 — Proposition validée, choix par défaut acceptés sans veto (donneur d'ordre).
+- 08/12/2026 — Écart de wording relevé au développement : le texte « Déjà présentes lors de cet import : elles n'ont pas été ajoutées. » est gardé tel quel (déjà prévu par RG-134), affiché aussi au-dessus du texte de RG-135 pour un import ancien, absent si aucune opération ignorée ; RG-135 précisée (analyste, niveau 3).

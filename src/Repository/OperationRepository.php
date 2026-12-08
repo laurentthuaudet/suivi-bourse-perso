@@ -47,6 +47,26 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Opérations créées par un import, exclues comprises, avec leur ligne jointe (nom actuel, RG-132) : une requête, par date puis ordre du fichier.
+     *
+     * @return list<Operation>
+     */
+    public function deLImport(Import $import): array
+    {
+        $resultat = $this->getEntityManager()
+            ->createQuery('SELECT o, l FROM '.Operation::class.' o JOIN o.ligne l WHERE o.import = :import ORDER BY o.date ASC, o.ligneFichier ASC')
+            ->setParameter('import', $import)
+            ->toIterable();
+
+        $operations = [];
+        foreach ($resultat as $operation) {
+            $operations[] = $operation instanceof Operation ? $operation : throw new \UnexpectedValueException('Opération illisible.');
+        }
+
+        return $operations;
+    }
+
+    /**
      * Date de la plus ancienne opération importée, exclues comprises : l'historique du CW8 doit couvrir aussi celles qu'on réintégrerait (RG-106).
      */
     public function plusAncienneDate(): ?\DateTimeImmutable

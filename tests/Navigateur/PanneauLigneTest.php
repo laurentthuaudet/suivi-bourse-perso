@@ -128,6 +128,9 @@ final class PanneauLigneTest extends NavigateurTestCase
         $this->attendrePanneauOuvert('LVMH Moët Hennessy Louis Vuitton SE');
         self::assertTrue((bool) $this->script('const d = document.querySelector("dialog.panneau"); return d.scrollHeight > d.clientHeight'), 'Le contenu dépasse la hauteur du panneau.');
 
+        self::assertTrue((bool) $this->script('return document.documentElement.scrollHeight > window.innerHeight'), 'Sans le blocage, la liste derrière pourrait défiler.');
+        $this->cdp('Input.dispatchMouseEvent', ['type' => 'mouseWheel', 'x' => 20, 'y' => 150, 'deltaX' => 0, 'deltaY' => 600]);
+        usleep(400_000);
         $this->script('const d = document.querySelector("dialog.panneau"); d.scrollTop = d.scrollHeight');
         $positions = $this->script(<<<'JS'
             const haut = (s) => document.querySelector(s).getBoundingClientRect().top;
@@ -595,7 +598,8 @@ final class PanneauLigneTest extends NavigateurTestCase
     private function attendrePanneauPret(): void
     {
         $this->attendre(
-            fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null'),
+            // La page « Imports » porte aussi un panneau (RG-130) : on attend la liste des lignes, pas seulement un panneau connecté.
+            fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.getElementById("liste-lignes") !== null && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null'),
             'Le panneau n\'est pas prêt : Turbo ou son contrôleur n\'est pas connecté.',
         );
     }

@@ -11,7 +11,7 @@
 {% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 
 {% block body %}
-    <div id="page-liste">
+    <div id="page-liste" class="page-sous-panneau">
     <div class="titre-page">
         <div>
             <h1>Performance des lignes</h1>
@@ -123,7 +123,7 @@
                             <tr class="ligne" data-isin="{{ ligne.ligne.isin }}"{% if not entree.visible %} hidden{% endif %} data-rang="{{ entree.rang }}" data-recherche="{{ entree.recherche }}"
                                 {%- for tri, position in entree.positions %} data-tri-{{ tri }}="{{ position }}"{% endfor %}>
                                 <td class="instrument">
-                                    <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
+                                    <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-id="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
                                     <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}</span>
                                 </td>
                                 <td class="statut">
@@ -162,19 +162,12 @@
     {% endif %}
     </div>
 
-    {# Panneau d'une ligne (RG-79) : un <dialog> modal rempli par le cadre « panneau ». Le cadre « panneau » n'existe que si le panneau est rendu : une réponse à la liste seule n'a pas de cadre (ligne supprimée, RG-37) ; le contrôleur le crée. Rendu ouvert, il sert au rechargement (RG-81) ;
-       tant que « data-secours » est là (sans JavaScript ou sans <dialog>), c'est la page de secours (RG-82). #}
-    <dialog id="dialogue-panneau" class="panneau" data-controller="panneau" closedby="any" aria-labelledby="panneau-titre"{% if panneau %} data-panneau-ouvert-value="true" data-secours{% endif %}
-        data-panneau-injoignable-value="L'application ne répond pas. Rechargez la page."
-        data-panneau-erreur-value="L'application a rencontré une erreur. Rechargez la page."
-        data-panneau-injoignable-ecriture-value="L'application ne répond pas. Rechargez la page pour vérifier le résultat avant de recommencer."
-        data-panneau-erreur-ecriture-value="L'application a rencontré une erreur. Rechargez la page pour vérifier le résultat avant de recommencer.">
-        <a id="fermer-panneau" class="bouton fermer" href="{{ path('ligne_liste', etat.parametres) }}" aria-label="Fermer" data-panneau-target="fermer">×</a>
-        <p role="status" class="panneau-message" data-panneau-target="message"></p>
-        {# Annonce aux lecteurs d'écran du message d'une action (RG-93, RG-94) : région vide à l'insertion, remplie ensuite par le contrôleur ; une région insérée déjà remplie n'est pas lue. #}
-        <p id="annonce-panneau" class="sr-only" role="status" data-panneau-target="annonce"></p>
-        {% if panneau %}
-            {{ include('ligne/panneau.html.twig', {panneau: panneau, etat: etat, focus: focus, formulaires_exclusion: formulaires_exclusion}) }}
-        {% endif %}
-    </dialog>
+    {# Panneau d'une ligne (RG-79) : le squelette est commun avec le panneau d'un import (RG-130). #}
+    {{ include('panneau/_dialogue.html.twig', {
+        adresse: '^/ligne/(\\d+)$',
+        fermer: path('ligne_liste', etat.parametres),
+        ouvert: panneau is not null,
+        contenu: 'ligne/panneau.html.twig',
+        variables: panneau ? {panneau: panneau, etat: etat, focus: focus, formulaires_exclusion: formulaires_exclusion} : {},
+    }) }}
 {% endblock %}

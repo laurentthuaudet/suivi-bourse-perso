@@ -13,6 +13,8 @@ use Symfony\Component\Lock\LockFactory;
 /**
  * Suppression tout ou rien d'un import, de ses opérations et de leurs ratios, des lignes devenues vides (RG-32, RG-33).
  * Sérialisée avec les imports par le même verrou (D3).
+ * Le détail des opérations ignorées de l'import (RG-134) n'est pas supprimé ici : la clé étrangère `ON DELETE CASCADE` de `operation_ignoree`
+ * le supprime avec l'import, dans la même transaction.
  */
 final readonly class SuppressionImport
 {

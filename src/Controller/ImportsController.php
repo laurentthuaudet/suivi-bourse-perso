@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\Import;
 use App\Form\SuppressionImportType;
+use App\Import\Panneau\LecturePanneauImport;
+use App\Import\Panneau\PanneauImport;
 use App\Import\SuppressionImport;
 use App\Repository\ImportRepository;
 use App\Repository\LigneRepository;
@@ -16,13 +19,36 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class ImportsController extends AbstractController
 {
+    public const string IMPORT_INEXISTANT = 'Cet import n\'existe plus. Consultez la liste des imports.';
+
     /**
      * Page « Imports » (RG-30).
      */
     #[Route('/imports', name: 'imports_liste', methods: ['GET'])]
     public function liste(ImportRepository $imports): Response
     {
-        return $this->render('imports/liste.html.twig', ['imports' => $imports->duPlusRecentAuPlusAncien()]);
+        return $this->rendreLaPage($imports, null);
+    }
+
+    /**
+     * Panneau d'un import (RG-130, RG-138, RG-139), en lecture seule : le cadre « panneau » seul quand la page « Imports » est déjà affichée,
+     * sinon la page avec le panneau ouvert par-dessus, qui sert au rechargement, aux favoris et de page de secours ; un import qui n'existe
+     * plus ramène à la page « Imports » avec un message (RG-140).
+     */
+    #[Route('/imports/{id}', name: 'import_panneau', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function panneau(?Import $import, Request $request, ImportRepository $imports, LecturePanneauImport $lecture): Response
+    {
+        if (null === $import) {
+            $this->addFlash('erreur', self::IMPORT_INEXISTANT);
+
+            return $this->redirectToRoute('imports_liste');
+        }
+
+        if ('panneau' !== $request->headers->get('Turbo-Frame')) {
+            return $this->rendreLaPage($imports, $lecture->lire($import));
+        }
+
+        return $this->render('imports/panneau.html.twig', ['panneau' => $lecture->lire($import)]);
     }
 
     /**
@@ -55,6 +81,14 @@ final class ImportsController extends AbstractController
             'formulaire' => $this->createForm(SuppressionImportType::class, null, [
                 'action' => $this->generateUrl('import_suppression', ['id' => $id]),
             ]),
+        ]);
+    }
+
+    private function rendreLaPage(ImportRepository $imports, ?PanneauImport $panneau): Response
+    {
+        return $this->render('imports/liste.html.twig', [
+            'imports' => $imports->duPlusRecentAuPlusAncien(),
+            'panneau' => $panneau,
         ]);
     }
 

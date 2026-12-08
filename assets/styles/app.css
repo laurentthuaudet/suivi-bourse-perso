@@ -687,6 +687,11 @@ dialog.panneau {
     overscroll-behavior: contain;
 }
 
+/* Page derrière un panneau modal : ni défilement à la molette sur le voile (RG-79, RG-130), position conservée. */
+html:has(dialog.panneau:modal) {
+    overflow: hidden;
+}
+
 dialog.panneau::backdrop {
     background: var(--voile);
 }
@@ -810,8 +815,8 @@ dialog.panneau h3 {
     font-weight: bold;
 }
 
-/* Page de secours (RG-82) : sans <dialog> utilisable, le panneau est le contenu de la page et la liste est masquée. */
-body:has(dialog.panneau[data-secours]) #page-liste {
+/* Page de secours (RG-82, RG-139) : sans <dialog> utilisable, le panneau est le contenu de la page et la page derrière (liste des lignes, page « Imports ») est masquée. */
+body:has(dialog.panneau[data-secours]) .page-sous-panneau {
     display: none;
 }
 
@@ -837,6 +842,25 @@ td.type .libelle {
 /* Colonne « Calcul » des opérations importées (RG-93, RG-94, RG-96) : pas d'opacité réduite, le contraste reste celui du texte courant. */
 td.calcul form {
     display: inline;
+}
+
+/* Panneau d'un import (RG-130 à RG-136) : nom de fichier long renvoyé à la ligne, sans défilement horizontal ; page « Imports » cliquable. */
+.panneau-entete h2.fichier {
+    overflow-wrap: anywhere;
+}
+
+#imports tbody.cliquable tr.import {
+    cursor: pointer;
+}
+
+#operations-importees td.instrument .nom,
+#operations-ignorees td.instrument .nom {
+    display: block;
+}
+
+.explication {
+    margin: 0 0 .6rem;
+    color: var(--discret);
 }
 
 td.calcul .mention-exclue {

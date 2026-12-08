@@ -26,6 +26,13 @@ class Import
     #[ORM\Column]
     public private(set) int $nbIgnorees = 0;
 
+    /**
+     * Le détail des opérations ignorées est conservé (RG-134) : `true` pour tout nouvel import, `false` pour les imports faits
+     * avant sa conservation (RG-135), valeur donnée par la base à la montée de la migration.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    public private(set) bool $detailIgnoreesConserve = true;
+
     public function __construct(
         #[ORM\Column(length: 30, enumType: TypeImport::class)]
         public private(set) TypeImport $type,

@@ -983,6 +983,20 @@ final class PanneauLigneTest extends TestFonctionnel
         self::assertNotNull($ligne->getId());
     }
 
+    #[TestDox('RG-79, RG-81 — Squelette du panneau partagé avec celui d\'un import : adresse du panneau (expression régulière) et identifiant du lien portés par la page, pour le contrôleur')]
+    public function testRG79AdresseEtIdentifiantPourLeControleur(): void
+    {
+        $ligne = F::ligne();
+        $this->enregistrer($ligne, [F::achat($ligne, '2024-01-01', '1', '-10', self::nouvelImport())]);
+
+        $page = $this->client->request('GET', '/ligne/'.$ligne->getId());
+
+        self::assertSame('^/ligne/(\d+)$', $page->filter('dialog.panneau')->attr('data-panneau-adresse-value'));
+        self::assertSame((string) $ligne->getId(), $page->filter('tr.ligne td.instrument a[data-panneau-lien]')->attr('data-panneau-id'));
+        self::assertSame('page-sous-panneau', $page->filter('#page-liste')->attr('class'));
+        self::assertSame('/', $page->filter('#fermer-panneau')->attr('href'));
+    }
+
     private function historique(Ligne $ligne): Crawler
     {
         $crawler = $this->client->request('GET', '/ligne/'.$ligne->getId(), server: ['HTTP_TURBO_FRAME' => 'panneau']);
