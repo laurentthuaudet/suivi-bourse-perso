@@ -12,8 +12,10 @@ use BcMath\Number;
 /**
  * Historique du CW8, piloté par le test ; sans cours défini, ou en mode « indisponible », la source ne répond pas (RG-107).
  *
- * Il rend tous les cours définis, quelle que soit la date demandée, et enregistre les dates demandées. L'état est statique pour survivre
- * aux redémarrages du noyau entre deux requêtes ; il est remis à zéro par chaque test.
+ * Il rend tous les cours définis, quelle que soit la période demandée, et enregistre les périodes demandées. Un scénario donne, à la place,
+ * une réponse par demande, dans l'ordre où l'actualisation les lance : rechargement complet ou cours du présent, remontée vers le passé,
+ * puis rechargement déclenché par une rupture (RG-160). L'état est statique pour survivre aux redémarrages du noyau entre deux requêtes ;
+ * il est remis à zéro par chaque test.
  */
 final class HistoriqueCw8EnMemoire implements FournisseurHistoriqueCw8
 {
@@ -22,13 +24,21 @@ final class HistoriqueCw8EnMemoire implements FournisseurHistoriqueCw8
 
     private static bool $indisponible = false;
 
-    /** @var list<string> */
+    /** @var list<array<string, Number>|null> */
+    private static array $scenario = [];
+
+    /** Nombre de demandes déjà reçues quand le scénario a été défini : il compte à partir de là. */
+    private static int $debutScenario = 0;
+
+    /** @var list<array{string, string|null}> */
     private static array $demandes = [];
 
     public static function reinitialiser(): void
     {
         self::$cours = [];
         self::$indisponible = false;
+        self::$scenario = [];
+        self::$debutScenario = 0;
         self::$demandes = [];
     }
 
@@ -43,19 +53,34 @@ final class HistoriqueCw8EnMemoire implements FournisseurHistoriqueCw8
     }
 
     /**
-     * Dates « AAAA-MM-JJ » reçues à chaque demande.
+     * Réponses des demandes successives : cours par jour « AAAA-MM-JJ » => clôture, ou `null` pour une demande en échec. Une demande
+     * au-delà du scénario reçoit la réponse commune (cours définis ou source indisponible).
      *
-     * @return list<string>
+     * @param list<array<string, string>|null> $reponses
+     */
+    public static function scenario(array $reponses): void
+    {
+        self::$debutScenario = \count(self::$demandes);
+        self::$scenario = array_map(static fn (?array $cours): ?array => null === $cours ? null : array_map(Fabrique::nombre(...), $cours), $reponses);
+    }
+
+    /**
+     * Périodes « AAAA-MM-JJ » reçues à chaque demande : jour de début (inclus) et jour de fin (exclu), `null` jusqu'au jour même.
+     *
+     * @return list<array{string, string|null}>
      */
     public static function demandes(): array
     {
         return self::$demandes;
     }
 
-    public function demander(\DateTimeImmutable $depuis): HistoriqueCw8Attendu
+    public function demander(\DateTimeImmutable $du, ?\DateTimeImmutable $au = null): HistoriqueCw8Attendu
     {
-        self::$demandes[] = $depuis->format('Y-m-d');
-        $reponse = self::$indisponible || [] === self::$cours ? null : self::$cours;
+        $rang = \count(self::$demandes) - self::$debutScenario;
+        self::$demandes[] = [$du->format('Y-m-d'), $au?->format('Y-m-d')];
+        $reponse = \array_key_exists($rang, self::$scenario)
+            ? self::$scenario[$rang]
+            : (self::$indisponible || [] === self::$cours ? null : self::$cours);
 
         return new HistoriqueCw8Attendu(static fn (): ?array => $reponse);
     }

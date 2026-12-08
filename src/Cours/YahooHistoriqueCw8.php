@@ -24,20 +24,17 @@ final readonly class YahooHistoriqueCw8 implements FournisseurHistoriqueCw8
     private const string DEVISE = 'EUR';
     private const float DUREE_MAX = 10.0;
 
-    /** Marge avant la date demandée : un jour non coté prend le cours du dernier jour coté avant (RG-101), qui peut précéder de plusieurs jours. */
-    private const string MARGE = '14 days';
-
     public function __construct(
         private HttpClientInterface $yahooClient,
         private ClockInterface $horloge,
     ) {
     }
 
-    public function demander(\DateTimeImmutable $depuis): HistoriqueCw8Attendu
+    public function demander(\DateTimeImmutable $du, ?\DateTimeImmutable $au = null): HistoriqueCw8Attendu
     {
         $paris = new \DateTimeZone('Europe/Paris');
-        $debut = new \DateTimeImmutable($depuis->format('Y-m-d'), $paris)->modify('-'.self::MARGE);
-        $fin = $this->horloge->now()->modify('+1 day');
+        $debut = new \DateTimeImmutable($du->format('Y-m-d'), $paris);
+        $fin = null === $au ? $this->horloge->now()->modify('+1 day') : new \DateTimeImmutable($au->format('Y-m-d'), $paris);
 
         try {
             $reponse = $this->yahooClient->request('GET', '/v8/finance/chart/'.self::SYMBOLE, [

@@ -16,21 +16,32 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class YahooHistoriqueCw8Test extends TestCase
 {
-    #[TestDox('RG-106 — Requête sur CW8.PA : period1 = 14 jours avant la date demandée à minuit de Paris, period2 = demain, interval=1d, jamais range')]
-    public function testRG106Requete(): void
+    /**
+     * @return iterable<string, array{string, ?string, string, string}>
+     */
+    public static function periodes(): iterable
+    {
+        yield 'sans fin : du jour demandé à demain' => ['2020-02-01', null, '2020-02-01 00:00:00', '2026-12-07 10:00:00'];
+        yield 'avec fin (remontée) : jusqu\'au jour de fin à minuit de Paris' => ['2019-05-01', '2020-01-31', '2019-05-01 00:00:00', '2020-01-31 00:00:00'];
+    }
+
+    #[DataProvider('periodes')]
+    #[TestDox('RG-106 / RG-158 — Requête sur CW8.PA : period1 = jour demandé à minuit de Paris (sans marge), period2 = jour de fin à minuit de Paris ou demain, interval=1d, jamais range')]
+    public function testRG106Requete(string $du, ?string $au, string $debutParis, string $fin): void
     {
         $reponse = self::historique([['2026-11-30 09:00:00', 83.92]]);
         $client = new MockHttpClient($reponse, 'https://yahoo.test');
 
-        self::lire($client, '2020-02-01');
+        self::lire($client, $du, $au);
 
         $url = $reponse->getRequestUrl();
         self::assertStringContainsString('/v8/finance/chart/CW8.PA?', $url);
         parse_str((string) parse_url($url, \PHP_URL_QUERY), $parametres);
         self::assertSame('1d', $parametres['interval']);
         self::assertArrayNotHasKey('range', $parametres);
-        self::assertSame(new \DateTimeImmutable('2020-01-18 00:00:00', new \DateTimeZone('Europe/Paris'))->getTimestamp(), (int) $parametres['period1']);
-        self::assertSame(new \DateTimeImmutable('2026-12-07 10:00:00', new \DateTimeZone('UTC'))->getTimestamp(), (int) $parametres['period2']);
+        self::assertSame(new \DateTimeImmutable($debutParis, new \DateTimeZone('Europe/Paris'))->getTimestamp(), (int) $parametres['period1']);
+        $fuseauFin = null === $au ? 'UTC' : 'Europe/Paris';
+        self::assertSame(new \DateTimeImmutable($fin, new \DateTimeZone($fuseauFin))->getTimestamp(), (int) $parametres['period2']);
     }
 
     #[TestDox('RG-106 — Cours par jour de la bourse (fuseau de la place), clôture à la valeur décimale lue')]
@@ -98,11 +109,11 @@ final class YahooHistoriqueCw8Test extends TestCase
     /**
      * @return array<string, Number>|null
      */
-    private static function lire(MockHttpClient $client, string $depuis = '2026-11-30'): ?array
+    private static function lire(MockHttpClient $client, string $du = '2026-11-30', ?string $au = null): ?array
     {
         $horloge = new MockClock('2026-12-06 10:00:00', 'UTC');
 
-        return new YahooHistoriqueCw8($client, $horloge)->demander(new \DateTimeImmutable($depuis))->cours();
+        return new YahooHistoriqueCw8($client, $horloge)->demander(new \DateTimeImmutable($du), null === $au ? null : new \DateTimeImmutable($au))->cours();
     }
 
     /**
