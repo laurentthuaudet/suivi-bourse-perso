@@ -163,7 +163,7 @@ final class TableauObjectifsTest extends TestCase
         self::assertSame('+10,00 %', self::potentiel($tableau));
     }
 
-    #[TestDox('RG-151 — Trois lignes détenues dont une « N/A » : « 1 sur 2 » (CA : Une ligne non applicable)')]
+    #[TestDox('RG-151 — Trois lignes détenues dont une « N/A » : « 1 / 2 » (CA : Une ligne non applicable)')]
     public function testRG151UneLigneNonApplicable(): void
     {
         $tableau = self::composer([
@@ -176,7 +176,7 @@ final class TableauObjectifsTest extends TestCase
         self::assertSame(2, $tableau->totalRetenues);
     }
 
-    #[TestDox('RG-151 — Bas et haut sans central : ne compte pas dans <n>, compte dans <total> ; central sans cours : compte dans <n> ; aucun central : « 0 sur <total> »')]
+    #[TestDox('RG-151 — Bas et haut sans central : ne compte pas dans <n>, compte dans <total> ; central sans cours : compte dans <n> ; aucun central : « 0 / <total> »')]
     public function testRG151Comptes(): void
     {
         $basHaut = self::composer([self::ligne('A', '10', '1', bas: '5', haut: '20')]);
@@ -186,7 +186,7 @@ final class TableauObjectifsTest extends TestCase
         self::assertSame([1, 1], [$sansCours->avecObjectifCentral, $sansCours->totalRetenues]);
     }
 
-    #[TestDox('RG-147 / RG-151 — Toutes les lignes cochées « N/A » : « 0 sur 0 » et potentiel « — »')]
+    #[TestDox('RG-147 / RG-151 — Toutes les lignes cochées « N/A » : « 0 / 0 » et potentiel « — »')]
     public function testRG147ToutesNonApplicables(): void
     {
         $tableau = self::composer([self::ligne('A', '10', '1', central: '20', na: true), self::ligne('B', '10', '1', na: true)]);
@@ -194,6 +194,97 @@ final class TableauObjectifsTest extends TestCase
         self::assertSame([0, 0], [$tableau->avecObjectifCentral, $tableau->totalRetenues]);
         self::assertSame('—', self::potentiel($tableau));
         self::assertCount(2, $tableau->lignes);
+    }
+
+    private static function part(TableauObjectifs $tableau): ?string
+    {
+        return null === $tableau->partValeurConcernee ? null : new FormatExtension()->rendement($tableau->partValeurConcernee);
+    }
+
+    #[TestDox('RG-156 — LVMH 1 400,00 € avec central, NVIDIA Corp. 600,00 € sans, Air Liquide 5 000,00 € « N/A » : « 70,00 % » ; ligne « N/A » exclue des deux sommes (CA : Une ligne sans objectif central et une ligne non applicable)')]
+    public function testRG156Exemple(): void
+    {
+        $tableau = self::composer([
+            self::ligne('LVMH', '700', '2', central: '770'),
+            self::ligne('NVIDIA Corp.', '60', '10'),
+            self::ligne('Air Liquide', '1000', '5', central: '1200', na: true),
+        ]);
+
+        self::assertSame('70,00 %', self::part($tableau));
+        self::assertSame([1, 2], [$tableau->avecObjectifCentral, $tableau->totalRetenues]);
+    }
+
+    /**
+     * @return iterable<string, array{list<array{string, ?string, string, ?string, bool}>, ?string}>
+     */
+    public static function parts(): iterable
+    {
+        yield 'RG-156 — toutes les lignes ont un central : 100 %' => [[['A', '100', '1', '110', false], ['B', '50', '2', '55', false]], '100,00 %'];
+        yield 'RG-156 — aucun central mais des valeurs : 0 %' => [[['A', '100', '1', null, false], ['B', '50', '2', null, false]], '0,00 %'];
+        yield 'RG-156 — ligne sans valeur actuelle (sans cours) : ne pèse rien, avec ou sans central' => [[['A', '100', '1', '110', false], ['B', null, '1', '10', false], ['C', '100', '1', null, false], ['D', null, '1', null, false]], '50,00 %'];
+        yield 'RG-156 — ligne à 0,00 € : poids nul' => [[['A', '0', '1', '10', false], ['B', '100', '1', null, false]], '0,00 %'];
+        yield 'RG-156 — toutes les lignes sans valeur actuelle ou à 0,00 € : mention omise' => [[['A', '0', '1', '10', false], ['B', null, '1', '10', false]], null];
+        yield 'RG-156 — toutes les lignes « N/A » (total nul) : mention omise' => [[['A', '100', '1', '110', true]], null];
+        yield 'RG-156 — 88,945 % arrondi à 88,95 % (moitié en s\'éloignant de zéro)' => [[['A', '1778.90', '1', '1', false], ['B', '221.10', '1', null, false]], '88,95 %'];
+        yield 'RG-156 — valeurs actuelles à plus de 2 décimales prises au centime (10,005 → 10,01 et 10,004 → 10,00 : 50,02 % et non 50,00 %)' => [[['A', '10.005', '1', '11', false], ['B', '10.004', '1', null, false]], '50,02 %'];
+        yield 'RG-156 — arrondi à 100,00 % alors qu\'une ligne de faible valeur n\'a pas de central' => [[['A', '1000000', '1', '1', false], ['B', '0.01', '1', null, false]], '100,00 %'];
+    }
+
+    /**
+     * @param list<array{string, ?string, string, ?string, bool}> $lignes [nom, cours, quantité, central, N/A]
+     */
+    #[TestDox('RG-156 — Part de la valeur concernée : cas limites')]
+    #[DataProvider('parts')]
+    public function testRG156Parts(array $lignes, ?string $attendu): void
+    {
+        $tableau = self::composer(array_map(static fn (array $l): array => self::ligne($l[0], $l[1], $l[2], central: $l[3], na: $l[4]), $lignes));
+
+        self::assertSame($attendu, self::part($tableau));
+    }
+
+    #[TestDox('RG-156 — Ligne avec division d\'actions sans ratio (sans valeur actuelle) : ne pèse rien mais compte dans <n> / <total>')]
+    public function testRG156SansValeurActuelleCompteDansLesLignes(): void
+    {
+        $tableau = self::composer([self::ligne('A', '100', '1', central: '110'), self::ligne('Division', '19.04', '1', central: '28.3', divisionSansRatio: true)]);
+
+        self::assertSame('100,00 %', self::part($tableau));
+        self::assertSame([2, 2], [$tableau->avecObjectifCentral, $tableau->totalRetenues]);
+    }
+
+    /**
+     * @return iterable<string, array{int, int, int}>
+     */
+    public static function nonApplicables(): iterable
+    {
+        yield 'RG-157 — aucune ligne cochée' => [0, 2, 0];
+        yield 'RG-157 — une ligne cochée' => [1, 2, 1];
+        yield 'RG-157 — deux lignes cochées' => [2, 2, 2];
+        yield 'RG-157 — toutes les lignes cochées' => [3, 0, 3];
+    }
+
+    #[TestDox('RG-157 — Nombre de lignes non applicables, avec <total> hors lignes cochées')]
+    #[DataProvider('nonApplicables')]
+    public function testRG157Comptage(int $cochees, int $totalAttendu, int $attendu): void
+    {
+        $lignes = [];
+        for ($i = 0; $i < $cochees; ++$i) {
+            $lignes[] = self::ligne('Cochée '.$i, '10', '1', central: '12', na: true);
+        }
+        for ($i = 0; $i < $totalAttendu; ++$i) {
+            $lignes[] = self::ligne('Retenue '.$i, '10', '1');
+        }
+        $tableau = self::composer($lignes);
+
+        self::assertSame($attendu, $tableau->nonApplicables);
+        self::assertSame($totalAttendu, $tableau->totalRetenues);
+    }
+
+    #[TestDox('RG-157 — Une seule ligne détenue, cochée « N/A » : « 0 / 0 », une ligne non applicable, pas de part de la valeur concernée')]
+    public function testRG157UneSeuleLigneCochee(): void
+    {
+        $tableau = self::composer([self::ligne('A', '10', '1', na: true)]);
+
+        self::assertSame([0, 0, 1, null], [$tableau->avecObjectifCentral, $tableau->totalRetenues, $tableau->nonApplicables, self::part($tableau)]);
     }
 
     #[TestDox('RG-141 — Les lignes soldées n\'apparaissent pas ; RG-154 — messages de page vide')]
