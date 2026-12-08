@@ -41,12 +41,12 @@ Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPEN
 
 ## Avant de rendre la main
 
-Lance `composer quality` et corrige jusqu'à ce qu'il passe. Pour un changement, lance aussi `openspec validate <change> --strict`. Ne déclare jamais « ça passe » sans avoir vu la sortie. Avant de cocher une tâche de test, relis les cas limites de sa RG et vérifie que chacun est couvert.
+Lance `composer quality` et corrige jusqu'à ce qu'il passe. Pour un changement, lance aussi `openspec validate <change> --strict`. Si le changement touche les boîtes de dialogue, `assets/`, `importmap.php` ou une page qui en ouvre une, lance les tests navigateur **ciblés** (`composer test:navigateur -- --filter '<motif>'` : les tests créés ou modifiés, et ceux des pages et contrôleurs Stimulus touchés) ; **jamais la suite complète**, lancée à part (voir « Tests navigateur » dans `CLAUDE.md`). Ne déclare jamais « ça passe » sans avoir vu la sortie. Avant de cocher une tâche de test, relis les cas limites de sa RG et vérifie que chacun est couvert.
 
 ## Rapport final
 
 - Fichiers créés / modifiés ; tâches cochées (`x/y`)
 - Pour chaque retour de `controle.md` traité : identifiant + ce qui a été fait (ou pourquoi non)
-- Résultat de `composer quality` (résumé de la sortie)
+- Résultat de `composer quality` (résumé de la sortie) et, le cas échéant, motif et résultat des tests navigateur ciblés, avec la durée de chaque commande
 - Points de doute
 - ÉCART FONCTIONNEL : questions métier à trancher (ou « Aucun »)

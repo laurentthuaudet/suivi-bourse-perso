@@ -58,7 +58,7 @@ Refs: <change>
 
 1. Développeur en mode « planification » → `tasks.md` (et `design.md` si utile). Montre la liste des tâches en une ligne par groupe, à titre d'information : pas de validation demandée.
 2. Développeur en mode « implémentation ».
-3. **Quality gates, par toi-même** : `composer quality` et `openspec validate <change> --strict`. Échec ⇒ retour en E.2 avec la sortie exacte.
+3. **Quality gates, par toi-même** : `composer quality` et `openspec validate <change> --strict` (les tests navigateur ciblés sont lancés par le développeur et le contrôleur ; jamais la suite complète dans le circuit). Échec ⇒ retour en E.2 avec la sortie exacte.
 
 ## F. Contrôle — `controleur`
 
@@ -102,6 +102,7 @@ Après le merge, mets à jour `suivi.md` (pense-bête à la racine, hors git : n
 - ajoute les remarques non bloquantes du contrôle laissées ouvertes, dans le tableau « Remarques mineures du contrôle » ;
 - note les idées ou besoins remis à plus tard pendant le circuit, et le dossier archivé dans « Pour mémoire » ;
 - coche ce que ce travail a rendu sans objet.
+- incrémente le compteur « Suite navigateur complète » de `suivi.md` (changements mergés depuis la dernière suite complète) ; à 4 ou 5, propose au donneur d'ordre de la lancer (voir « Tests navigateur » dans `CLAUDE.md`).
 
 Garde le style du fichier (phrases courtes, références entre parenthèses) et mets à jour sa date d'état.
 
