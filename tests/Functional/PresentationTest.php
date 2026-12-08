@@ -16,7 +16,7 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class PresentationTest extends TestFonctionnel
 {
-    #[TestDox('RG-65 — Menu « Lignes » / « Portefeuille actuel » / « Imports » sur la liste, le panneau, la page « Portefeuille actuel » et la page « Imports », avec la page en cours signalée (panneau : « Lignes »)')]
+    #[TestDox('RG-65 — Menu « Lignes » / « Portefeuille actuel » / « Objectifs de cours » / « Imports » sur la liste, le panneau, la page « Portefeuille actuel », la page « Objectifs de cours » et la page « Imports », avec la page en cours signalée (panneau : « Lignes »)')]
     #[DataProvider('pages')]
     public function testRG65MenuEtPageEnCours(string $page, ?string $courante): void
     {
@@ -26,9 +26,10 @@ final class PresentationTest extends TestFonctionnel
         $crawler = $this->client->request('GET', $chemin);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['Lignes', 'Portefeuille actuel', 'Imports'], $crawler->filter('header nav a')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Lignes', 'Portefeuille actuel', 'Objectifs de cours', 'Imports'], $crawler->filter('header nav a')->each(static fn (Crawler $a): string => $a->text()));
         self::assertSame('/', $crawler->filter('#menu-lignes')->attr('href'));
         self::assertSame('/portefeuille', $crawler->filter('#menu-portefeuille')->attr('href'));
+        self::assertSame('/objectifs', $crawler->filter('#menu-objectifs')->attr('href'));
         self::assertSame('/imports', $crawler->filter('#menu-imports')->attr('href'));
         self::assertSame(
             null === $courante ? [] : [$courante],
@@ -59,6 +60,7 @@ final class PresentationTest extends TestFonctionnel
         yield 'RG-65 — liste des lignes' => ['/', 'Lignes'];
         yield 'RG-65 — panneau d\'une ligne' => ['/ligne/{ligne}', 'Lignes'];
         yield 'RG-65 — page « Portefeuille actuel »' => ['/portefeuille', 'Portefeuille actuel'];
+        yield 'RG-65 — page « Objectifs de cours »' => ['/objectifs', 'Objectifs de cours'];
         yield 'RG-65 — page « Imports »' => ['/imports', 'Imports'];
         yield 'RG-65 — panneau d\'un import ouvert, ou sa page de secours (RG-139)' => ['/imports/{import}', 'Imports'];
         yield 'RG-65 — page de secours de l\'import : aucune entrée signalée' => ['/import', null];

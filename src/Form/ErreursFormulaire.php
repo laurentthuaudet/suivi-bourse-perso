@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form;
 
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
 
@@ -34,6 +35,41 @@ final class ErreursFormulaire
                 return;
             }
         }
+    }
+
+    /**
+     * Envoi incomplet (champ témoin manquant, RG-146) : traité comme une page expirée, seul son message est affiché.
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $formulaire formulaire racine, après soumission
+     */
+    public static function remplacerParLaPageExpiree(FormInterface $formulaire): void
+    {
+        if (!$formulaire instanceof Form) {
+            return;
+        }
+
+        $formulaire->clearErrors(true);
+        $formulaire->addError(new FormError(PageExpiree::MESSAGE));
+    }
+
+    /**
+     * Le formulaire racine porte l'erreur « page expirée ».
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $formulaire formulaire racine
+     */
+    public static function estPageExpiree(FormInterface $formulaire): bool
+    {
+        foreach ($formulaire->getErrors() as $erreur) {
+            if (PageExpiree::MESSAGE === $erreur->getMessage()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -11,21 +11,18 @@ use App\Entity\Operation;
 use App\Entity\OperationIgnoree;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
+use App\Portefeuille\EcritureOperations;
 use App\Repository\LigneRepository;
 use App\Repository\OperationIgnoreeRepository;
 use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Lock\LockFactory;
 
 /**
  * Import tout ou rien d'un envoi d'un ou plusieurs exports du courtier (D1) : lecture et validation de tous les fichiers,
- * taux de change, tri (RG-54), puis écriture de l'envoi entier dans une seule transaction (RG-52).
+ * taux de change, tri (RG-54), puis écriture de l'envoi entier dans une seule transaction (RG-52), par `EcritureOperations` (RG-153).
  */
 final readonly class ImportOperations
 {
-    /** Verrou partagé avec la suppression d'un import (RG-32). */
-    public const string VERROU = 'import-operations';
-
     public function __construct(
         private LecteurExportCourtier $lecteur,
         private FournisseurTauxChange $tauxChange,
@@ -34,7 +31,7 @@ final readonly class ImportOperations
         private OperationIgnoreeRepository $ignorees,
         private Dedoublonnage $dedoublonnage,
         private EntityManagerInterface $entityManager,
-        private LockFactory $verrous,
+        private EcritureOperations $ecriture,
         private OrdreDeTraitement $ordre,
     ) {
     }
@@ -46,18 +43,10 @@ final readonly class ImportOperations
      */
     public function importer(array $fichiers): ResultatImport
     {
-        $verrou = $this->verrous->createLock(self::VERROU);
-        $verrou->acquire(true);
-
-        try {
-            $ordonnes = $this->ordre->ordonner($this->lire($fichiers));
-
-            return $this->entityManager->wrapInTransaction(
-                fn (): ResultatImport => $this->enregistrer($ordonnes),
-            );
-        } finally {
-            $verrou->release();
-        }
+        return $this->ecriture->executerApres(
+            fn (): array => $this->ordre->ordonner($this->lire($fichiers)),
+            $this->enregistrer(...),
+        );
     }
 
     /**

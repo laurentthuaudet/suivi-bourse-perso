@@ -10,6 +10,7 @@ use App\Form\PageExpiree;
 use App\Import\FichierEnvoye;
 use App\Import\ImportOperations;
 use App\Import\ImportRefuse;
+use App\Portefeuille\EcritureOperations;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\JeuDEssai as Jeu;
@@ -218,7 +219,7 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
         $verrouTenu = [];
         TauxChangeEnMemoire::publier('USD', '2026-03-06', '1.11111111');
         TauxChangeEnMemoire::espionner(static function () use (&$verrouTenu): void {
-            $autre = static::getContainer()->get(LockFactory::class)->createLock(ImportOperations::VERROU);
+            $autre = static::getContainer()->get(LockFactory::class)->createLock(EcritureOperations::VERROU);
             $verrouTenu[] = !$autre->acquire(false);
         });
         $transfert = Classeur::operation('T1', '07/03/2026', 'NVIDIA Corp.', 'NVDA:xnas', Jeu::NVIDIA, 'USD', 'Transfert entrant', 10, '100.00 USD', '-');
@@ -260,7 +261,7 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
 
             private function observer(string $moment): void
             {
-                $this->observations[] = $moment.' : '.($this->facteur->createLock(ImportOperations::VERROU)->acquire(false) ? 'verrou libre' : 'verrou tenu');
+                $this->observations[] = $moment.' : '.($this->facteur->createLock(EcritureOperations::VERROU)->acquire(false) ? 'verrou libre' : 'verrou tenu');
             }
         };
         $this->entityManager()->getEventManager()->addEventListener([Events::prePersist, Events::preUpdate], $ecouteur);

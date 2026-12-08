@@ -56,6 +56,19 @@ final readonly class QuantiteDetenue
         return new self($quantite, $divisionARenseigner);
     }
 
+    /**
+     * RG-10 : une ligne est détenue si sa quantité détenue est strictement positive. Seul endroit qui compare une quantité à zéro.
+     */
+    public static function estStrictementPositive(Number $quantite): bool
+    {
+        return $quantite->compare(0) > 0;
+    }
+
+    public function estDetenue(): bool
+    {
+        return self::estStrictementPositive($this->quantite);
+    }
+
     private static function variation(Operation $operation): Number
     {
         $quantite = Decimal::abs($operation->quantite() ?? new Number(0));

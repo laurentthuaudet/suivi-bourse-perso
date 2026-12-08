@@ -63,6 +63,7 @@ class LigneRepository extends ServiceEntityRepository
 
     /**
      * Supprime, parmi les lignes données, celles qui n'ont aucune opération ; renvoie leur nombre (RG-33).
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      *
      * @param list<int> $ids
      */

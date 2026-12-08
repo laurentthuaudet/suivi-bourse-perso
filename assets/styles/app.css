@@ -56,6 +56,10 @@
     --camembert-10-texte: #fff;
     --camembert-masquee: #8a95a3;
     --camembert-bord: var(--surface);
+
+    /* Fourchette des objectifs de cours (RG-149) : piste, traits d'extrémité, trait central et point du cours distincts du fond et entre eux. */
+    --fourchette-piste: #c3cde0;
+    --fourchette-extremite: #52606d;
 }
 
 /* Thème sombre choisi (RG-91). */
@@ -107,6 +111,8 @@
     --camembert-10: #f0abfc;
     --camembert-10-texte: #0b1220;
     --camembert-masquee: #6b7787;
+    --fourchette-piste: #3a4658;
+    --fourchette-extremite: #a6b3c3;
 }
 
 /* Thème clair choisi (RG-91) : les éléments dessinés par le navigateur suivent le choix, pas l'appareil. */
@@ -162,6 +168,8 @@
         --camembert-10: #f0abfc;
         --camembert-10-texte: #0b1220;
         --camembert-masquee: #6b7787;
+        --fourchette-piste: #3a4658;
+        --fourchette-extremite: #a6b3c3;
     }
 }
 
@@ -1222,4 +1230,127 @@ body > turbo-frame#boite {
     .portefeuille {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* Objectifs de cours (RG-141 à RG-154) : saisie directement dans le tableau, sans boîte de dialogue (RG-41). */
+#objectifs td {
+    vertical-align: middle;
+}
+
+#objectifs th.na,
+#objectifs td.na {
+    text-align: center;
+}
+
+#objectifs td.instrument {
+    min-width: 9rem;
+}
+
+#objectifs td.cours .cours-ancien {
+    margin-top: .1rem;
+}
+
+#objectifs input[type="text"] {
+    width: 7rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+#objectifs input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0;
+    cursor: pointer;
+}
+
+/* Ligne « N/A » : estompée par la couleur discrète (contraste conservé, RG-68), champs en lecture seule. */
+#objectifs tr.non-applicable td:not(.na) {
+    color: var(--discret);
+}
+
+#objectifs tr.non-applicable input[type="text"] {
+    background: var(--fond);
+    color: var(--discret);
+}
+
+.erreur-champ {
+    margin: .25rem 0 0;
+    color: var(--negatif);
+    font-size: .8125rem;
+    font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#objectifs td.nombre .erreur-champ {
+    max-width: 7rem;
+    margin-left: auto;
+}
+
+.actions-formulaire {
+    display: flex;
+    justify-content: flex-end;
+    margin: 1rem 0 0;
+}
+
+/* Fourchette : barre de l'objectif bas à l'objectif haut, trait de l'objectif central, point du cours (plein ; évidé hors de la fourchette). */
+.fourchette {
+    position: relative;
+    width: 12rem;
+    height: 1.5rem;
+    margin-inline: .5rem;
+}
+
+.fourchette-piste {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: .5rem;
+    border-radius: 999px;
+    background: var(--fourchette-piste);
+    transform: translateY(-50%);
+}
+
+.fourchette-piste::before,
+.fourchette-piste::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 1.1rem;
+    background: var(--fourchette-extremite);
+    transform: translateY(-50%);
+}
+
+.fourchette-piste::before {
+    left: 0;
+}
+
+.fourchette-piste::after {
+    right: 0;
+}
+
+.fourchette-central {
+    position: absolute;
+    top: 50%;
+    left: var(--position);
+    width: 3px;
+    height: 1.3rem;
+    background: var(--texte);
+    transform: translate(-50%, -50%);
+}
+
+.fourchette-cours {
+    position: absolute;
+    top: 50%;
+    left: var(--position);
+    width: .9rem;
+    height: .9rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--accent);
+    transform: translate(-50%, -50%);
+}
+
+.fourchette-cours.hors {
+    background: var(--surface);
 }

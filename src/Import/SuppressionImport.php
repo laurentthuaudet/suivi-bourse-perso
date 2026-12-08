@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Import;
 
+use App\Portefeuille\EcritureOperations;
 use App\Repository\ImportRepository;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Lock\LockFactory;
 
 /**
  * Suppression tout ou rien d'un import, de ses opérations et de leurs ratios, des lignes devenues vides (RG-32, RG-33).
- * Sérialisée avec les imports par le même verrou (D3).
+ * Sérialisée avec les imports par le même verrou, par `EcritureOperations`, qui supprime ensuite les objectifs des lignes devenues non détenues (RG-153).
  * Le détail des opérations ignorées de l'import (RG-134) n'est pas supprimé ici : la clé étrangère `ON DELETE CASCADE` de `operation_ignoree`
  * le supprime avec l'import, dans la même transaction.
  */
@@ -25,7 +25,7 @@ final readonly class SuppressionImport
         private OperationRepository $operations,
         private LigneRepository $lignes,
         private EntityManagerInterface $entityManager,
-        private LockFactory $verrous,
+        private EcritureOperations $ecriture,
     ) {
     }
 
@@ -34,14 +34,7 @@ final readonly class SuppressionImport
      */
     public function supprimer(int $idImport): ?ResultatSuppression
     {
-        $verrou = $this->verrous->createLock(ImportOperations::VERROU);
-        $verrou->acquire(true);
-
-        try {
-            return $this->entityManager->wrapInTransaction(fn (): ?ResultatSuppression => $this->retirer($idImport));
-        } finally {
-            $verrou->release();
-        }
+        return $this->ecriture->executer(fn (): ?ResultatSuppression => $this->retirer($idImport));
     }
 
     /**

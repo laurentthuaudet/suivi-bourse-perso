@@ -108,6 +108,7 @@ class Operation
 
     /**
      * Saisit, modifie ou efface (null) le ratio d'une division d'actions (RG-24).
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      */
     public function definirRatio(?Number $ratio): void
     {

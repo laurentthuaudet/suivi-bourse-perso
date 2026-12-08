@@ -90,7 +90,7 @@ final readonly class PeriodesDetention
             $quantite = $quantite->add($quantiteAchetee);
             if (null !== $debut) {
                 $cumul = $cumul->add($achats);
-            } elseif ($quantite->compare(0) > 0) {
+            } elseif (QuantiteDetenue::estStrictementPositive($quantite)) {
                 $debut = $date;
                 $cumul = $achats;
             }
@@ -101,7 +101,7 @@ final readonly class PeriodesDetention
             $quantite = $quantite->sub($quantiteVendue);
             if (null !== $debut) {
                 $cumul = $cumul->sub($ventes);
-                if ($quantite->compare(0) <= 0) {
+                if (!QuantiteDetenue::estStrictementPositive($quantite)) {
                     $periodes[] = new PeriodeDetention($debut, $date);
                     $debut = null;
                 }

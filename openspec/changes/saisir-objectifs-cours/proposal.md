@@ -70,6 +70,7 @@ Le donneur d'ordre se fixe pour chaque action détenue un objectif de cours bas,
 - RG-144 — Un seul objectif saisi (central seul, bas seul, haut seul) : accepté.
 - RG-144 — Champ vidé puis enregistrement : l'objectif est effacé ; les trois champs vidés : la ligne n'a plus d'objectif.
 - RG-144 — Ligne sans cours : objectifs acceptés ; ils seront comparés au cours dès qu'il sera connu.
+- RG-144 — Lecteur d'écran : chaque champ est nommé « Objectif bas : <instrument> », « Objectif central : <instrument> », « Objectif haut : <instrument> » (comme « Exclure : <opération> »).
 - RG-145 — bas = central = haut : accepté ; bas > haut avec central vide : refusé ; central > haut avec bas vide : refusé.
 - RG-145 — Erreur de format et erreur d'ordre sur la même ligne : seule l'erreur de format est affichée (l'ordre n'est vérifié qu'entre valeurs valides).
 - RG-145 — Ordre vérifié même sur une ligne cochée « N/A ».
@@ -85,6 +86,7 @@ Le donneur d'ordre se fixe pour chaque action détenue un objectif de cours bas,
 - RG-146 — Quitter la page sans enregistrer : saisies perdues, sans avertissement.
 - RG-146 — Double clic rapide sur « Enregistrer » : un seul enregistrement effectif, sans erreur.
 - RG-146 — Sans JavaScript : saisie et enregistrement fonctionnent ; la coche « N/A » ne rend pas les champs inactifs avant l'enregistrement.
+- RG-147 — En-tête de colonne « N/A » ; pour un lecteur d'écran, la coche est nommée « Non applicable : <instrument> ».
 - RG-147 — Coche « N/A » sur une ligne sans objectif : acceptée.
 - RG-147 — Ligne cochée « N/A » : champs inactifs et non modifiables à l'affichage ; ses objectifs restent affichés, estompés.
 - RG-147 — Ligne cochée « N/A » : exclue du potentiel moyen pondéré et du total de « Lignes avec un objectif central ».
@@ -106,6 +108,8 @@ Le donneur d'ordre se fixe pour chaque action détenue un objectif de cours bas,
 - RG-149 — Central égal au bas ou au haut : trait sur l'extrémité.
 - RG-149 — Ligne cochée « N/A » : case vide.
 - RG-149 — Lecteur d'écran : la fourchette porte un texte équivalent, « Cours <cours> : objectif bas <bas>, central <central>, haut <haut>. », en omettant les éléments absents.
+- RG-149 — Lecteur d'écran, fourchette sans cours : « Objectif bas 10, central 15, haut 20. » ; sans central : « Cours 19,04 € : objectif bas 10,8, haut 46,8. ».
+- RG-149 — Nombres du texte équivalent écrits comme à l'écran : cours avec sa devise (RG-143), objectifs sans zéro inutile, séparateur de milliers espace normale comme partout dans l'application (« 1 234,5 »).
 - RG-149 — Thèmes clair et sombre (RG-68) : barre, trait et point distincts du fond et entre eux.
 - RG-150 — Exemple : LVMH 1 400,00 € à +10,00 %, NVIDIA Corp. 600,00 € à -20,00 % : « +1,00 % ».
 - RG-150 — Une seule ligne retenue : son écart.
@@ -183,3 +187,5 @@ Aucune.
 - 08/12/2026 — Révision après `design.md` : objectifs d'une action cotée à Londres en livres, comme le cours affiché ; « 10,12340 » accepté (zéros finaux non comptés) ; arrondi de la moitié en s'éloignant de zéro pour l'écart et le potentiel, comme RG-85 (analyste, niveau 2).
 - 08/12/2026 — Verrou des imports pris aussi par l'exclusion, la réintégration et le ratio (`design.md`, D5) : aucun comportement décrit ne change, seulement une attente possible pendant un import (analyste).
 - 08/12/2026 — Proposition validée (« Je valide »), aucun choix par défaut refusé (donneur d'ordre).
+- 08/12/2026 — Écarts signalés par le développeur, wording et accessibilité (analyste, niveau 3) : en-tête « N/A », coche nommée « Non applicable : <instrument> », texte de la fourchette sans cours « Objectif bas 10, central 15, haut 20. » et séparateur de milliers espace normale, gardés ; champs nommés « Objectif bas : <instrument> » (deux-points au lieu de la virgule, comme « Exclure : <opération> »).
+- 08/12/2026 — RG-145 : avec une erreur de format sur un champ d'une ligne, l'ordre n'est pas contrôlé sur cette ligne, seule l'erreur de format s'affiche ; interprétation du développeur confirmée, déjà au cas limite (analyste, niveau 2).
