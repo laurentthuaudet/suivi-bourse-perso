@@ -110,7 +110,7 @@ final class PanneauLigneTest extends NavigateurTestCase
         self::assertSame('fermer-panneau', $this->elementActif());
         for ($i = 0; $i < 8; ++$i) {
             $this->navigateur->getKeyboard()->pressKey(WebDriverKeys::TAB);
-            self::assertTrue((bool) $this->script('return document.activeElement.closest("#page-liste, header.entete") === null'), 'Tab ne rejoint pas la liste ni le menu (appui '.($i + 1).').');
+            self::assertTrue((bool) $this->script('return document.activeElement.closest("#page-liste, #menu-lateral") === null'), 'Tab ne rejoint pas la liste ni le menu (appui '.($i + 1).').');
         }
         self::assertSame('panneau-titre', $this->script('return document.querySelector("dialog.panneau").getAttribute("aria-labelledby")'));
         self::assertSame('Sanofi', $this->script('return document.getElementById("panneau-titre").textContent.trim()'));

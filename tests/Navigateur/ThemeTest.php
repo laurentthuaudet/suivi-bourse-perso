@@ -170,10 +170,11 @@ final class ThemeTest extends NavigateurTestCase
         $this->cdp('Emulation.setDeviceMetricsOverride', ['width' => 360, 'height' => 800, 'deviceScaleFactor' => 1, 'mobile' => false]);
         $this->navigateur->request('GET', $page);
         $this->attendreChamp();
+        $this->ouvrirLeMenu();
 
         self::assertFalse($this->script('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
         $dedans = $this->script(<<<'JS'
-            return ['.marque', 'header nav', '.theme select', '.theme label'].every((s) => {
+            return ['.marque', '#menu-lateral nav', '.theme select', '.theme label'].every((s) => {
                 const r = document.querySelector(s).getBoundingClientRect();
                 return r.left >= 0 && r.right <= window.innerWidth;
             });

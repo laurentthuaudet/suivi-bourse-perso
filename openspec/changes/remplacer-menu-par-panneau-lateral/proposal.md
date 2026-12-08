@@ -72,6 +72,7 @@ Aucune.
 - RG-163 — 360 pixels de large : menu ouvert sans défilement horizontal, ni de la page ni du menu (RG-67).
 - RG-163 — Clic sur un lien, y compris celui de la page en cours : le menu se ferme et la page demandée s'affiche menu fermé.
 - RG-163 — Clic en dehors du menu : ferme le menu sans agir sur ce qui est sous le clic (aucun panneau ouvert, aucun tri, aucun lien suivi).
+- RG-163 — Clic dans le menu, sur sa partie vide ou sur « Portefeuille » : le menu reste ouvert ; seul un clic sur la page estompée, à droite du menu, compte comme un clic en dehors.
 - RG-163 — Changement de thème menu ouvert : le menu reste ouvert, la page derrière change de thème.
 - RG-163 — Menu ouvert : la page derrière ne défile pas à la molette ou au doigt ; elle garde sa position à la fermeture.
 - RG-163 — Menu ouvert : la touche Tab reste dans le menu et son bouton.
@@ -102,6 +103,7 @@ Aucune.
 
 - RG-161 — Bouton à trois traits horizontaux, sans texte visible, nommé « Afficher le menu » ou « Masquer le menu » (nom aussi affiché au survol).
 - RG-161 — Menu ouvert : bouton en tête du menu, à côté de « Portefeuille » ; menu fermé : bouton en haut à gauche de la page, avant son contenu, et il défile avec elle.
+- RG-161 — Fenêtre large, menu ouvert : l'emplacement du bouton en haut de la page reste réservé (bande vide d'environ 52 pixels), pour que le contenu ne monte ni ne descende à l'ouverture ou à la fermeture.
 - RG-161 — Animation : le menu glisse depuis la gauche en 200 millisecondes ; sur fenêtre large, la page se resserre ou s'élargit en même temps.
 - RG-161 — Scripts désactivés : menu toujours affiché, sans bouton, plutôt qu'un bouton sans effet.
 - RG-162 — Seuil fenêtre large / fenêtre étroite : 1024 pixels de large.
@@ -120,3 +122,5 @@ Aucune.
 
 - 08/12/2026 — Nouveau panneau nommé « menu latéral » pour ne pas le confondre avec le panneau d'une ligne ou d'un import (analyste).
 - 08/12/2026 — Proposition validée telle quelle, choix par défaut compris (donneur d'ordre).
+- 08/12/2026 — RG-163, scénario « Clic en dehors du menu » : le clic se fait sur la page estompée à droite du menu, à la hauteur de la ligne Sanofi (à 360 pixels, le menu recouvre le nom) (analyste, écart remonté par le développeur).
+- 08/12/2026 — RG-161 : sur fenêtre large, menu ouvert, l'emplacement du bouton en haut de la page reste réservé, pour éviter un saut vertical du contenu (analyste).

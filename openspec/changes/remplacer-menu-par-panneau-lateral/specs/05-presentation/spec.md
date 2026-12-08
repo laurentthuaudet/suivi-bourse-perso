@@ -18,7 +18,7 @@ Sur une fenêtre d'au moins 1024 pixels de large, le menu latéral ouvert SHALL 
 Sur une fenêtre de moins de 1024 pixels de large, chaque page SHALL s'afficher menu latéral fermé. Ouvert, le menu s'affiche par-dessus la page estompée, inutilisable ; un clic sur un lien, la touche Échap, un clic en dehors du menu ou le bouton du menu le ferment, et un clic en dehors n'agit pas sur la page.
 
 #### Scenario: Clic en dehors du menu
-- **WHEN** la fenêtre fait 360 pixels de large, le menu latéral est ouvert par-dessus la liste des lignes et l'utilisateur clique à l'endroit du nom « Sanofi »
+- **WHEN** la fenêtre fait 360 pixels de large, le menu latéral est ouvert par-dessus la liste des lignes et l'utilisateur clique sur la page estompée, à droite du menu, à la hauteur de la ligne Sanofi
 - **THEN** le menu se ferme et le panneau de la ligne Sanofi ne s'ouvre pas
 
 ### Requirement: RG-164 État du menu latéral retenu

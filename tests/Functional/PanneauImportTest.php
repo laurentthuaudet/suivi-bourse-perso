@@ -560,7 +560,7 @@ final class PanneauImportTest extends TestFonctionnel
         self::assertSame(['Opérations importées', 'Opérations ignorées'], $secours->filter('h3')->each(static fn (Crawler $h): string => $h->text()));
         self::assertCount(9, $secours->filter('#ignorees tr.element'));
         self::assertSame('/imports', $secours->filter('a.fermer')->attr('href'));
-        self::assertSame(['Imports'], $page->filter('header nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Imports'], $page->filter('#menu-lateral nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
         $css = file_get_contents(\dirname(__DIR__, 2).'/assets/styles/app.css');
         self::assertIsString($css);
         self::assertStringContainsString('body:has(dialog.panneau[data-secours]) .page-sous-panneau', $css);

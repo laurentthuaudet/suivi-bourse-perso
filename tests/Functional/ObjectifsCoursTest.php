@@ -1066,8 +1066,8 @@ final class ObjectifsCoursTest extends TestObjectifs
         $page = $this->client->click($portefeuille->filter('#menu-objectifs')->link());
 
         self::assertSame('/objectifs', $this->client->getRequest()->getPathInfo());
-        self::assertSame(['Lignes', 'Portefeuille actuel', 'Objectifs de cours', 'Imports'], $page->filter('header nav a')->each(static fn (Crawler $a): string => $a->text()));
-        self::assertSame(['Objectifs de cours'], $page->filter('header nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Lignes', 'Portefeuille actuel', 'Objectifs de cours', 'Imports'], $page->filter('#menu-lateral nav a')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Objectifs de cours'], $page->filter('#menu-lateral nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
     }
 
     #[TestDox('RG-41 — Objectifs de cours saisis directement dans le tableau : champs modifiables, aucun lien ni bouton qui ouvre une boîte de dialogue (CA : Objectifs de cours saisis dans le tableau)')]

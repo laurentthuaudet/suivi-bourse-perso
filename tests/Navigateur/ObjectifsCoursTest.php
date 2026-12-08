@@ -114,7 +114,8 @@ final class ObjectifsCoursTest extends NavigateurTestCase
         self::assertSame(9, $this->script('return document.querySelectorAll("#objectifs thead th").length'));
         $this->script('const cadre = document.querySelector(".tableau-defilant"); cadre.scrollLeft = cadre.scrollWidth');
         self::assertTrue($this->vrai('const colonne = document.querySelector("#objectifs thead th:last-child").getBoundingClientRect(); const cadre = document.querySelector(".tableau-defilant").getBoundingClientRect(); return colonne.right <= cadre.right + 1'), 'La dernière colonne est accessible.');
-        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("header nav a")]; return liens.length === 4 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les quatre liens du menu restent accessibles.');
+        $this->ouvrirLeMenu();
+        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("#menu-lateral nav a")]; return liens.length === 4 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les quatre liens du menu restent accessibles.');
     }
 
     #[TestDox('RG-149 / RG-155 — Fourchette dessinée : repères bas, central et haut, point plein du cours dans la barre (maquette) ; cours au-dessus ou sous la fourchette : point hors de la barre, au bord, relié par un trait visible')]
@@ -185,6 +186,9 @@ final class ObjectifsCoursTest extends NavigateurTestCase
             const classe = (element) => { const [x, y] = centre(element); return document.elementFromPoint(x, y)?.className; };
             const egal = document.querySelector('tr[data-isin="FR0000120628"]');
             const dessus = document.querySelector('tr[data-isin="US67066G1040"]');
+            egal.scrollIntoView({block: 'center'});
+            const cadre = document.querySelector('.tableau-defilant');
+            cadre.scrollLeft = cadre.scrollWidth;
             const piste = dessus.querySelector('.fourchette-piste').getBoundingClientRect();
             const trait = dessus.querySelector('.fourchette-trait').getBoundingClientRect();
             return {

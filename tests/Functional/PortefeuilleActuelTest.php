@@ -32,7 +32,7 @@ final class PortefeuilleActuelTest extends TestFonctionnel
         self::assertSame('/portefeuille', $this->client->getRequest()->getPathInfo());
         self::assertSame('Portefeuille actuel', $crawler->filter('title')->text());
         self::assertSame('Portefeuille actuel', $crawler->filter('h1')->text());
-        self::assertSame(['Portefeuille actuel'], $crawler->filter('header nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Portefeuille actuel'], $crawler->filter('#menu-lateral nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()));
         self::assertSame('no-cache', $crawler->filter('meta[name="turbo-cache-control"]')->attr('content'));
     }
 
