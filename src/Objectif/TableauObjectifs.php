@@ -12,7 +12,7 @@ use App\Twig\FormatExtension;
 use BcMath\Number;
 
 /**
- * Page « Objectifs de cours » : lignes détenues dans l'ordre RG-142, écart (RG-148), fourchette (RG-149) et chiffres clés (RG-150, RG-151),
+ * Page « Objectifs de cours » : lignes détenues dans l'ordre RG-142, écart (RG-148), fourchette (RG-149) et chiffres clés (RG-150, RG-151, RG-156, RG-157),
  * calculés sur les objectifs et coches enregistrés (RG-152).
  */
 final readonly class TableauObjectifs
@@ -29,6 +29,8 @@ final readonly class TableauObjectifs
         public ?Number $potentielMoyen,
         public int $avecObjectifCentral,
         public int $totalRetenues,
+        public ?Number $partValeurConcernee,
+        public int $nonApplicables,
         public ?\DateTimeImmutable $dateDerniersCours,
     ) {
     }
@@ -76,6 +78,8 @@ final readonly class TableauObjectifs
             self::potentiel($retenues),
             \count(array_filter($retenues, static fn (LigneObjectifs $l): bool => null !== $l->central)),
             \count($retenues),
+            self::partValeurConcernee($retenues),
+            \count($affichees) - \count($retenues),
             $dateDerniersCours,
         );
     }
@@ -110,6 +114,27 @@ final readonly class TableauObjectifs
         }
 
         return 0 === $poids ? null : $somme->div($poids, EcartObjectif::DECIMALES_POTENTIEL)->round(2, \RoundingMode::HalfAwayFromZero);
+    }
+
+    /**
+     * RG-156 : valeur actuelle au centime des lignes avec un objectif central, en pourcentage de celle de toutes les lignes retenues,
+     * arrondi à 2 décimales ; une ligne sans valeur actuelle ne pèse rien ; `null` si le total est nul.
+     *
+     * @param list<LigneObjectifs> $retenues lignes non « N/A »
+     */
+    private static function partValeurConcernee(array $retenues): ?Number
+    {
+        $total = 0;
+        $concernee = 0;
+        foreach ($retenues as $ligne) {
+            $centimes = OrdreParValeur::centimes($ligne->performance->valeurActuelle);
+            $total += $centimes;
+            if (null !== $ligne->central) {
+                $concernee += $centimes;
+            }
+        }
+
+        return 0 === $total ? null : new Number($concernee)->mul(100)->div($total, 10)->round(2, \RoundingMode::HalfAwayFromZero);
     }
 
     private static function coursAffiche(Number $cours, ?string $devise): string

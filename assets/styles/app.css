@@ -1293,7 +1293,10 @@ body > turbo-frame#boite {
     margin: 1rem 0 0;
 }
 
-/* Fourchette : barre de l'objectif bas à l'objectif haut, trait de l'objectif central, point du cours (plein ; évidé hors de la fourchette). */
+/*
+ * Fourchette : barre de l'objectif bas à l'objectif haut (elle déborde un peu des repères), repères bas et haut fins, repère central plus épais
+ * et plus haut, point plein du cours, relié à la barre par un trait fin quand il est hors de la fourchette (RG-149, RG-155).
+ */
 .fourchette {
     position: relative;
     width: 12rem;
@@ -1303,30 +1306,33 @@ body > turbo-frame#boite {
 
 .fourchette-piste {
     position: absolute;
-    inset: 50% 0 auto;
+    top: 50%;
+    left: calc(var(--debut) - .3rem);
+    right: calc(100% - var(--fin) - .3rem);
     height: .5rem;
     border-radius: 999px;
     background: var(--fourchette-piste);
     transform: translateY(-50%);
 }
 
-.fourchette-piste::before,
-.fourchette-piste::after {
-    content: "";
+.fourchette-trait {
     position: absolute;
     top: 50%;
+    left: var(--de);
+    width: calc(var(--a) - var(--de));
+    height: 0;
+    border-top: 1px solid var(--fourchette-extremite);
+}
+
+.fourchette-bas,
+.fourchette-haut {
+    position: absolute;
+    top: 50%;
+    left: var(--position);
     width: 2px;
     height: 1.1rem;
     background: var(--fourchette-extremite);
-    transform: translateY(-50%);
-}
-
-.fourchette-piste::before {
-    left: 0;
-}
-
-.fourchette-piste::after {
-    right: 0;
+    transform: translate(-50%, -50%);
 }
 
 .fourchette-central {
@@ -1334,7 +1340,7 @@ body > turbo-frame#boite {
     top: 50%;
     left: var(--position);
     width: 3px;
-    height: 1.3rem;
+    height: 1.4rem;
     background: var(--texte);
     transform: translate(-50%, -50%);
 }
@@ -1343,14 +1349,9 @@ body > turbo-frame#boite {
     position: absolute;
     top: 50%;
     left: var(--position);
-    width: .9rem;
-    height: .9rem;
-    border: 2px solid var(--accent);
+    width: .8rem;
+    height: .8rem;
     border-radius: 50%;
     background: var(--accent);
     transform: translate(-50%, -50%);
-}
-
-.fourchette-cours.hors {
-    background: var(--surface);
 }

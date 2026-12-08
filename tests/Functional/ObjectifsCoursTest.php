@@ -467,7 +467,7 @@ final class ObjectifsCoursTest extends TestObjectifs
         self::assertSame('40', self::champ($apres, self::LVMH, 'central'));
         self::assertSame('+48,63 %', self::cellule($apres, self::LVMH, 'ecart'));
         self::assertSame(self::chiffre($avant, 'chiffre-potentiel'), self::chiffre($apres, 'chiffre-potentiel'));
-        self::assertSame('1 sur 2', self::chiffre($apres, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('1 / 2', self::chiffre($apres, 'chiffre-lignes-avec-objectif'));
         self::assertSame($avant->filter('tr[data-isin="'.self::LVMH.'"] .fourchette')->html(), $apres->filter('tr[data-isin="'.self::LVMH.'"] .fourchette')->html());
     }
 
@@ -706,14 +706,14 @@ final class ObjectifsCoursTest extends TestObjectifs
         $this->objectifs($ligne, null, '200', null);
 
         $cochee = $this->enregistrerLaSaisie([self::NVIDIA => ['na' => true]]);
-        self::assertSame('0 sur 0', self::chiffre($cochee, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('0 / 0', self::chiffre($cochee, 'chiffre-lignes-avec-objectif'));
         self::assertSame('—', self::chiffre($cochee, 'chiffre-potentiel'));
         self::assertSame('200', self::champ($cochee, self::NVIDIA, 'central'));
 
         $decochee = $this->enregistrerLaSaisie([self::NVIDIA => ['na' => false]]);
 
         self::assertSame('200', self::champ($decochee, self::NVIDIA, 'central'));
-        self::assertSame('1 sur 1', self::chiffre($decochee, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('1 / 1', self::chiffre($decochee, 'chiffre-lignes-avec-objectif'));
         self::assertSame('+100,00 %', self::chiffre($decochee, 'chiffre-potentiel'));
         self::assertCount(3, $decochee->filter('tr[data-isin="'.self::NVIDIA.'"] input[type="text"]:not([readonly])'));
     }
@@ -781,17 +781,20 @@ final class ObjectifsCoursTest extends TestObjectifs
 
     // RG-149 — Fourchette
 
-    #[TestDox('RG-149 — Fourchette de la maquette : barre, trait central vers 49 % et point du cours vers 23 % (CA : Fourchette de la maquette)')]
+    #[TestDox('RG-149 — Fourchette de la maquette : barre, trois repères, central vers 49 % et point plein du cours vers 23 %, sans trait (CA : Fourchette de la maquette)')]
     public function testRG149Maquette(): void
     {
         $this->objectifs($this->detenue('LVMH', self::LVMH, '19.04'), '10.8', '28.3', '46.8');
 
         $fourchette = $this->ouvrir()->filter('tr[data-isin="'.self::LVMH.'"] .fourchette');
 
-        self::assertCount(1, $fourchette->filter('.fourchette-piste'));
+        self::assertSame('--debut: 0%; --fin: 100%', $fourchette->filter('.fourchette-piste')->attr('style'));
+        self::assertSame('--position: 0%', $fourchette->filter('.fourchette-bas')->attr('style'));
         self::assertSame('--position: 48.6%', $fourchette->filter('.fourchette-central')->attr('style'));
+        self::assertSame('--position: 100%', $fourchette->filter('.fourchette-haut')->attr('style'));
         self::assertSame('--position: 22.9%', $fourchette->filter('.fourchette-cours')->attr('style'));
-        self::assertStringNotContainsString('hors', (string) $fourchette->filter('.fourchette-cours')->attr('class'));
+        self::assertCount(0, $fourchette->filter('.fourchette-trait'));
+        self::assertSame('fourchette-cours', $fourchette->filter('.fourchette-cours')->attr('class'), 'Point d\'une seule couleur, sans variante selon la position.');
         self::assertSame('img', $fourchette->attr('role'));
         self::assertSame('Cours 19,04 € : objectif bas 10,8, central 28,3, haut 46,8.', $fourchette->attr('aria-label'));
     }
@@ -806,23 +809,7 @@ final class ObjectifsCoursTest extends TestObjectifs
         self::assertSame('Cours 1 234,57 € : objectif bas 1 000, central 1 500, haut 2 000.', $fourchette->attr('aria-label'));
     }
 
-    #[TestDox('RG-149 — Cours au-dessus de l\'objectif haut : point évidé à l\'extrémité droite ; sous le bas : à gauche (CA : Cours au-dessus de l\'objectif haut)')]
-    public function testRG149HorsFourchette(): void
-    {
-        $this->objectifs($this->detenue('LVMH', self::LVMH, '50'), '10.8', '28.3', '46.8');
-        $this->objectifs($this->detenue('NVIDIA Corp.', self::NVIDIA, '5'), '10.8', '28.3', '46.8');
-
-        $page = $this->ouvrir();
-
-        $droite = $page->filter('tr[data-isin="'.self::LVMH.'"] .fourchette-cours');
-        self::assertSame('--position: 100%', $droite->attr('style'));
-        self::assertStringContainsString('hors', (string) $droite->attr('class'));
-        $gauche = $page->filter('tr[data-isin="'.self::NVIDIA.'"] .fourchette-cours');
-        self::assertSame('--position: 0%', $gauche->attr('style'));
-        self::assertStringContainsString('hors', (string) $gauche->attr('class'));
-    }
-
-    #[TestDox('RG-149 — Bas et haut sans central : point sans trait ; sans cours : trait sans point ; bas ou haut absent, bas = haut, ligne « N/A » : case vide')]
+    #[TestDox('RG-149 — Bas et haut sans central : point sans repère central ; sans cours : repères sans point ; bas ou haut absent, bas = haut, ligne « N/A » : case vide')]
     public function testRG149ElementsPresents(): void
     {
         $this->objectifs($this->detenue('Sans central', self::LVMH, '15'), '10', null, '20');
@@ -835,14 +822,67 @@ final class ObjectifsCoursTest extends TestObjectifs
 
         $sansCentral = $page->filter('tr[data-isin="'.self::LVMH.'"] .fourchette');
         self::assertCount(0, $sansCentral->filter('.fourchette-central'));
+        self::assertCount(1, $sansCentral->filter('.fourchette-bas'));
+        self::assertCount(1, $sansCentral->filter('.fourchette-haut'));
         self::assertCount(1, $sansCentral->filter('.fourchette-cours'));
         $sansCours = $page->filter('tr[data-isin="'.self::NVIDIA.'"] .fourchette');
         self::assertCount(1, $sansCours->filter('.fourchette-central'));
         self::assertCount(0, $sansCours->filter('.fourchette-cours'));
+        self::assertCount(0, $sansCours->filter('.fourchette-trait'));
         self::assertSame('Objectif bas 10, central 15, haut 20.', $sansCours->attr('aria-label'));
         foreach ([self::AIR_LIQUIDE, 'FR0000000001', 'FR0000000002'] as $isin) {
             self::assertCount(0, $page->filter('tr[data-isin="'.$isin.'"] .fourchette'), $isin);
         }
+    }
+
+    // RG-155 — Cours hors de la fourchette
+
+    /**
+     * @return iterable<string, array{string, string, string, string, string, string}>
+     */
+    public static function coursHorsFourchette(): iterable
+    {
+        yield 'RG-155 — cours 5,00 € : point au bord gauche, relié à la barre (CA : Cours sous l\'objectif bas)' => ['5', '--debut: 13.9%; --fin: 100%', '--position: 0%', '--de: 0%; --a: 13.9%', '--position: 55.7%', 'Cours 5,00 €, sous l\'objectif bas : objectif bas 10,8, central 28,3, haut 46,8.'];
+        yield 'RG-155 — cours 50,00 € : point au bord droit, relié à la barre (CA : Cours au-dessus de l\'objectif haut)' => ['50', '--debut: 0%; --fin: 91.8%', '--position: 100%', '--de: 91.8%; --a: 100%', '--position: 44.6%', 'Cours 50,00 €, au-dessus de l\'objectif haut : objectif bas 10,8, central 28,3, haut 46,8.'];
+        yield 'RG-155 — cours 200,00 € : barre sur la moitié gauche, point au bord droit (CA : Cours très au-dessus de l\'objectif haut)' => ['200', '--debut: 0%; --fin: 50%', '--position: 100%', '--de: 50%; --a: 100%', '--position: 24.3%', 'Cours 200,00 €, au-dessus de l\'objectif haut : objectif bas 10,8, central 28,3, haut 46,8.'];
+    }
+
+    #[TestDox('RG-155 — Cours hors de la fourchette : barre raccourcie, point plein hors de la barre, trait fin, texte équivalent')]
+    #[DataProvider('coursHorsFourchette')]
+    public function testRG155HorsFourchette(string $cours, string $piste, string $point, string $trait, string $central, string $libelle): void
+    {
+        $this->objectifs($this->detenue('LVMH', self::LVMH, $cours), '10.8', '28.3', '46.8');
+
+        $fourchette = $this->ouvrir()->filter('tr[data-isin="'.self::LVMH.'"] .fourchette');
+
+        self::assertSame($piste, $fourchette->filter('.fourchette-piste')->attr('style'));
+        self::assertSame($point, $fourchette->filter('.fourchette-cours')->attr('style'));
+        self::assertSame($trait, $fourchette->filter('.fourchette-trait')->attr('style'));
+        self::assertSame($central, $fourchette->filter('.fourchette-central')->attr('style'));
+        self::assertSame('fourchette-cours', $fourchette->filter('.fourchette-cours')->attr('class'), 'Point d\'une seule couleur, ni vert ni rouge.');
+        self::assertSame($libelle, $fourchette->attr('aria-label'));
+    }
+
+    #[TestDox('RG-155 — Cours égal à l\'objectif bas ou haut : dans la fourchette, pas de trait, texte équivalent sans « sous » ni « au-dessus » ; cours hors fourchette sans central : point et trait, repères bas et haut seulement')]
+    public function testRG155EgalitesEtSansCentral(): void
+    {
+        $this->objectifs($this->detenue('Égal au bas', self::LVMH, '10.8'), '10.8', '28.3', '46.8');
+        $this->objectifs($this->detenue('Égal au haut', self::NVIDIA, '46.8'), '10.8', '28.3', '46.8');
+        $this->objectifs($this->detenue('Hors, sans central', self::AIR_LIQUIDE, '5'), '10', null, '20');
+
+        $page = $this->ouvrir();
+
+        foreach ([self::LVMH, self::NVIDIA] as $isin) {
+            $fourchette = $page->filter('tr[data-isin="'.$isin.'"] .fourchette');
+            self::assertCount(0, $fourchette->filter('.fourchette-trait'), $isin);
+            self::assertStringNotContainsString('sous', (string) $fourchette->attr('aria-label'));
+            self::assertStringNotContainsString('au-dessus', (string) $fourchette->attr('aria-label'));
+        }
+        $horsSansCentral = $page->filter('tr[data-isin="'.self::AIR_LIQUIDE.'"] .fourchette');
+        self::assertCount(1, $horsSansCentral->filter('.fourchette-trait'));
+        self::assertCount(1, $horsSansCentral->filter('.fourchette-cours'));
+        self::assertCount(0, $horsSansCentral->filter('.fourchette-central'));
+        self::assertSame('Cours 5,00 €, sous l\'objectif bas : objectif bas 10, haut 20.', $horsSansCentral->attr('aria-label'));
     }
 
     // RG-150 à RG-152 — Chiffres clés
@@ -861,22 +901,104 @@ final class ObjectifsCoursTest extends TestObjectifs
         );
         self::assertSame('+1,00 %', self::chiffre($page, 'chiffre-potentiel'));
         self::assertSame('positif', $page->filter('#chiffre-potentiel dd')->attr('class'));
-        self::assertSame('2 sur 2', self::chiffre($page, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('2 / 2', self::chiffre($page, 'chiffre-lignes-avec-objectif'));
         $html = $page->filter('#page-objectifs')->html();
         self::assertLessThan((int) strpos($html, 'id="objectifs"'), (int) strpos($html, 'id="chiffres-cles"'));
     }
 
-    #[TestDox('RG-151 — Trois lignes dont une « N/A » : « 1 sur 2 » (CA : Une ligne non applicable)')]
+    #[TestDox('RG-151 — Trois lignes dont une « N/A » : « 1 / 2 » (CA : Une ligne non applicable)')]
     public function testRG151UneLigneNonApplicable(): void
     {
         $this->objectifs($this->detenue('LVMH', self::LVMH, '700'), null, '770', null);
         $this->detenue('NVIDIA Corp.', self::NVIDIA, '60');
         $this->objectifs($this->detenue('Air Liquide', self::AIR_LIQUIDE, '100'), null, '120', null, true);
 
-        self::assertSame('1 sur 2', self::chiffre($this->ouvrir(), 'chiffre-lignes-avec-objectif'));
+        self::assertSame('1 / 2', self::chiffre($this->ouvrir(), 'chiffre-lignes-avec-objectif'));
     }
 
-    #[TestDox('RG-150 / RG-151 — Aucun objectif : « — » et « 0 sur <total> » ; toutes les lignes « N/A » : « — » et « 0 sur 0 »')]
+    #[TestDox('RG-156 / RG-157 — LVMH 1 400,00 € avec central, NVIDIA Corp. 600,00 € sans, Air Liquide 5 000,00 € « N/A » : « 1 / 2 » et dessous « 70,00 % de la valeur concernée · 1 ligne non applicable » (CA : Une ligne sans objectif central et une ligne non applicable)')]
+    public function testRG156RG157Exemple(): void
+    {
+        $this->objectifs($this->detenue('LVMH', self::LVMH, '700', quantite: '2'), null, '770', null);
+        $this->detenue('NVIDIA Corp.', self::NVIDIA, '60', quantite: '10');
+        $this->objectifs($this->detenue('Air Liquide', self::AIR_LIQUIDE, '100', quantite: '50'), null, '120', null, true);
+
+        $page = $this->ouvrir();
+
+        self::assertSame('1 / 2', self::chiffre($page, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('70,00 % de la valeur concernée · 1 ligne non applicable', self::sousLigne($page));
+    }
+
+    #[TestDox('RG-156 / RG-157 — Quinze lignes dont deux « N/A », douze des treize autres avec un objectif central (88,94 % de la valeur) : « 12 / 13 » et « 88,94 % de la valeur concernée · 2 lignes non applicables » (CA : Chiffre clé de la maquette)')]
+    public function testRG157ChiffreCleDeLaMaquette(): void
+    {
+        for ($i = 1; $i <= 15; ++$i) {
+            $isin = 'FR'.str_pad((string) $i, 10, '0', \STR_PAD_LEFT);
+            // Valeurs actuelles : onze lignes à 700 €, une à 1 194 € (central : 8 894 €), une à 1 106 € sans central, deux « N/A » à 500 €.
+            $cours = match (true) {
+                $i <= 11 => '700',
+                12 === $i => '1194',
+                13 === $i => '1106',
+                default => '500',
+            };
+            $ligne = $this->detenue('Ligne '.$i, $isin, $cours, symbole: null);
+            if ($i <= 12) {
+                $this->objectifs($ligne, null, '2000', null);
+            } elseif ($i >= 14) {
+                $this->objectifs($ligne, null, '2000', null, true);
+            }
+        }
+
+        $page = $this->ouvrir();
+
+        self::assertSame('12 / 13', self::chiffre($page, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('88,94 % de la valeur concernée · 2 lignes non applicables', self::sousLigne($page));
+    }
+
+    #[TestDox('RG-157 — Aucune ligne cochée : part seule, sans « · » ; deux lignes cochées : pluriel ; toutes cochées : « 0 / 0 » et « 2 lignes non applicables » seul')]
+    public function testRG157MentionsSelonLesLignesCochees(): void
+    {
+        $this->objectifs($this->detenue('LVMH', self::LVMH, '100'), null, '110', null);
+        $this->detenue('NVIDIA Corp.', self::NVIDIA, '100');
+
+        self::assertSame('50,00 % de la valeur concernée', self::sousLigne($this->ouvrir()));
+
+        $this->enregistrerLaSaisie([self::NVIDIA => ['na' => true]]);
+        self::assertSame('100,00 % de la valeur concernée · 1 ligne non applicable', self::sousLigne($this->ouvrir()));
+
+        $this->enregistrerLaSaisie([self::LVMH => ['na' => true]]);
+        $toutes = $this->ouvrir();
+        self::assertSame('0 / 0', self::chiffre($toutes, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('2 lignes non applicables', self::sousLigne($toutes));
+    }
+
+    #[TestDox('RG-156 / RG-157 — Ni part de la valeur concernée (aucune valeur actuelle) ni ligne cochée : pas de seconde ligne')]
+    public function testRG156RG157SansSecondeLigne(): void
+    {
+        $this->detenue('LVMH', self::LVMH);
+
+        $page = $this->ouvrir();
+
+        self::assertSame('0 / 1', self::chiffre($page, 'chiffre-lignes-avec-objectif'));
+        self::assertCount(0, $page->filter('#chiffre-lignes-avec-objectif dd.sous-ligne'));
+    }
+
+    #[TestDox('RG-152 / RG-157 — Après un refus, part de la valeur concernée et lignes non applicables restent ceux des coches enregistrées, pas de la saisie (CA : Ligne cochée « N/A » mais non enregistrée)')]
+    public function testRG152RG157ChiffresInchangesApresUnRefus(): void
+    {
+        $this->objectifs($this->detenue('LVMH', self::LVMH, '100'), null, '110', null);
+        $this->detenue('NVIDIA Corp.', self::NVIDIA, '100');
+        $avant = self::sousLigne($this->ouvrir());
+
+        $apres = $this->enregistrerLaSaisie([self::NVIDIA => ['na' => true, 'haut' => 'abc']]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('50,00 % de la valeur concernée', $avant);
+        self::assertSame($avant, self::sousLigne($apres));
+        self::assertSame('1 / 2', self::chiffre($apres, 'chiffre-lignes-avec-objectif'));
+    }
+
+    #[TestDox('RG-150 / RG-151 — Aucun objectif : « — » et « 0 / <total> » ; toutes les lignes « N/A » : « — » et « 0 / 0 »')]
     public function testRG150RG151SansObjectifEtToutesNonApplicables(): void
     {
         $ligne = $this->detenue('LVMH', self::LVMH, '700');
@@ -884,13 +1006,18 @@ final class ObjectifsCoursTest extends TestObjectifs
 
         $sans = $this->ouvrir();
         self::assertSame('—', self::chiffre($sans, 'chiffre-potentiel'));
-        self::assertSame('0 sur 2', self::chiffre($sans, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('0 / 2', self::chiffre($sans, 'chiffre-lignes-avec-objectif'));
 
         $this->objectifs($ligne, null, '770', null, true);
         $this->enregistrerLaSaisie([self::NVIDIA => ['na' => true]]);
         $toutes = $this->ouvrir();
         self::assertSame('—', self::chiffre($toutes, 'chiffre-potentiel'));
-        self::assertSame('0 sur 0', self::chiffre($toutes, 'chiffre-lignes-avec-objectif'));
+        self::assertSame('0 / 0', self::chiffre($toutes, 'chiffre-lignes-avec-objectif'));
+    }
+
+    private static function sousLigne(Crawler $page): string
+    {
+        return $page->filter('#chiffre-lignes-avec-objectif dd.sous-ligne')->text();
     }
 
     // RG-154 — Pages vides

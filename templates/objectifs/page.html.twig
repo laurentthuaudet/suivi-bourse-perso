@@ -36,7 +36,12 @@
             </div>
             <div class="chiffre" id="chiffre-lignes-avec-objectif">
                 <dt>Lignes avec un objectif central</dt>
-                <dd>{{ tableau.avecObjectifCentral }} sur {{ tableau.totalRetenues }}</dd>
+                <dd>{{ tableau.avecObjectifCentral }} / {{ tableau.totalRetenues }}</dd>
+                {%- set mentions = [] -%}
+                {%- if tableau.partValeurConcernee is not null -%}{%- set mentions = mentions|merge([tableau.partValeurConcernee|rendement ~ ' de la valeur concernée']) -%}{%- endif -%}
+                {%- if tableau.nonApplicables == 1 -%}{%- set mentions = mentions|merge(['1 ligne non applicable']) -%}
+                {%- elseif tableau.nonApplicables > 1 -%}{%- set mentions = mentions|merge([tableau.nonApplicables ~ ' lignes non applicables']) -%}{%- endif -%}
+                {%- if mentions -%}<dd class="sous-ligne">{{ mentions|join(' · ') }}</dd>{%- endif -%}
             </div>
         </dl>
 
@@ -96,9 +101,13 @@
                                     {%- set fourchette = ligne.fourchette -%}
                                     {%- if fourchette -%}
                                         <div class="fourchette" role="img" aria-label="{{ fourchette.libelle }}">
-                                            <span class="fourchette-piste"></span>
+                                            {# Ordre = ordre de peinture : le trait sous la barre (il s'arrête à son bord), le central au-dessus du bas et du haut. #}
+                                            {% if fourchette.traitDe is not null %}<span class="fourchette-trait" style="--de: {{ fourchette.traitDe }}%; --a: {{ fourchette.traitA }}%"></span>{% endif %}
+                                            <span class="fourchette-piste" style="--debut: {{ fourchette.positionBas }}%; --fin: {{ fourchette.positionHaut }}%"></span>
+                                            <span class="fourchette-bas" style="--position: {{ fourchette.positionBas }}%"></span>
+                                            <span class="fourchette-haut" style="--position: {{ fourchette.positionHaut }}%"></span>
                                             {% if fourchette.positionCentral is not null %}<span class="fourchette-central" style="--position: {{ fourchette.positionCentral }}%"></span>{% endif %}
-                                            {% if fourchette.positionCours is not null %}<span class="fourchette-cours{% if fourchette.coursHorsFourchette %} hors{% endif %}" style="--position: {{ fourchette.positionCours }}%"></span>{% endif %}
+                                            {% if fourchette.positionCours is not null %}<span class="fourchette-cours" style="--position: {{ fourchette.positionCours }}%"></span>{% endif %}
                                         </div>
                                     {%- endif -%}
                                 </td>
