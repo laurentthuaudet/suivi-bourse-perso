@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Performance;
 
-use App\Portefeuille\Jours;
+use App\Portefeuille\Commun\Jours;
 
 /**
  * Taux de rendement interne sur flux datés, année de 365 jours (RG-12, D8).

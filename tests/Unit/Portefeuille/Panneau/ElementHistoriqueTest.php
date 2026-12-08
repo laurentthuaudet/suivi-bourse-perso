@@ -59,6 +59,6 @@ final class ElementHistoriqueTest extends TestCase
         self::assertNull($element->quantite);
         self::assertNull($element->cours);
         self::assertNull($element->montant);
-        self::assertNotNull($element->division);
+        self::assertTrue($element->estDivision());
     }
 }

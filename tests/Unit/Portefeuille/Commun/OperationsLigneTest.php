@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Portefeuille;
+namespace App\Tests\Unit\Portefeuille\Commun;
 
-use App\Portefeuille\OperationsLigne;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;

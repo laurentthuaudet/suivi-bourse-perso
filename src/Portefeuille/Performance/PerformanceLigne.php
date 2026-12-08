@@ -15,11 +15,10 @@ use BcMath\Number;
 final readonly class PerformanceLigne
 {
     /**
-     * @param list<Flux> $flux           flux de la ligne, valeur actuelle comprise
-     * @param list<Flux> $fluxOperations flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
-     * @param int        $joursDetention somme des jours des périodes de détention, la période en cours comptant jusqu'à aujourd'hui (RG-88) ; renseigné par
-     *                                   le portefeuille, qui connaît la date du jour
-     * @param float|null $ecartCw8       écart avec le CW8 en points, non arrondi (RG-103) ; `null` quand la comparaison n'est pas calculable (RG-104)
+     * @param list<Flux>            $flux             flux de la ligne, valeur actuelle comprise
+     * @param list<Flux>            $fluxOperations   flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
+     * @param IndicateursListe|null $indicateursListe durée de détention et écart avec le CW8, renseignés par le portefeuille (qui connaît la date du jour
+     *                                                et la série du CW8) pour les lignes de la liste uniquement ; `null` sinon
      */
     public function __construct(
         public Ligne $ligne,
@@ -37,8 +36,7 @@ final readonly class PerformanceLigne
         public int $nombreExclues,
         public array $fluxOperations,
         public PeriodesDetention $periodes,
-        public int $joursDetention = 0,
-        public ?float $ecartCw8 = null,
+        public ?IndicateursListe $indicateursListe = null,
     ) {
     }
 
@@ -47,7 +45,27 @@ final readonly class PerformanceLigne
      */
     public function avecIndicateursListe(int $joursDetention, ?float $ecartCw8): self
     {
-        return clone($this, ['joursDetention' => $joursDetention, 'ecartCw8' => $ecartCw8]);
+        return clone($this, ['indicateursListe' => new IndicateursListe($joursDetention, $ecartCw8)]);
+    }
+
+    /**
+     * RG-88 : jours de détention de la liste.
+     *
+     * @throws \LogicException si la ligne n'est pas passée par `avecIndicateursListe()`
+     */
+    public function joursDetention(): int
+    {
+        return $this->indicateurs()->joursDetention;
+    }
+
+    /**
+     * RG-103 : écart avec le CW8 de la liste ; `null` s'il n'est pas calculable (RG-104).
+     *
+     * @throws \LogicException si la ligne n'est pas passée par `avecIndicateursListe()`
+     */
+    public function ecartCw8(): ?float
+    {
+        return $this->indicateurs()->ecartCw8;
     }
 
     /**
@@ -63,7 +81,7 @@ final readonly class PerformanceLigne
      */
     public function dureeTotale(): string
     {
-        return DureeDetention::libelle($this->joursDetention);
+        return DureeDetention::libelle($this->joursDetention());
     }
 
     public function nombrePeriodes(): int
@@ -98,5 +116,10 @@ final readonly class PerformanceLigne
     public function statut(): string
     {
         return $this->estDetenue() ? 'Détenue' : 'Soldée';
+    }
+
+    private function indicateurs(): IndicateursListe
+    {
+        return $this->indicateursListe ?? throw new \LogicException('Les indicateurs de la liste (durée de détention, écart avec le CW8) ne sont pas renseignés : passer par avecIndicateursListe().');
     }
 }

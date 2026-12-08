@@ -131,8 +131,8 @@
                             <td class="date">{{ element.date|date('d/m/Y') }}</td>
                             <td class="type">
                                 <span class="libelle">{{ element.libelle }}</span>
-                                {% if element.division %}
-                                    {{ include('boite/_ouvrir.html.twig', {url: path('ligne_ratio_division', {id: ligne.id, division: element.division.id}), libelle: element.division.ratioDivision is null ? 'Saisir le ratio' : 'Modifier le ratio', classe: 'ratio', parametres: etat.parametres}) }}
+                                {% if element.estDivision %}
+                                    {{ include('boite/_ouvrir.html.twig', {url: path('ligne_ratio_division', {id: ligne.id, division: element.operation.id}), libelle: element.operation.ratioDivision is null ? 'Saisir le ratio' : 'Modifier le ratio', classe: 'ratio', parametres: etat.parametres}) }}
                                 {% endif %}
                             </td>
                             <td class="quantite nombre">{{ element.quantite|nombre }}</td>

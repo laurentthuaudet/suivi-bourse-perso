@@ -8,6 +8,7 @@ use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\SensTri;
 use App\Portefeuille\Liste\TriLignes;
+use App\Portefeuille\Performance\IndicateursListe;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -327,8 +328,7 @@ final class TriLignesTest extends TestCase
             nombreExclues: 0,
             fluxOperations: [],
             periodes: self::periodes($periodes),
-            joursDetention: $jours,
-            ecartCw8: $ecart,
+            indicateursListe: new IndicateursListe($jours, $ecart),
         );
     }
 

@@ -6,6 +6,7 @@ namespace App\Portefeuille;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
@@ -57,7 +58,8 @@ final readonly class Portefeuille
 
     /**
      * Lignes de la page « Lignes » (RG-08) : comme `lignes()`, avec la durée de détention (RG-111) et l'écart avec le CW8 (RG-112) de chacune,
-     * la série du CW8 n'étant lue qu'une fois.
+     * la série du CW8 n'étant lue qu'une fois pour l'ensemble des lignes. Afficher la liste la lit deux fois en tout (ici, puis dans `comparaisonCw8()`),
+     * trois avec un panneau ouvert (`panneau()`) : chaque lecture charge la table entière.
      *
      * @return list<PerformanceLigne>
      */

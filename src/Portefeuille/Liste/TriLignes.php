@@ -99,10 +99,10 @@ final class TriLignes
             ColonneTri::Duree => match (true) {
                 !$ligne->periodes->calculable => [self::NON_CALCULABLE, null],
                 [] === $ligne->periodes->periodes => [self::VIDE, null],
-                default => [self::PRESENTE, DureeDetention::cleDeTri($ligne->joursDetention)],
+                default => [self::PRESENTE, DureeDetention::cleDeTri($ligne->joursDetention())],
             },
             ColonneTri::Performance => null === $ligne->performance ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->performance * 100, 2)],
-            ColonneTri::EcartCw8 => null === $ligne->ecartCw8 ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->ecartCw8, 1)],
+            ColonneTri::EcartCw8 => null === $ligne->ecartCw8() ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->ecartCw8(), 1)],
         };
     }
 

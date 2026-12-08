@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Portefeuille\Performance;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
-use App\Portefeuille\OperationsLigne;
+use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Tests\Support\Fabrique as F;
@@ -101,11 +101,40 @@ final class PerformanceLigneTest extends TestCase
 
         $avec = $performance->avecIndicateursListe(187, 30.3);
 
-        self::assertSame(187, $avec->joursDetention);
-        self::assertSame(30.3, $avec->ecartCw8);
-        self::assertSame(0, $performance->joursDetention);
-        self::assertNull($performance->ecartCw8);
+        self::assertSame(187, $avec->joursDetention());
+        self::assertSame(30.3, $avec->ecartCw8());
+        self::assertNull($performance->indicateursListe);
         self::assertSame($performance->ligne, $avec->ligne);
+    }
+
+    #[TestDox("RG-112 — Un écart « non calculable » renseigné (null) se distingue d'un écart non renseigné")]
+    public function testRG112EcartNullRenseigne(): void
+    {
+        $ligne = F::ligne();
+        $avec = self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')])->avecIndicateursListe(10, null);
+
+        self::assertNull($avec->ecartCw8());
+        self::assertSame(10, $avec->joursDetention());
+    }
+
+    #[TestDox("RG-111 — Oubli de avecIndicateursListe() : la durée de détention lève une exception au lieu d'afficher « moins d'un jour »")]
+    public function testRG111OubliDesIndicateursSurLaDuree(): void
+    {
+        $ligne = F::ligne();
+        $performance = self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')]);
+
+        $this->expectException(\LogicException::class);
+        $performance->dureeTotale();
+    }
+
+    #[TestDox("RG-112 — Oubli de avecIndicateursListe() : l'écart avec le CW8 lève une exception au lieu d'afficher « — »")]
+    public function testRG112OubliDesIndicateursSurEcart(): void
+    {
+        $ligne = F::ligne();
+        $performance = self::calculer($ligne, [F::achat($ligne, '2026-06-01', '1', '-100')]);
+
+        $this->expectException(\LogicException::class);
+        $performance->ecartCw8();
     }
 
     /**
