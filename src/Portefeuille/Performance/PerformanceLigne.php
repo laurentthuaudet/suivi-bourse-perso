@@ -7,6 +7,7 @@ namespace App\Portefeuille\Performance;
 use App\Entity\Ligne;
 use App\Portefeuille\Detention\DureeDetention;
 use App\Portefeuille\Detention\PeriodesDetention;
+use App\Portefeuille\Detention\QuantiteDetenue;
 use BcMath\Number;
 
 /**
@@ -94,7 +95,7 @@ final readonly class PerformanceLigne
      */
     public function estDetenue(): bool
     {
-        return $this->quantite->compare(0) > 0;
+        return QuantiteDetenue::estStrictementPositive($this->quantite);
     }
 
     /**

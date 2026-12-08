@@ -110,6 +110,20 @@ final class FormatExtension
     }
 
     /**
+     * Écart à l'objectif central (RG-148) : pourcentage à 2 décimales, précédé de « + » s'il est positif une fois arrondi ; « — » si non calculable.
+     * La couleur se décide avec `tendance`.
+     */
+    #[AsTwigFilter('ecart_objectif')]
+    public function ecartObjectif(?Number $ecart): string
+    {
+        if (null === $ecart) {
+            return self::NON_CALCULABLE;
+        }
+
+        return ($ecart->round(2)->compare(0) > 0 ? '+' : '').$this->rendement($ecart);
+    }
+
+    /**
      * Nombre sans zéros inutiles, avec au moins le nombre de décimales demandé.
      */
     #[AsTwigFilter('nombre')]

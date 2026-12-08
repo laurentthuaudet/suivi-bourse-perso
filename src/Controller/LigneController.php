@@ -13,6 +13,7 @@ use App\Form\ErreursFormulaire;
 use App\Form\ExclusionOperationType;
 use App\Form\PageExpiree;
 use App\Form\RatioDivisionType;
+use App\Portefeuille\EcritureOperations;
 use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\ListeLignes;
@@ -20,7 +21,6 @@ use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Portefeuille;
 use App\Repository\OperationRepository;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -78,7 +78,7 @@ final class LigneController extends AbstractController
         #[MapEntity(id: 'division')]
         ?Operation $division,
         Request $request,
-        EntityManagerInterface $entityManager,
+        EcritureOperations $ecriture,
     ): Response {
         if (null === $ligne) {
             return $this->ligneSupprimee();
@@ -108,8 +108,8 @@ final class LigneController extends AbstractController
         }
 
         $saisie = $formulaire->get('ratio')->getData();
-        $division->definirRatio(\is_string($saisie) ? Decimal::depuisTexte($saisie) : null);
-        $entityManager->flush();
+        $ratio = \is_string($saisie) ? Decimal::depuisTexte($saisie) : null;
+        $ecriture->executer(static fn () => $division->definirRatio($ratio));
         $this->addFlash('succes', 'Ratio de division enregistré.');
 
         return $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + $etat->parametres());
@@ -125,8 +125,9 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
+        EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, true);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, true);
     }
 
     /**
@@ -139,8 +140,9 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
+        EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, false);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, false);
     }
 
     /**
@@ -157,7 +159,7 @@ final class LigneController extends AbstractController
      * Fixe l'état d'exclusion d'une opération (RG-93, RG-94) et revient au panneau à jour. Ordre des contrôles : ligne absente (RG-37),
      * opération absente (RG-98), opération d'une autre ligne (404), jeton invalide (page expirée), puis écriture.
      */
-    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, bool $exclue): Response
+    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EcritureOperations $ecriture, bool $exclue): Response
     {
         if (null === $ligne) {
             return $this->ligneSupprimee();
@@ -183,7 +185,7 @@ final class LigneController extends AbstractController
             return $retour();
         }
 
-        if (!$operations->definirExclusion($operation, $exclue)) {
+        if (!$ecriture->executer(static fn (): bool => $operations->definirExclusion($operation, $exclue))) {
             $this->addFlash('erreur', self::OPERATION_SUPPRIMEE);
 
             return $retour();

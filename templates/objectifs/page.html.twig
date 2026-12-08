@@ -1,0 +1,118 @@
+{% extends 'base.html.twig' %}
+
+{% block menu_courant %}objectifs{% endblock %}
+
+{% block title %}Objectifs de cours{% endblock %}
+
+{# Les chiffres et la fourchette ne changent qu'à l'enregistrement : une copie gardée par Turbo montrerait des saisies non enregistrées ou des chiffres périmés (RG-146). #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
+{% block body %}
+    <div id="page-objectifs">
+    <div class="titre-page">
+        <div>
+            <h1>Objectifs de cours</h1>
+            {% if not tableau.aucuneLigne and not tableau.aucuneDetenue %}
+                <p id="derniers-cours" class="sous-titre">
+                    {%- if tableau.dateDerniersCours -%}
+                        Derniers cours : {{ tableau.dateDerniersCours|date('d/m/Y') }}
+                    {%- else -%}
+                        Aucun cours connu. Actualisez les cours.
+                    {%- endif -%}
+                </p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if tableau.aucuneLigne %}
+        <p id="aucune-ligne" class="vide">{{ constant('MESSAGE_AUCUNE_LIGNE', tableau) }}</p>
+    {% elseif tableau.aucuneDetenue %}
+        <p id="aucune-ligne-detenue" class="vide">{{ constant('MESSAGE_AUCUNE_DETENUE', tableau) }}</p>
+    {% else %}
+        <dl id="chiffres-cles" class="chiffres">
+            <div class="chiffre" id="chiffre-potentiel">
+                <dt>Potentiel moyen pondéré</dt>
+                <dd class="{{ tableau.potentielMoyen|tendance }}">{{ tableau.potentielMoyen|ecart_objectif }}</dd>
+            </div>
+            <div class="chiffre" id="chiffre-lignes-avec-objectif">
+                <dt>Lignes avec un objectif central</dt>
+                <dd>{{ tableau.avecObjectifCentral }} sur {{ tableau.totalRetenues }}</dd>
+            </div>
+        </dl>
+
+        {# Saisie directement dans le tableau, sans boîte de dialogue (RG-41, RG-144). #}
+        {{ form_start(formulaire, {attr: {id: 'formulaire-objectifs', novalidate: 'novalidate'}}) }}
+            <div class="tableau-defilant" data-controller="objectifs">
+                <table id="objectifs">
+                    <thead>
+                        <tr>
+                            <th>Instrument</th>
+                            <th class="nombre">Valeur actuelle</th>
+                            <th class="nombre">Cours</th>
+                            <th class="na">N/A</th>
+                            <th class="nombre">Objectif bas</th>
+                            <th class="nombre">Objectif central</th>
+                            <th class="nombre">Objectif haut</th>
+                            <th class="nombre">Écart à l'objectif central</th>
+                            <th>Fourchette</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ligne in tableau.lignes %}
+                            {% set saisie = formulaire['l' ~ ligne.idLigne] %}
+                            {% set instrument = ligne.performance.ligne.instrument %}
+                            {# Case cochée : champs en lecture seule, jamais désactivés (un champ désactivé n'est pas envoyé et effacerait les objectifs, RG-147). #}
+                            {% set coche = saisie.na.vars.checked %}
+                            <tr class="objectif{% if coche %} non-applicable{% endif %}" data-isin="{{ ligne.performance.ligne.isin }}" data-objectifs-target="ligne">
+                                <td class="instrument">
+                                    <span class="nom">{{ instrument }}</span>
+                                    <span class="details"><span class="isin">{{ ligne.performance.ligne.isin }}</span>{% if ligne.performance.ligne.symbole %} · <span class="symbole">{{ ligne.performance.ligne.symbole }}</span>{% endif %}</span>
+                                    {% for erreur in saisie.vars.errors %}<p class="erreur-champ erreur-ligne">{{ erreur.message }}</p>{% endfor %}
+                                </td>
+                                <td class="valeur-actuelle nombre">{{ ligne.performance.valeurActuelle|montant|default('—') }}</td>
+                                <td class="cours nombre">
+                                    {%- if ligne.cours is not null -%}
+                                        {{ ligne.cours|nombre(2) }} {{ ligne.devise }}
+                                        {%- if ligne.coursAncien %}<small class="cours-ancien">Cours du {{ ligne.performance.coursDu|date('d/m/Y') }}</small>{% endif -%}
+                                    {%- else -%}
+                                        —
+                                    {%- endif -%}
+                                </td>
+                                <td class="na">
+                                    {{ form_widget(saisie.na, {attr: {'aria-label': 'Non applicable : ' ~ instrument, 'data-action': 'change->objectifs#basculer'}}) }}
+                                </td>
+                                {% for champ, libelle in {bas: 'bas', central: 'central', haut: 'haut'} %}
+                                    <td class="objectif-{{ champ }} nombre">
+                                        {{ form_widget(saisie[champ], {attr: {'aria-label': 'Objectif ' ~ libelle ~ ' : ' ~ instrument, inputmode: 'decimal', autocomplete: 'off', 'data-objectifs-target': 'champ'}|merge(coche ? {readonly: 'readonly', 'aria-disabled': 'true'} : {})}) }}
+                                        {% for erreur in saisie[champ].vars.errors %}<p class="erreur-champ">{{ erreur.message }}</p>{% endfor %}
+                                    </td>
+                                {% endfor %}
+                                <td class="ecart nombre">
+                                    {%- if not ligne.nonApplicable -%}
+                                        <span class="{{ ligne.ecart|tendance }}">{{ ligne.ecart|ecart_objectif }}</span>
+                                    {%- endif -%}
+                                </td>
+                                <td class="fourchette-cellule">
+                                    {%- set fourchette = ligne.fourchette -%}
+                                    {%- if fourchette -%}
+                                        <div class="fourchette" role="img" aria-label="{{ fourchette.libelle }}">
+                                            <span class="fourchette-piste"></span>
+                                            {% if fourchette.positionCentral is not null %}<span class="fourchette-central" style="--position: {{ fourchette.positionCentral }}%"></span>{% endif %}
+                                            {% if fourchette.positionCours is not null %}<span class="fourchette-cours{% if fourchette.coursHorsFourchette %} hors{% endif %}" style="--position: {{ fourchette.positionCours }}%"></span>{% endif %}
+                                        </div>
+                                    {%- endif -%}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="actions-formulaire">
+                {# Témoin placé en dernier : s'il manque, PHP a tronqué l'envoi (max_input_vars) et rien n'est enregistré. #}
+                <input type="hidden" name="{{ formulaire.vars.full_name }}[{{ temoin }}]" value="1">
+                <button type="submit" class="principal">Enregistrer</button>
+            </div>
+        {{ form_end(formulaire) }}
+    {% endif %}
+    </div>
+{% endblock %}

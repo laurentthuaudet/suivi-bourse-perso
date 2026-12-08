@@ -789,7 +789,7 @@ final class PortefeuilleActuelTest extends NavigateurTestCase
         self::assertSame(['70,0 %', '30,0 %'], $this->parts());
     }
 
-    #[TestDox('RG-67 / RG-115 — Écran de 360 pixels : camembert au-dessus de la répartition, la page ne défile pas horizontalement, les trois liens du menu sont accessibles')]
+    #[TestDox('RG-67 / RG-115 — Écran de 360 pixels : camembert au-dessus de la répartition, la page ne défile pas horizontalement, les quatre liens du menu sont accessibles')]
     public function testRG67Telephone(): void
     {
         $lignes = [];
@@ -803,7 +803,7 @@ final class PortefeuilleActuelTest extends NavigateurTestCase
 
         self::assertFalse($this->vrai('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
         self::assertTrue($this->vrai('return document.getElementById("camembert").getBoundingClientRect().bottom <= document.getElementById("repartition").getBoundingClientRect().top'), 'Le camembert est au-dessus de la répartition.');
-        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("header nav a")]; return liens.length === 3 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les trois liens du menu restent accessibles.');
+        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("header nav a")]; return liens.length === 4 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les quatre liens du menu restent accessibles.');
     }
 
     #[DataProvider('themes')]

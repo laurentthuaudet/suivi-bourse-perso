@@ -9,6 +9,7 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -44,6 +45,34 @@ class OperationRepository extends ServiceEntityRepository
     public function deLaLigne(Ligne $ligne): array
     {
         return $this->findBy(['ligne' => $ligne], self::ORDRE);
+    }
+
+    /**
+     * Opérations des lignes données, dans l'ordre de `toutesTriees()`, relues en base même si déjà en mémoire : un `UPDATE` DQL
+     * (exclusion) laisse l'entité chargée périmée (RG-153).
+     *
+     * @param list<int> $idsLignes
+     *
+     * @return list<Operation>
+     */
+    public function desLignes(array $idsLignes): array
+    {
+        if ([] === $idsLignes) {
+            return [];
+        }
+
+        $resultat = $this->getEntityManager()
+            ->createQuery('SELECT o, l FROM '.Operation::class.' o JOIN o.ligne l WHERE l.id IN (:ids) ORDER BY o.date ASC, IDENTITY(o.import) ASC, o.ligneFichier ASC')
+            ->setParameter('ids', $idsLignes)
+            ->setHint(Query::HINT_REFRESH, true)
+            ->toIterable();
+
+        $operations = [];
+        foreach ($resultat as $operation) {
+            $operations[] = $operation instanceof Operation ? $operation : throw new \UnexpectedValueException('Opération illisible.');
+        }
+
+        return $operations;
     }
 
     /**
@@ -106,6 +135,7 @@ class OperationRepository extends ServiceEntityRepository
     /**
      * Fixe l'état d'exclusion d'une opération de la ligne par une seule requête (RG-93, RG-94) : un état cible, pas une bascule,
      * donc idempotent. `false` si l'opération n'existe plus, supprimée avec son import entre la lecture et l'écriture (RG-98).
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      */
     public function definirExclusion(Operation $operation, bool $exclue): bool
     {
@@ -135,6 +165,7 @@ class OperationRepository extends ServiceEntityRepository
 
     /**
      * Supprime les opérations de l'import (leurs ratios avec elles) ; renvoie leur nombre (RG-32).
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      */
     public function supprimerDeLImport(Import $import): int
     {
@@ -214,6 +245,7 @@ class OperationRepository extends ServiceEntityRepository
      * Enregistre les opérations d'un lot par une seule requête, hors de l'ORM : un paramètre JSON unique, les nombres en chaînes.
      * Les arrondis et contrôles restent ceux de l'entité, dont les accesseurs fournissent les valeurs (RG-04).
      * Les lignes et l'import des opérations doivent déjà être enregistrés.
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      *
      * @param list<Operation> $operations au plus TAILLE_LOT opérations
      */

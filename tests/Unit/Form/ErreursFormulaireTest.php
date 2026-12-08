@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Form;
 
 use App\Form\ErreursFormulaire;
+use App\Form\PageExpiree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -43,5 +44,26 @@ final class ErreursFormulaireTest extends TestCase
         ErreursFormulaire::isolerLaPageExpiree($formulaire);
 
         self::assertSame($attendu, ErreursFormulaire::messages($formulaire));
+    }
+
+    #[TestDox('RG-146 — Envoi incomplet (champ témoin manquant) : traité comme une page expirée, les autres erreurs sont écartées')]
+    public function testRG146EnvoiIncomplet(): void
+    {
+        $formulaire = Forms::createFormFactory()->createBuilder()->add('champ')->getForm();
+        $formulaire->get('champ')->addError(new FormError('Champ refusé.'));
+
+        ErreursFormulaire::remplacerParLaPageExpiree($formulaire);
+
+        self::assertSame([PageExpiree::MESSAGE], ErreursFormulaire::messages($formulaire));
+        self::assertTrue(ErreursFormulaire::estPageExpiree($formulaire));
+    }
+
+    #[TestDox('RG-146 — Une erreur de champ n\'est pas une page expirée')]
+    public function testRG146ErreurDeChampSeule(): void
+    {
+        $formulaire = Forms::createFormFactory()->createBuilder()->add('champ')->getForm();
+        $formulaire->addError(new FormError('Champ refusé.'));
+
+        self::assertFalse(ErreursFormulaire::estPageExpiree($formulaire));
     }
 }

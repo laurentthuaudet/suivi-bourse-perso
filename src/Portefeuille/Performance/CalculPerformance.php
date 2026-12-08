@@ -26,7 +26,7 @@ final class CalculPerformance
     public static function ligne(Ligne $ligne, OperationsLigne $operations): PerformanceLigne
     {
         $quantite = QuantiteDetenue::calculer($operations->retenues);
-        $detenue = $quantite->quantite->compare(0) > 0;
+        $detenue = $quantite->estDetenue();
 
         $totalInvesti = new Number(0);
         $totalPercu = new Number(0);

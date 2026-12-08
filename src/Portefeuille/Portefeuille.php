@@ -7,6 +7,7 @@ namespace App\Portefeuille;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
@@ -83,6 +84,29 @@ final readonly class Portefeuille
             static fn (PerformanceLigne $p): Ligne => $p->ligne,
             array_filter($this->lignes(), static fn (PerformanceLigne $p): bool => $p->estDetenue()),
         ));
+    }
+
+    /**
+     * Lignes données qui sont détenues (RG-10, RG-153), calculées comme sur les pages (exclusions RG-95, divisions RG-09) ;
+     * une ligne sans aucune opération n'est pas détenue. Lit les seules opérations de ces lignes, relues en base.
+     *
+     * @param list<int> $idsLignes
+     *
+     * @return array<int, bool> détenue ou non, par identifiant de ligne
+     */
+    public function detenues(array $idsLignes): array
+    {
+        $parLigne = [];
+        foreach ($this->operations->desLignes($idsLignes) as $operation) {
+            $parLigne[$operation->ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.')][] = $operation;
+        }
+
+        $detenues = [];
+        foreach ($idsLignes as $id) {
+            $detenues[$id] = QuantiteDetenue::calculer(OperationsLigne::depuis($parLigne[$id] ?? [])->retenues)->estDetenue();
+        }
+
+        return $detenues;
     }
 
     /**
