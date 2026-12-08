@@ -7,7 +7,7 @@ Donner à toutes les pages de l'application une présentation commune et lisible
 ## Requirements
 
 ### Requirement: RG-65 Menu commun
-Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec, dans cet ordre, les liens « Lignes » (liste des lignes), « Portefeuille actuel » (RG-115) et « Imports » (RG-30). Le lien de la page en cours est signalé ; lorsque le panneau d'une ligne est ouvert, ou sur sa page de secours (RG-82), c'est « Lignes ».
+Chaque page de l'application SHALL afficher en haut le texte « Portefeuille » et un même menu avec, dans cet ordre, les liens « Lignes » (liste des lignes), « Portefeuille actuel » (RG-115) et « Imports » (RG-30). Le lien de la page en cours est signalé ; lorsque le panneau d'une ligne est ouvert, ou sur sa page de secours (RG-82), c'est « Lignes » ; lorsque le panneau d'un import est ouvert, ou sur sa page de secours (RG-139), c'est « Imports ».
 
 #### Scenario: Passer d'une ligne aux imports
 - **WHEN** l'utilisateur ferme le panneau de la ligne Sanofi et clique sur « Imports » dans le menu
