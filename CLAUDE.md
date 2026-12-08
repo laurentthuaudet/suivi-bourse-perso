@@ -99,7 +99,7 @@ Dans le doute entre 1 et 2, c'est 1. Aucun autre agent ne tranche le fonctionnel
 - [ ] Toutes les tâches de `tasks.md` cochées
 - [ ] Aucun écart fonctionnel ouvert
 - [ ] `composer quality` vert (voir ci-dessous) et `openspec validate --all --strict` vert
-- [ ] `composer test:navigateur` vert si le changement touche les boîtes de dialogue, `assets/`, `importmap.php` ou une page qui en ouvre une
+- [ ] Tests navigateur **ciblés** verts si le changement touche les boîtes de dialogue, `assets/`, `importmap.php` ou une page qui en ouvre une (voir « Tests navigateur » ci-dessous) ; la suite complète n'en fait pas partie
 - [ ] `controle.md` au verdict CONFORME
 - [ ] Migrations Doctrine générées et réversibles si le schéma change
 - [ ] Recette métier acceptée par le donneur d'ordre (si le changement est visible à l'écran)
@@ -124,6 +124,13 @@ Elle enchaîne, et chaque étape peut être lancée seule :
 | `composer test` | PHPUnit 13 — échoue sur toute dépréciation, notice ou warning |
 
 `composer test:navigateur` lance à part, dans un vrai Chrome (Symfony Panther, base `app_test_navigateur`), les tests de `tests/Navigateur/` ; il n'est pas compris dans `composer quality`. Le pilote Chrome est installé par `vendor/bin/bdi detect drivers` (dossier `drivers/`, non versionné) et se remet à niveau après une mise à jour majeure de Chrome.
+
+### Tests navigateur
+
+La suite complète dure 15 à 20 minutes : elle est **hors des circuits** `/besoin` et `/feature`.
+
+- **Dans un circuit**, le développeur et le contrôleur ne lancent que les tests navigateur que le changement crée ou modifie, et ceux des pages ou des contrôleurs Stimulus qu'il touche : `composer test:navigateur -- --filter '<motif>'` (par exemple `'PanneauImportTest|PanneauLigneTest'`). Le motif lancé et le résultat figurent dans le rapport et dans `controle.md`.
+- **Suite complète, à part** : lancée par le coordinateur, sur `main` à jour, après 4 ou 5 changements mergés depuis la dernière suite complète (compteur dans `suivi.md`), ou plus tôt à la demande du donneur d'ordre. Une seule suite à la fois. Un échec y ouvre un `/feature` (ou un `/besoin` si le comportement attendu n'est pas décrit).
 
 Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, de cast ou de `@var` pour faire taire une erreur.
 

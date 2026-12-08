@@ -15,6 +15,7 @@ Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPEN
 
 1. **Preuves, relancées par toi** — ne te fie à aucun rapport :
    - `composer quality` ;
+   - si le changement touche les boîtes de dialogue, `assets/`, `importmap.php` ou une page qui en ouvre une : les tests navigateur **ciblés** (`composer test:navigateur -- --filter '<motif>'`), en vérifiant que le motif couvre les tests créés ou modifiés et ceux des pages et contrôleurs Stimulus touchés ; **jamais la suite complète**, lancée à part (voir « Tests navigateur » dans `CLAUDE.md`) ;
    - `openspec validate <change> --strict` ;
    - `openspec instructions apply --change <change>` : toutes les tâches doivent être cochées.
 2. **Couverture** : passe en revue **chaque** scénario des deltas et **chaque** cas limite de la proposition, et trouve le test qui le prouve (`grep` sur la RG et le CA dans `tests/`). Lis le test : il doit vérifier ce que dit le scénario, pas seulement s'exécuter. La vérification est exhaustive ; `controle.md` n'en garde que les totaux et les manques.
@@ -35,6 +36,7 @@ Avant toute commande `openspec` : `eval "$(fnm env --shell bash)" && export OPEN
 
 ## Preuves
 - composer quality : … (code de sortie, résumé)
+- Tests navigateur ciblés : motif, résultat (ou « sans objet »)
 - openspec validate --strict : …
 - Tâches : x/y cochées
 

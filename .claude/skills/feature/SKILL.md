@@ -30,7 +30,7 @@ Transmets la description, le type et la spec de référence (capacité et RG pou
 
 ## 3. Quality gates — toi-même
 
-`composer quality` ; ne te fie pas au rapport du développeur. Échec ⇒ retour en 2 avec la sortie exacte.
+`composer quality` ; ne te fie pas au rapport du développeur. Tests navigateur ciblés seulement, par le développeur et le contrôleur : jamais la suite complète dans le circuit. Échec ⇒ retour en 2 avec la sortie exacte.
 
 ## 4. Contrôle — `controleur`
 
@@ -59,6 +59,7 @@ Après le merge, mets à jour `suivi.md` (pense-bête à la racine, hors git : n
 - ajoute les remarques non bloquantes du contrôle laissées ouvertes, dans le tableau « Remarques mineures du contrôle » ;
 - note les idées ou besoins remis à plus tard pendant le circuit ;
 - coche ce que ce travail a rendu sans objet.
+- incrémente le compteur « Suite navigateur complète » de `suivi.md` (changements mergés depuis la dernière suite complète) ; à 4 ou 5, propose au donneur d'ordre de la lancer (voir « Tests navigateur » dans `CLAUDE.md`).
 
 Garde le style du fichier (phrases courtes, références entre parenthèses) et mets à jour sa date d'état.
 
