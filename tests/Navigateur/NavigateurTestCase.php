@@ -426,6 +426,39 @@ abstract class NavigateurTestCase extends PantherTestCase
         return true === $this->script('return document.querySelector("dialog[data-controller=boite][open] turbo-frame#boite").inert');
     }
 
+    /**
+     * Largeur de l'en-tête de la page : elle change si la page se décale quand la barre de défilement apparaît ou disparaît.
+     */
+    protected function largeurDeLEntete(): float
+    {
+        $largeur = $this->script('return document.querySelector("header.entete").getBoundingClientRect().width');
+        self::assertIsNumeric($largeur);
+
+        return (float) $largeur;
+    }
+
+    /**
+     * Le panneau ouvert va jusqu'au bord droit de la fenêtre (la place de la barre de défilement est recouverte, pas laissée à nu).
+     */
+    protected function assertPanneauJusquAuBord(): void
+    {
+        self::assertTrue((bool) $this->script('return document.querySelector("dialog.panneau").getBoundingClientRect().right === window.innerWidth'), 'Le panneau va jusqu\'au bord droit de la fenêtre.');
+    }
+
+    /**
+     * Le voile (::backdrop) de la boîte ouverte couvre toute la largeur de la fenêtre : la place de la barre de défilement, réservée par la
+     * page, n'est pas laissée à nu.
+     */
+    protected function assertVoileJusquAuBord(): void
+    {
+        $gauche = $this->script("return parseFloat(getComputedStyle(document.querySelector('dialog[open]'), '::backdrop').left)");
+        $largeur = $this->script("return parseFloat(getComputedStyle(document.querySelector('dialog[open]'), '::backdrop').width)");
+        $fenetre = $this->script('return window.innerWidth');
+
+        self::assertEquals(0, $gauche, 'Le voile part du bord gauche de la fenêtre.');
+        self::assertEquals($fenetre, $largeur, 'Le voile va jusqu\'au bord droit de la fenêtre.');
+    }
+
     protected function elementActif(): string
     {
         $id = $this->script('return document.activeElement.id || document.activeElement.className || document.activeElement.tagName');

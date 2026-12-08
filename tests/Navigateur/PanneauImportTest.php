@@ -407,6 +407,37 @@ final class PanneauImportTest extends NavigateurTestCase
         self::assertSame($page, $positions['page'], 'La page derrière ne défile pas.');
     }
 
+    #[TestDox('RG-130 / RG-79 — C8 : la page « Imports » derrière le panneau ne se décale pas à l\'ouverture ni à la fermeture (barre de défilement conservée)')]
+    public function testRG130PageSansDecalage(): void
+    {
+        $ids = $this->imports();
+        $this->navigateur->manage()->window()->setSize(new \Facebook\WebDriver\WebDriverDimension(1200, 300));
+        $this->ouvrirLaPage('/imports');
+        $avant = $this->largeurDeLEntete();
+
+        $this->clic('tr.import[data-id="'.$ids['operations'].'"] td.export');
+        $this->attendrePanneauOuvert('operations.xlsx');
+        self::assertSame($avant, $this->largeurDeLEntete(), 'La page ne se décale pas à l\'ouverture.');
+        $this->assertPanneauJusquAuBord();
+
+        $this->cliquer('#fermer-panneau');
+        $this->attendrePanneauFerme();
+        self::assertSame($avant, $this->largeurDeLEntete(), 'La page ne se décale pas à la fermeture.');
+    }
+
+    #[TestDox('RG-41 / RG-130 — C10 : le voile de la boîte « Supprimer un import » couvre toute la largeur de la fenêtre, place de la barre de défilement comprise')]
+    public function testRG41VoileDeLaBoiteJusquAuBord(): void
+    {
+        $ids = $this->imports();
+        $this->navigateur->manage()->window()->setSize(new \Facebook\WebDriver\WebDriverDimension(1200, 300));
+        $this->ouvrirLaPage('/imports');
+
+        $this->cliquerOuvreur('tr.import[data-id="'.$ids['operations'].'"] button.supprimer');
+        $this->attendreBoiteOuverte();
+
+        $this->assertVoileJusquAuBord();
+    }
+
     // RG-68 — Contrastes
 
     /**

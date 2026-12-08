@@ -116,6 +116,24 @@ final class PanneauLigneTest extends NavigateurTestCase
         self::assertSame('Sanofi', $this->script('return document.getElementById("panneau-titre").textContent.trim()'));
     }
 
+    #[TestDox('RG-79 — C8 : la liste derrière le panneau ne se décale pas à l\'ouverture ni à la fermeture (barre de défilement conservée)')]
+    public function testRG79PageSansDecalage(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 300));
+        $this->ouvrirLaListe('/');
+        $avant = $this->largeurDeLEntete();
+
+        $this->cliquerNom(self::LVMH);
+        $this->attendrePanneauOuvert('LVMH Moët Hennessy Louis Vuitton SE');
+        self::assertSame($avant, $this->largeurDeLEntete(), 'La page ne se décale pas à l\'ouverture.');
+        $this->assertPanneauJusquAuBord();
+
+        $this->cliquer('#fermer-panneau');
+        $this->attendrePanneauFerme();
+        self::assertSame($avant, $this->largeurDeLEntete(), 'La page ne se décale pas à la fermeture.');
+    }
+
     #[TestDox('RG-79 — Contenu plus haut que l\'écran : il défile dans le panneau, l\'en-tête et « Fermer » restent visibles, la liste derrière ne défile pas')]
     public function testRG79ContenuPlusHautQueLEcran(): void
     {

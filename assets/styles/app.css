@@ -669,9 +669,10 @@ td.statut .a-renseigner {
 /* Panneau d'une ligne (RG-79 à RG-90) : tiroir à droite, par-dessus la liste estompée. */
 dialog.panneau {
     position: fixed;
-    inset: 0 0 0 auto;
-    width: min(44rem, 100vw);
-    max-width: 100vw;
+    /* Le tiroir recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée par le contrôleur « panneau »). */
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 auto;
+    width: min(44rem, 100vw + var(--barre-defilement, 0px));
+    max-width: calc(100vw + var(--barre-defilement, 0px));
     height: 100vh;
     height: 100dvh;
     max-height: none;
@@ -687,12 +688,18 @@ dialog.panneau {
     overscroll-behavior: contain;
 }
 
+/* Place de la barre de défilement toujours réservée : la page ne se décale pas quand un panneau la masque (RG-79, RG-130). */
+html {
+    scrollbar-gutter: stable;
+}
+
 /* Page derrière un panneau modal : ni défilement à la molette sur le voile (RG-79, RG-130), position conservée. */
 html:has(dialog.panneau:modal) {
     overflow: hidden;
 }
 
 dialog.panneau::backdrop {
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 0;
     background: var(--voile);
 }
 
@@ -912,6 +919,8 @@ dialog[data-controller="boite"][open] {
 }
 
 dialog[data-controller="boite"]::backdrop {
+    /* Le voile recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée dans barre_defilement.js). */
+    inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 0;
     background: var(--voile);
 }
 
