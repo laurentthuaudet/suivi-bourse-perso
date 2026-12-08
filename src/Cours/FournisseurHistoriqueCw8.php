@@ -12,7 +12,8 @@ interface FournisseurHistoriqueCw8
     /**
      * Lance la demande sans attendre la réponse, pour qu'elle progresse pendant la récupération du cours des lignes.
      *
-     * @param \DateTimeImmutable $depuis plus ancienne date dont le cours est utile (la source en renvoie au moins depuis cette date)
+     * @param \DateTimeImmutable      $du premier jour demandé, inclus
+     * @param \DateTimeImmutable|null $au jour de fin, exclu ; `null` : jusqu'au jour même
      */
-    public function demander(\DateTimeImmutable $depuis): HistoriqueCw8Attendu;
+    public function demander(\DateTimeImmutable $du, ?\DateTimeImmutable $au = null): HistoriqueCw8Attendu;
 }

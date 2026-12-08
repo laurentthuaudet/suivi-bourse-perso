@@ -1,0 +1,42 @@
+## MODIFIED Requirements
+
+### Requirement: RG-106 Historique des cours du CW8
+À chaque clic sur « Actualiser les cours », l'application SHALL récupérer en ligne les cours de clôture quotidiens du CW8 (Amundi MSCI World, coté à Paris en euros), même sans ligne détenue, et les conserver avec leur date : du dernier jour conservé, inclus, au jour même ou, sans cours conservé, depuis le dernier jour coté au plus tard le jour de la plus ancienne opération, exclues comprises. Un cours conservé est remplacé par celui obtenu. Sans opération, rien n'est récupéré.
+
+#### Scenario: Première actualisation
+- **WHEN** la plus ancienne opération importée date du samedi 01/02/2020, aucun cours du CW8 n'est conservé et l'utilisateur clique sur « Actualiser les cours »
+- **THEN** les cours de clôture du CW8 du vendredi 31/01/2020 au jour même sont conservés et la comparaison au CW8 des lignes est calculée
+
+#### Scenario: Actualisation suivante
+- **WHEN** les cours du CW8 sont conservés du 31/01/2020 au mercredi 02/12/2026, celui du 02/12/2026 lu en pleine séance, et l'utilisateur clique sur « Actualiser les cours » le mardi 08/12/2026
+- **THEN** seuls les cours du 02/12/2026 au 08/12/2026 sont récupérés, celui du 02/12/2026 est remplacé par sa clôture et les cours antérieurs restent inchangés
+
+### Requirement: RG-107 Cours du CW8 indisponibles
+Si les cours du CW8 ne peuvent pas être obtenus jusqu'au jour même (RG-106, RG-159), l'application SHALL conserver ceux déjà connus et afficher, après le message « Cours actualisés : <n> sur <total>. » (RG-16), « Cours indisponible pour le CW8 : dernier cours connu du <date> conservé. », ou « Cours indisponible pour le CW8 : aucun cours connu. » si aucun cours du CW8 n'a jamais été obtenu. L'échec de la seule remontée vers le passé (RG-158) n'affiche aucun message.
+
+#### Scenario: Source injoignable avec un historique déjà conservé
+- **WHEN** l'actualisation des cours du CW8 échoue et le dernier cours du CW8 conservé date du 28/11/2026
+- **THEN** le message « Cours indisponible pour le CW8 : dernier cours connu du 28/11/2026 conservé. » est affiché et la comparaison au CW8 reste calculée avec les cours conservés
+
+## ADDED Requirements
+
+### Requirement: RG-158 Remontée de l'historique du CW8 vers le passé
+Lorsque la plus ancienne opération importée, exclues comprises, est antérieure au plus ancien cours du CW8 conservé, l'actualisation SHALL récupérer en plus les cours du dernier jour coté au plus tard le jour de cette opération jusqu'à la veille du plus ancien cours conservé, et les conserver. Sinon, aucun cours antérieur au dernier jour conservé n'est demandé, hors rechargement complet (RG-159).
+
+#### Scenario: Import d'une opération plus ancienne que l'historique conservé
+- **WHEN** les cours du CW8 sont conservés depuis le 31/01/2020, un achat du mercredi 15/05/2019 vient d'être importé et l'utilisateur clique sur « Actualiser les cours »
+- **THEN** les cours du CW8 du 15/05/2019 au 30/01/2020 sont aussi récupérés et conservés, et la comparaison au CW8 de cet achat est calculée
+
+### Requirement: RG-159 Rechargement complet périodique de l'historique du CW8
+Lorsque le dernier rechargement complet de l'historique du CW8 date de plus de 90 jours, ou n'a jamais eu lieu, l'actualisation SHALL récupérer tous les cours depuis le dernier jour coté au plus tard le jour de la plus ancienne opération importée, exclues comprises, jusqu'au jour même, et remplacer ceux conservés. La date du rechargement complet n'est retenue que si au moins un cours est obtenu.
+
+#### Scenario: Cours ancien corrigé par la source
+- **WHEN** le dernier rechargement complet date du 05/09/2026, le cours conservé du 10/03/2021 a depuis été corrigé par la source et l'utilisateur clique sur « Actualiser les cours » le 08/12/2026
+- **THEN** tout l'historique du CW8 est récupéré, le cours du 10/03/2021 est remplacé par sa valeur corrigée et le prochain rechargement complet n'a pas lieu avant le 09/03/2027
+
+### Requirement: RG-160 Rechargement sur rupture de l'historique du CW8
+Lorsque le cours du dernier jour conservé, obtenu de nouveau (RG-106), s'écarte de plus de 20 % de celui conservé pour ce jour, à la hausse ou à la baisse, l'actualisation SHALL recharger tout l'historique du CW8 dans la même actualisation, comme un rechargement complet (RG-159). Si ce rechargement échoue, aucun cours du CW8 obtenu lors de cette actualisation n'est conservé ; les cours des lignes (RG-16) le sont.
+
+#### Scenario: Historique réécrit par la source
+- **WHEN** le cours conservé du 02/12/2026 est de 600,00 € et la source le renvoie à 60,00 € après une division des parts du fonds
+- **THEN** tout l'historique du CW8 est récupéré et remplace les cours conservés dans la même actualisation, et la date du dernier rechargement complet devient celle du jour
