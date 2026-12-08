@@ -22,7 +22,7 @@ final class ThemeTest extends TestFonctionnel
     {
         $crawler = $this->ouvrir($page);
 
-        self::assertCount(1, $crawler->filter('header.entete .theme'), 'Le champ est dans l\'en-tête, à côté du menu.');
+        self::assertCount(1, $crawler->filter('#menu-lateral .theme'), 'Le champ est dans le menu latéral.');
         self::assertSame('Thème', $crawler->filter('label[for="theme"]')->text());
         self::assertCount(1, $crawler->filter('select#theme'));
         self::assertSame(
@@ -31,7 +31,7 @@ final class ThemeTest extends TestFonctionnel
         );
         self::assertSame(['', 'clair', 'sombre'], $crawler->filter('select#theme option')->each(static fn (Crawler $o): ?string => $o->attr('value')));
         self::assertNotNull($crawler->filter('.theme')->attr('hidden'), 'Masqué tant qu\'aucun script ne le révèle (RG-92).');
-        self::assertCount(1, $crawler->filter('header.entete nav ~ .theme'), 'À droite du menu.');
+        self::assertCount(1, $crawler->filter('#menu-lateral nav ~ .theme'), 'Au bas du menu latéral, sous le menu commun.');
     }
 
     /**
@@ -54,7 +54,7 @@ final class ThemeTest extends TestFonctionnel
     {
         $crawler = $this->ouvrir($page);
 
-        self::assertCount(1, $crawler->filter('select#theme'), 'Un seul champ « Thème » par page, dans l\'en-tête.');
+        self::assertCount(1, $crawler->filter('select#theme'), 'Un seul champ « Thème » par page, dans le menu latéral.');
         self::assertCount(1, $crawler->filter('.theme'));
         self::assertCount(0, $crawler->filter('dialog select, dialog .theme, dialog label[for="theme"], turbo-frame select, turbo-frame .theme'));
     }

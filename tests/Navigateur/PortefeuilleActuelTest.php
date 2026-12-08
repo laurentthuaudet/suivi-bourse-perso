@@ -779,7 +779,7 @@ final class PortefeuilleActuelTest extends NavigateurTestCase
 
         self::assertSame('même document', $this->script('return window.__document'));
         self::assertSame('Portefeuille actuel', $this->script('return document.title'));
-        self::assertSame(['Portefeuille actuel'], $this->textes('return [...document.querySelectorAll("header nav a[aria-current=page]")].map((a) => a.textContent.trim())'));
+        self::assertSame(['Portefeuille actuel'], $this->textes('return [...document.querySelectorAll("#menu-lateral nav a[aria-current=page]")].map((a) => a.textContent.trim())'));
         self::assertSame(['70,0 %', '30,0 %'], $this->parts());
 
         $this->cliquer('#menu-lignes');
@@ -803,7 +803,8 @@ final class PortefeuilleActuelTest extends NavigateurTestCase
 
         self::assertFalse($this->vrai('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
         self::assertTrue($this->vrai('return document.getElementById("camembert").getBoundingClientRect().bottom <= document.getElementById("repartition").getBoundingClientRect().top'), 'Le camembert est au-dessus de la répartition.');
-        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("header nav a")]; return liens.length === 4 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les quatre liens du menu restent accessibles.');
+        $this->ouvrirLeMenu();
+        self::assertTrue($this->vrai('const liens = [...document.querySelectorAll("#menu-lateral nav a")]; return liens.length === 4 && liens.every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })'), 'Les quatre liens du menu restent accessibles.');
     }
 
     #[DataProvider('themes')]

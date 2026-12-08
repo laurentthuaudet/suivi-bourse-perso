@@ -170,7 +170,7 @@ final class PresentationTest extends NavigateurTestCase
             JS);
 
         $insuffisants = $this->contrastesInsuffisants([
-            'body', 'h1', '.marque', 'header nav a', 'header nav a[aria-current="page"]', '.sous-titre',
+            'body', 'h1', '.marque', '#menu-lateral nav a', '#menu-lateral nav a[aria-current="page"]', '.sous-titre',
             '.chiffre dt', '.chiffre dd', '.chiffre dd.positif, .chiffre dd.negatif',
             'th', 'td.instrument a', '.details', 'td.nombre', 'td.gain.positif', 'td.gain.negatif', 'td.performance.positif', 'td.performance.negatif', 'td.rendement.positif', 'td.rendement.negatif',
             '.pastille.detenue', '.pastille.soldee',
@@ -443,7 +443,7 @@ final class PresentationTest extends NavigateurTestCase
 
         $this->navigateur->request('GET', '/');
         $insuffisants = $this->contrastesInsuffisantsAuSurvol([
-            'header nav a[aria-current="page"]', '#menu-imports', 'button.importer', '#formulaire-actualisation button', 'td.instrument a', '.theme select',
+            '#menu-lateral nav a[aria-current="page"]', '#menu-imports', 'button.importer', '#formulaire-actualisation button', 'td.instrument a', '.theme select',
         ]);
         $this->navigateur->request('GET', '/imports');
         $insuffisants = [...$insuffisants, ...$this->contrastesInsuffisantsAuSurvol(['button.supprimer'])];

@@ -207,15 +207,48 @@ a {
     outline-offset: 2px;
 }
 
-/* Menu commun (RG-65) */
-.entete {
-    display: flex;
-    flex-wrap: wrap;
+/* Menu latéral (RG-65, RG-161 à RG-165). Sans attribut data-menu sur <html> (scripts désactivés), le menu est affiché ouvert, sans bouton. */
+.menu-bouton {
+    display: none;
     align-items: center;
-    justify-content: space-between;
-    gap: .5rem 1.5rem;
-    padding: .9rem 0;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    flex: none;
+}
+
+.menu-bouton-page {
+    margin-top: .75rem;
+}
+
+html[data-menu] .menu-bouton-page,
+html[data-menu] .menu-bouton-menu {
+    display: inline-flex;
+}
+
+/* Menu ouvert, le bouton de la page garde sa place sans se montrer : la page ne bouge pas à l'ouverture et à la fermeture (RG-161). */
+html[data-menu="ouvert"] .menu-bouton-page {
+    visibility: hidden;
+}
+
+.menu-voile {
+    display: none;
+}
+
+.menu-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem .75rem;
     border-bottom: 1px solid var(--bordure);
+    background: var(--surface);
+}
+
+.menu-tete {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
 }
 
 .marque {
@@ -223,35 +256,111 @@ a {
     letter-spacing: .01em;
 }
 
-.entete nav {
+.menu-lateral nav {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: .25rem;
 }
 
-.entete nav a {
-    padding: .4rem .9rem;
+.menu-lateral nav a {
+    padding: .5rem .9rem;
     border-radius: 999px;
     color: var(--texte);
     text-decoration: none;
     font-weight: 500;
 }
 
-.entete nav a:hover {
+.menu-lateral nav a:hover {
     background: var(--survol);
 }
 
-.entete nav a[aria-current="page"] {
+.menu-lateral nav a[aria-current="page"] {
     background: var(--accent-doux);
     color: var(--sur-accent-doux);
     font-weight: 700;
 }
 
-/* Champ « Thème » (RG-91) : masqué tant que le script ne l'a pas révélé (RG-92, scripts désactivés). */
+/* Fenêtre large (1024 pixels et plus) : le menu est à côté de la page, qui se resserre. */
+@media (min-width: 1024px) {
+    html {
+        padding-left: 15rem;
+        transition: padding-left .2s ease;
+    }
+
+    html[data-menu="ferme"] {
+        padding-left: 0;
+    }
+
+    .menu-lateral {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 20;
+        width: 15rem;
+        overflow: hidden auto;
+        border-right: 1px solid var(--bordure);
+        border-bottom: 0;
+        transition: transform .2s ease, visibility 0s;
+    }
+
+    html[data-menu="ferme"] .menu-lateral {
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform .2s ease, visibility 0s linear .2s;
+    }
+}
+
+/* Fenêtre étroite : sans script, le menu est en tête de page ; avec script, il glisse par-dessus la page estompée. */
+@media (max-width: 1023.98px) {
+    html[data-menu] .menu-lateral {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 20;
+        width: min(15rem, 85vw);
+        overflow: hidden auto;
+        border-right: 1px solid var(--bordure);
+        border-bottom: 0;
+        transition: transform .2s ease, visibility 0s;
+    }
+
+    html[data-menu="ferme"] .menu-lateral {
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform .2s ease, visibility 0s linear .2s;
+    }
+
+    html[data-menu="ouvert"] {
+        overflow: hidden;
+    }
+
+    html[data-menu="ouvert"] .menu-voile {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 19;
+        background: var(--voile);
+    }
+}
+
+/* Appareil réglé pour réduire les animations (RG-165), et affichage d'une page dans l'état retenu (RG-164) : aucune transition. */
+@media (prefers-reduced-motion: reduce) {
+    html,
+    .menu-lateral {
+        transition: none !important;
+    }
+}
+
+html[data-menu-instantane],
+html[data-menu-instantane] .menu-lateral {
+    transition: none !important;
+}
+
+/* Champ « Thème » (RG-91) : au bas du menu latéral ; masqué tant que le script ne l'a pas révélé (RG-92, scripts désactivés). */
 .theme {
     display: flex;
-    align-items: center;
-    gap: .5rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .35rem;
+    margin-top: auto;
 }
 
 .theme[hidden] {

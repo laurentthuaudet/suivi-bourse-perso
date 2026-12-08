@@ -149,7 +149,7 @@ final class PanneauImportTest extends NavigateurTestCase
         self::assertSame('fermer-panneau', $this->elementActif());
         for ($i = 0; $i < 8; ++$i) {
             $this->navigateur->getKeyboard()->pressKey(WebDriverKeys::TAB);
-            self::assertTrue((bool) $this->script('return document.activeElement.closest(".page-sous-panneau, header.entete") === null'), 'Tab ne rejoint pas la page ni le menu (appui '.($i + 1).').');
+            self::assertTrue((bool) $this->script('return document.activeElement.closest(".page-sous-panneau, #menu-lateral") === null'), 'Tab ne rejoint pas la page ni le menu (appui '.($i + 1).').');
         }
         $focus = $this->script('const b = document.querySelector("#imports button.supprimer"); b.focus(); return document.activeElement === b');
         self::assertFalse($focus, '« Supprimer » de la page derrière ne peut pas recevoir la sélection.');

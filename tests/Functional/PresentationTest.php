@@ -26,17 +26,17 @@ final class PresentationTest extends TestFonctionnel
         $crawler = $this->client->request('GET', $chemin);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['Lignes', 'Portefeuille actuel', 'Objectifs de cours', 'Imports'], $crawler->filter('header nav a')->each(static fn (Crawler $a): string => $a->text()));
+        self::assertSame(['Lignes', 'Portefeuille actuel', 'Objectifs de cours', 'Imports'], $crawler->filter('#menu-lateral nav a')->each(static fn (Crawler $a): string => $a->text()));
         self::assertSame('/', $crawler->filter('#menu-lignes')->attr('href'));
         self::assertSame('/portefeuille', $crawler->filter('#menu-portefeuille')->attr('href'));
         self::assertSame('/objectifs', $crawler->filter('#menu-objectifs')->attr('href'));
         self::assertSame('/imports', $crawler->filter('#menu-imports')->attr('href'));
         self::assertSame(
             null === $courante ? [] : [$courante],
-            $crawler->filter('header nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()),
+            $crawler->filter('#menu-lateral nav a[aria-current="page"]')->each(static fn (Crawler $a): string => $a->text()),
         );
         self::assertStringNotContainsString('Retour à la liste des lignes', $crawler->text());
-        self::assertSame('Portefeuille', $crawler->filter('header .marque')->text());
+        self::assertSame('Portefeuille', $crawler->filter('#menu-lateral .marque')->text());
     }
 
     #[TestDox('RG-65 — Liste des lignes : « Performance des lignes » une seule fois dans la page (le titre), « Portefeuille » en haut, titre de l\'onglet inchangé')]
@@ -49,7 +49,7 @@ final class PresentationTest extends TestFonctionnel
         self::assertSame(1, substr_count($crawler->filter('body')->text(), 'Performance des lignes'));
         self::assertSame('Performance des lignes', $crawler->filter('h1')->text());
         self::assertSame('Performance des lignes', $crawler->filter('title')->text());
-        self::assertSame('Portefeuille', $crawler->filter('header .marque')->text());
+        self::assertSame('Portefeuille', $crawler->filter('#menu-lateral .marque')->text());
     }
 
     /**
@@ -76,7 +76,7 @@ final class PresentationTest extends TestFonctionnel
         $imports = $this->client->click($historique->filter('#menu-imports')->link());
 
         self::assertSame('/imports', parse_url($this->client->getRequest()->getUri(), \PHP_URL_PATH));
-        self::assertSame('Imports', $imports->filter('header nav a[aria-current="page"]')->text());
+        self::assertSame('Imports', $imports->filter('#menu-lateral nav a[aria-current="page"]')->text());
         self::assertSame('Imports', $imports->filter('h1')->text());
     }
 
@@ -84,8 +84,8 @@ final class PresentationTest extends TestFonctionnel
     public function testRG65PasDeMenuDansLaBoite(): void
     {
         $liste = $this->client->request('GET', '/');
-        self::assertCount(0, $liste->filter('dialog nav, dialog header, dialog .marque'));
-        self::assertCount(1, $liste->filter('header nav'));
+        self::assertCount(0, $liste->filter('dialog nav, dialog header, dialog .marque, dialog #menu-lateral'));
+        self::assertCount(1, $liste->filter('#menu-lateral nav'));
 
         $this->sanofi();
         foreach (['/import', '/imports/'.$this->dernierImport()->getId().'/suppression'] as $adresse) {

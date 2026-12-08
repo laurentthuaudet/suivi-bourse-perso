@@ -226,6 +226,7 @@ abstract class NavigateurTestCase extends PantherTestCase
         $this->reprise = null;
         $this->reprises = 0;
         $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 900));
+        $this->cdp('Emulation.clearDeviceMetricsOverride', []);
         $this->conditionsReseau(0);
     }
 
@@ -250,6 +251,60 @@ abstract class NavigateurTestCase extends PantherTestCase
 
         EffaceurBaseNavigateur::effacer($this->connexion());
         self::$serveurControle = true;
+    }
+
+    /**
+     * Le menu latéral (RG-161) est dans l'état « ouvert » de l'attribut data-menu de <html>.
+     */
+    protected function menuOuvert(): bool
+    {
+        return 'ouvert' === $this->script('return document.documentElement.dataset.menu ?? null');
+    }
+
+    /**
+     * Ouvre le menu latéral s'il est fermé, une fois le contrôleur « menu » connecté (le clic d'avant ne ferait rien), et attend la fin du glissement.
+     */
+    protected function ouvrirLeMenu(): void
+    {
+        $this->attendre(function (): bool {
+            if (!$this->menuOuvert()) {
+                $this->script('document.querySelector(".menu-bouton-page").click()');
+            }
+
+            return $this->menuOuvert();
+        }, 'Le menu latéral ne s\'ouvre pas.');
+        $this->attendreMenuStable();
+    }
+
+    protected function fermerLeMenu(): void
+    {
+        $this->attendre(function (): bool {
+            if ($this->menuOuvert()) {
+                $this->script('document.querySelector(".menu-bouton-menu").click()');
+            }
+
+            return !$this->menuOuvert();
+        }, 'Le menu latéral ne se ferme pas.');
+        $this->attendreMenuStable();
+    }
+
+    /**
+     * Attend la fin du glissement : le menu est entièrement dans la fenêtre (ouvert) ou entièrement à gauche (fermé).
+     */
+    protected function attendreMenuStable(): void
+    {
+        $this->attendre(fn (): bool => true === $this->script(<<<'JS'
+            const r = document.querySelector('#menu-lateral').getBoundingClientRect();
+            return document.documentElement.dataset.menu === 'ouvert' ? r.left === 0 : r.right <= 0;
+            JS), 'Le glissement du menu ne se termine pas.');
+    }
+
+    /**
+     * Taille exacte de la zone d'affichage (largeur de fenêtre au sens des media queries, barre de défilement comprise).
+     */
+    protected function redimensionner(int $largeur, int $hauteur = 800): void
+    {
+        $this->cdp('Emulation.setDeviceMetricsOverride', ['width' => $largeur, 'height' => $hauteur, 'deviceScaleFactor' => 1, 'mobile' => false]);
     }
 
     protected function pilote(): RemoteWebDriver
@@ -427,11 +482,11 @@ abstract class NavigateurTestCase extends PantherTestCase
     }
 
     /**
-     * Largeur de l'en-tête de la page : elle change si la page se décale quand la barre de défilement apparaît ou disparaît.
+     * Largeur de la page (corps) : elle change si la page se décale quand la barre de défilement apparaît ou disparaît.
      */
     protected function largeurDeLEntete(): float
     {
-        $largeur = $this->script('return document.querySelector("header.entete").getBoundingClientRect().width');
+        $largeur = $this->script('return document.body.getBoundingClientRect().width');
         self::assertIsNumeric($largeur);
 
         return (float) $largeur;
