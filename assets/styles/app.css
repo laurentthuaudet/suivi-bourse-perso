@@ -786,7 +786,7 @@ td.statut .a-renseigner {
 /* Panneau d'une ligne (RG-79 à RG-90) : tiroir à droite, par-dessus la liste estompée. */
 dialog.panneau {
     position: fixed;
-    /* Le tiroir recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée par le contrôleur « panneau »). */
+    /* Le tiroir recouvre aussi la place réservée à la barre de défilement de la page (largeur mesurée dans barre_defilement.js). */
     inset: 0 calc(-1 * var(--barre-defilement, 0px)) 0 auto;
     width: min(44rem, 100vw + var(--barre-defilement, 0px));
     max-width: calc(100vw + var(--barre-defilement, 0px));

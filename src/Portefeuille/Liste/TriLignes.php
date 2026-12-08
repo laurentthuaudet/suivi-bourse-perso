@@ -102,7 +102,7 @@ final class TriLignes
                 default => [self::PRESENTE, DureeDetention::cleDeTri($ligne->joursDetention())],
             },
             ColonneTri::Performance => null === $ligne->performance ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->performance * 100, 2)],
-            ColonneTri::EcartCw8 => null === $ligne->ecartCw8() ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->ecartCw8(), 1)],
+            ColonneTri::EcartCw8 => null === ($ecart = $ligne->ecartCw8()) ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ecart, 1)],
         };
     }
 

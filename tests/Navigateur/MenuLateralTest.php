@@ -93,7 +93,7 @@ final class MenuLateralTest extends NavigateurTestCase
         $this->script('window.__marque = 2');
         $this->fermerLeMenu();
         $this->ouvrirLeMenu();
-        self::assertSame($valeur, $this->script('return document.querySelector("td.objectif-central input").value'), 'La saisie d\x27un objectif est conservée.');
+        self::assertSame($valeur, $this->script('return document.querySelector("td.objectif-central input").value'), 'La saisie d\'un objectif est conservée.');
         self::assertSame(2, $this->script('return window.__marque'), 'Sans rechargement.');
         self::assertSame('/objectifs', parse_url($this->navigateur->getCurrentURL(), \PHP_URL_PATH));
     }
@@ -647,7 +647,7 @@ final class MenuLateralTest extends NavigateurTestCase
         yield 'RG-164 — retenu ouvert' => ['ouvert'];
     }
 
-    #[TestDox('RG-164 — Retour après « Importer » et après « Actualiser les cours » : la page revient dans l\'état retenu, sans animation')]
+    #[TestDox('RG-164 — Retour après « Actualiser les cours » : la page revient dans l\'état retenu, sans animation')]
     public function testRG164RetourApresLesActions(): void
     {
         $this->reduireLesAnimations(false); // Les animations sont actives : l'absence de transition prouve l'affichage direct.
@@ -667,7 +667,7 @@ final class MenuLateralTest extends NavigateurTestCase
         self::assertSame(0, $this->script('return window.__menu.transitions'));
     }
 
-    #[TestDox('RG-164 — Retour après « Importer » : la liste revient dans l\x27état retenu (fermé), sans animation et sans avoir montré l\x27état ouvert')]
+    #[TestDox('RG-164 — Retour après « Importer » : la liste revient dans l\'état retenu (fermé), sans animation et sans avoir montré l\'état ouvert')]
     public function testRG164RetourApresImporter(): void
     {
         $this->reduireLesAnimations(false);
@@ -685,11 +685,11 @@ final class MenuLateralTest extends NavigateurTestCase
         $this->attendrePage();
 
         self::assertFalse($this->menuOuvert());
-        self::assertSame(['ferme'], $this->script('return window.__menu.etats'), 'Jamais l\x27état ouvert.');
+        self::assertSame(['ferme'], $this->script('return window.__menu.etats'), 'Jamais l\'état ouvert.');
         self::assertSame(0, $this->script('return window.__menu.transitions'), 'Sans animation.');
     }
 
-    #[TestDox('RG-164 — Menu ouvert sur fenêtre étroite puis fenêtre agrandie, état retenu « ouvert » : la page reste utilisable (rien d\x27inerte), clic et Tab compris')]
+    #[TestDox('RG-164 — Menu ouvert sur fenêtre étroite puis fenêtre agrandie, état retenu « ouvert » : la page reste utilisable (rien d\'inerte), clic et Tab compris')]
     public function testRG164FenetreAgrandieMenuOuvertPageUtilisable(): void
     {
         $this->portefeuille();
@@ -699,7 +699,7 @@ final class MenuLateralTest extends NavigateurTestCase
         self::assertTrue((bool) $this->script('return [...document.body.children].some((e) => e.inert)'), 'Fenêtre étroite, menu ouvert : la page est inerte.');
 
         $this->redimensionner(1280, 800);
-        $this->attendre(fn (): bool => false === $this->script('return [...document.body.children].some((e) => e.inert)'), 'La page reste inerte après l\x27agrandissement.');
+        $this->attendre(fn (): bool => false === $this->script('return [...document.body.children].some((e) => e.inert)'), 'La page reste inerte après l\'agrandissement.');
 
         self::assertTrue($this->menuOuvert());
         $this->script('document.activeElement.blur()');

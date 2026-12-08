@@ -47,7 +47,7 @@ final class PlanHistoriqueCw8Test extends TestCase
     public static function presentDemande(): iterable
     {
         yield 'dernier cours du jour même' => ['2026-12-08', '2026-12-08'];
-        yield 'dernier cours un vendredi, actualisation le dimanche (même demande, la date du jour change)' => ['2026-12-04', '2026-12-04'];
+        yield 'dernier cours un vendredi (demande inchangée)' => ['2026-12-04', '2026-12-04'];
         yield 'actualisation suivante (scénario)' => ['2026-12-02', '2026-12-02'];
     }
 
