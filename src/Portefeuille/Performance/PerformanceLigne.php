@@ -37,7 +37,7 @@ final readonly class PerformanceLigne
         public int $nombreExclues,
         public array $fluxOperations,
         public PeriodesDetention $periodes,
-        public ?IndicateursListe $indicateursListe = null,
+        public private(set) ?IndicateursListe $indicateursListe = null,
     ) {
     }
 

@@ -22,14 +22,4 @@ class EtatHistoriqueCw8
 
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $dernierRechargementComplet = null;
-
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
-    public function getDernierRechargementComplet(): ?\DateTimeImmutable
-    {
-        return $this->dernierRechargementComplet;
-    }
 }

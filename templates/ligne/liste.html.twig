@@ -152,7 +152,8 @@
                                     {{- ligne.performance|pourcentage -}}
                                     {%- if ligne.moinsDUnAn %}<small class="moins-d-un-an">moins d'un an</small>{% endif -%}
                                 </td>
-                                <td class="ecart nombre {{ ligne.ecartCw8|tendance_ecart }}">{{ ligne.ecartCw8 is null ? '—' : ligne.ecartCw8|ecart ~ ' pts' }}</td>
+                                {%- set ecart = ligne.ecartCw8 %}
+                                <td class="ecart nombre {{ ecart|tendance_ecart }}">{{ ecart is null ? '—' : ecart|ecart ~ ' pts' }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>
