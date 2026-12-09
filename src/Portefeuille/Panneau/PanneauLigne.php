@@ -7,6 +7,7 @@ namespace App\Portefeuille\Panneau;
 use App\Portefeuille\Detention\DureeDetention;
 use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Detention\PeriodesDetention;
+use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Performance\FluxRetenu;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\ResultatCw8;
@@ -14,7 +15,7 @@ use BcMath\Number;
 
 /**
  * Tout ce que montre le panneau d'une ligne : en-tête (RG-28), chiffres clés (RG-83 à RG-86), périodes de détention (RG-87 à RG-89),
- * flux retenus (RG-90) et opérations importées (RG-14, RG-25).
+ * flux retenus (RG-90), frise des opérations (RG-166 à RG-176) et opérations importées (RG-14, RG-25).
  */
 final readonly class PanneauLigne
 {
@@ -32,6 +33,7 @@ final readonly class PanneauLigne
         public ?Number $coursDevise,
         public ?string $devise,
         public ResultatCw8 $cw8,
+        public FriseLigne $frise,
     ) {
     }
 

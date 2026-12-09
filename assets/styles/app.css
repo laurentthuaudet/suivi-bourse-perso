@@ -60,6 +60,19 @@
     /* Fourchette des objectifs de cours (RG-149) : piste, traits d'extrémité, trait central et point du cours distincts du fond et entre eux. */
     --fourchette-piste: #c3cde0;
     --fourchette-extremite: #52606d;
+
+    /* Frise des opérations d'une ligne (RG-166 à RG-176) : texte des graduations, grille, trait du zéro, bandes de détention, courbes et points. */
+    --frise-texte: #52606d;
+    --frise-grille: #e4e9f0;
+    --frise-zero: #52606d;
+    --frise-bande: rgba(82, 96, 109, .2);
+    --frise-argent: #1f2933;
+    --frise-cw8: #1d4ed8;
+    --frise-valeur: #7c3aed;
+    --frise-achat: #c2410c;
+    --frise-vente: #0b6b34;
+    --frise-dividende: #0b6b34;
+    --frise-division: #7b8794;
 }
 
 /* Thème sombre choisi (RG-91). */
@@ -113,6 +126,19 @@
     --camembert-masquee: #6b7787;
     --fourchette-piste: #3a4658;
     --fourchette-extremite: #a6b3c3;
+
+    /* Frise des opérations (RG-166 à RG-176), thème sombre. */
+    --frise-texte: #a6b3c3;
+    --frise-grille: #2a3441;
+    --frise-zero: #a6b3c3;
+    --frise-bande: rgba(166, 179, 195, .24);
+    --frise-argent: #e6ebf1;
+    --frise-cw8: #8db0ff;
+    --frise-valeur: #c4a5ff;
+    --frise-achat: #fb923c;
+    --frise-vente: #4ade80;
+    --frise-dividende: #4ade80;
+    --frise-division: #8b98a8;
 }
 
 /* Thème clair choisi (RG-91) : les éléments dessinés par le navigateur suivent le choix, pas l'appareil. */
@@ -170,6 +196,19 @@
         --camembert-masquee: #6b7787;
         --fourchette-piste: #3a4658;
         --fourchette-extremite: #a6b3c3;
+
+        /* Frise des opérations (RG-166 à RG-176), thème sombre de l'appareil. */
+        --frise-texte: #a6b3c3;
+        --frise-grille: #2a3441;
+        --frise-zero: #a6b3c3;
+        --frise-bande: rgba(166, 179, 195, .24);
+        --frise-argent: #e6ebf1;
+        --frise-cw8: #8db0ff;
+        --frise-valeur: #c4a5ff;
+        --frise-achat: #fb923c;
+        --frise-vente: #4ade80;
+        --frise-dividende: #4ade80;
+        --frise-division: #8b98a8;
     }
 }
 
@@ -1205,6 +1244,129 @@ body > turbo-frame#boite {
 
 .message-camembert[hidden] {
     display: none;
+}
+
+/* Frise des opérations d'une ligne (RG-166 à RG-176). */
+.frise-graphique[hidden],
+.frise-infobulle[hidden],
+.message-frise[hidden] {
+    display: none;
+}
+
+.frise-toile {
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    height: 18rem;
+}
+
+.frise-toile canvas {
+    display: block;
+    touch-action: pan-y;
+}
+
+.frise-infobulle {
+    position: absolute;
+    z-index: 1;
+    max-width: 16rem;
+    padding: .4rem .6rem;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--texte);
+    box-shadow: var(--ombre);
+    font-size: .85rem;
+    line-height: 1.35;
+    pointer-events: none;
+}
+
+.frise-infobulle p {
+    margin: 0;
+}
+
+.frise-infobulle .frise-infobulle-date {
+    font-weight: 600;
+}
+
+.message-frise {
+    margin: .5rem 0 0;
+    padding: 1rem;
+    border: 1px dashed var(--bordure);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--discret);
+}
+
+.frise-legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: .5rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .9rem;
+    color: var(--discret);
+}
+
+.frise-legende li {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+}
+
+.frise-legende .signe {
+    display: inline-block;
+    flex: none;
+    width: .8rem;
+    height: .8rem;
+}
+
+.signe-periode {
+    background: var(--frise-bande);
+}
+
+.signe-argent,
+.signe-cw8 {
+    height: 0 !important;
+    width: 1.4rem !important;
+}
+
+.signe-argent {
+    border-top: 2px dashed var(--frise-argent);
+}
+
+.signe-cw8 {
+    border-top: 2px solid var(--frise-cw8);
+}
+
+.signe-valeur,
+.signe-achat,
+.signe-vente,
+.signe-dividende,
+.signe-division {
+    border-radius: 50%;
+}
+
+.signe-valeur {
+    background: var(--frise-valeur);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--frise-valeur);
+}
+
+.signe-achat {
+    background: var(--frise-achat);
+}
+
+.signe-vente {
+    background: var(--frise-vente);
+}
+
+.signe-dividende {
+    background: var(--frise-dividende);
+    transform: scale(.7);
+}
+
+.signe-division {
+    background: var(--frise-division);
 }
 
 .repartition {

@@ -28,7 +28,48 @@ final readonly class SerieCw8
      */
     public function coursAu(\DateTimeImmutable $jour): ?Number
     {
-        $cible = $jour->format('Y-m-d');
+        $indice = $this->indiceAu($jour->format('Y-m-d'));
+
+        return null === $indice ? null : $this->clotures[$indice];
+    }
+
+    /**
+     * Plus récent jour coté conservé ; `null` si aucun cours n'est conservé (RG-170).
+     */
+    public function dernierJour(): ?\DateTimeImmutable
+    {
+        return [] === $this->jours ? null : new \DateTimeImmutable($this->jours[\count($this->jours) - 1]);
+    }
+
+    /**
+     * Jours cotés compris entre deux dates, bornes incluses, avec leur clôture (RG-170) ; un jour non coté n'y figure pas.
+     *
+     * @return array<string, Number> clôture par jour « AAAA-MM-JJ », par ordre croissant
+     */
+    public function cotationsEntre(\DateTimeImmutable $debut, \DateTimeImmutable $fin): array
+    {
+        $premier = $debut->format('Y-m-d');
+        $dernier = $fin->format('Y-m-d');
+        $indice = $this->indiceAu($premier);
+        if (null === $indice) {
+            $indice = 0;
+        } elseif ($this->jours[$indice] < $premier) {
+            ++$indice;
+        }
+
+        $cotations = [];
+        for ($nombre = \count($this->jours); $indice < $nombre && $this->jours[$indice] <= $dernier; ++$indice) {
+            $cotations[$this->jours[$indice]] = $this->clotures[$indice];
+        }
+
+        return $cotations;
+    }
+
+    /**
+     * Indice du jour coté le plus récent qui ne dépasse pas le jour donné (« AAAA-MM-JJ »), recherche dichotomique.
+     */
+    private function indiceAu(string $cible): ?int
+    {
         $bas = 0;
         $haut = \count($this->jours) - 1;
         $trouve = null;
@@ -42,6 +83,6 @@ final readonly class SerieCw8
             }
         }
 
-        return null === $trouve ? null : $this->clotures[$trouve];
+        return $trouve;
     }
 }

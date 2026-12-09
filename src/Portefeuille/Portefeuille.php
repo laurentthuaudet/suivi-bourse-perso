@@ -9,6 +9,7 @@ use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\Panneau\ElementHistorique;
+use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\ComparaisonCw8;
@@ -118,17 +119,20 @@ final readonly class Portefeuille
         $performance = CalculPerformance::ligne($ligne, $operations);
         $devise = $ligne->coursDevise();
         $valeurDevise = null === $devise || 'EUR' === $devise ? null : $ligne->coursDeviseValeur();
+        $aujourdhui = $this->aujourdhui();
+        $serie = $this->coursCw8->serie();
 
         return new PanneauLigne(
             performance: $performance,
             elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations->toutes),
             periodes: $performance->periodes,
-            aujourdhui: $this->aujourdhui(),
+            aujourdhui: $aujourdhui,
             flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
-            cw8: ComparaisonCw8::ligne($performance, $this->coursCw8->serie()),
+            cw8: ComparaisonCw8::ligne($performance, $serie),
+            frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui),
         );
     }
 
