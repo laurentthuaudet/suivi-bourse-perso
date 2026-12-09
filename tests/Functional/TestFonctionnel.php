@@ -13,6 +13,8 @@ use App\Import\SuppressionImport;
 use App\Repository\CoursCw8Repository;
 use App\Tests\Double\CoursEnMemoire;
 use App\Tests\Double\HistoriqueCw8EnMemoire;
+use App\Tests\Double\HistoriqueLigneEnMemoire;
+use App\Tests\Double\HistoriqueTauxEnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport;
 use App\Tests\Support\Fabrique;
@@ -37,6 +39,8 @@ abstract class TestFonctionnel extends WebTestCase
         // Source disponible par défaut : un test de RG-107 la rend indisponible.
         HistoriqueCw8EnMemoire::definir('2000-01-03', '100');
         TauxChangeEnMemoire::reinitialiser();
+        HistoriqueLigneEnMemoire::reinitialiser();
+        HistoriqueTauxEnMemoire::reinitialiser();
     }
 
     protected function tearDown(): void

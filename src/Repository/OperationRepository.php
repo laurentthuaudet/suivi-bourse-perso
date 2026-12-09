@@ -105,6 +105,24 @@ class OperationRepository extends ServiceEntityRepository
         return \is_string($date) ? new \DateTimeImmutable($date) : null;
     }
 
+    /**
+     * Plus ancienne et plus récente opération importée de chaque ligne, exclues comprises (RG-180).
+     *
+     * @return array<int, array{\DateTimeImmutable, \DateTimeImmutable}> par identifiant de ligne
+     */
+    public function bornesParLigne(): array
+    {
+        $bornes = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric('SELECT ligne_id, MIN(date), MAX(date) FROM operation GROUP BY ligne_id') as [$ligne, $plusAncienne, $derniere]) {
+            if (!\is_int($ligne) || !\is_string($plusAncienne) || !\is_string($derniere)) {
+                throw new \UnexpectedValueException('Bornes des opérations illisibles.');
+            }
+            $bornes[$ligne] = [new \DateTimeImmutable($plusAncienne), new \DateTimeImmutable($derniere)];
+        }
+
+        return $bornes;
+    }
+
     public function nombreDeLImport(Import $import): int
     {
         return $this->count(['import' => $import]);

@@ -28,32 +28,22 @@ final readonly class QuantiteDetenue
      */
     public static function calculer(array $operations): self
     {
-        $parJour = [];
-        foreach ($operations as $operation) {
-            $parJour[$operation->date->format('Y-m-d')][] = $operation;
-        }
-        ksort($parJour);
+        [$parJour, $divisionARenseigner] = self::parcourir($operations);
 
-        $quantite = new Number(0);
-        $divisionARenseigner = false;
-        foreach ($parJour as $operationsDuJour) {
-            foreach ($operationsDuJour as $operation) {
-                if (TypeOperation::Division !== $operation->type) {
-                    continue;
-                }
-                $ratio = $operation->ratioDivision();
-                if (null === $ratio) {
-                    $divisionARenseigner = true;
-                } else {
-                    $quantite = $quantite->mul($ratio);
-                }
-            }
-            foreach ($operationsDuJour as $operation) {
-                $quantite = $quantite->add(self::variation($operation));
-            }
-        }
+        return new self([] === $parJour ? new Number(0) : $parJour[array_key_last($parJour)], $divisionARenseigner);
+    }
 
-        return new self($quantite, $divisionARenseigner);
+    /**
+     * Quantité détenue à la fin de chaque jour où une opération a lieu (RG-09, RG-177) : la même définition que `calculer()`.
+     * Elle peut être négative ou nulle ; l'appelant la ramène à zéro hors période de détention (RG-87).
+     *
+     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
+     *
+     * @return array<string, Number> quantité par jour « AAAA-MM-JJ », par ordre croissant
+     */
+    public static function parJour(array $operations): array
+    {
+        return self::parcourir($operations)[0];
     }
 
     /**
@@ -78,5 +68,42 @@ final readonly class QuantiteDetenue
             TypeOperation::Vente => new Number(0)->sub($quantite),
             TypeOperation::Dividende, TypeOperation::Division => new Number(0),
         };
+    }
+
+    /**
+     * @param list<Operation> $operations
+     *
+     * @return array{array<string, Number>, bool} quantité en fin de chaque jour d'opération, et présence d'une division sans ratio
+     */
+    private static function parcourir(array $operations): array
+    {
+        $parJour = [];
+        foreach ($operations as $operation) {
+            $parJour[$operation->date->format('Y-m-d')][] = $operation;
+        }
+        ksort($parJour);
+
+        $quantite = new Number(0);
+        $divisionARenseigner = false;
+        $fins = [];
+        foreach ($parJour as $jour => $operationsDuJour) {
+            foreach ($operationsDuJour as $operation) {
+                if (TypeOperation::Division !== $operation->type) {
+                    continue;
+                }
+                $ratio = $operation->ratioDivision();
+                if (null === $ratio) {
+                    $divisionARenseigner = true;
+                } else {
+                    $quantite = $quantite->mul($ratio);
+                }
+            }
+            foreach ($operationsDuJour as $operation) {
+                $quantite = $quantite->add(self::variation($operation));
+            }
+            $fins[$jour] = $quantite;
+        }
+
+        return [$fins, $divisionARenseigner];
     }
 }

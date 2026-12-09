@@ -10,8 +10,8 @@ namespace App\Cours;
 final readonly class EnCoursCw8
 {
     public function __construct(
-        public PlanHistoriqueCw8 $plan,
-        public ?BornesCoursCw8 $bornes,
+        public PlanHistorique $plan,
+        public ?BornesCours $bornes,
         public ?HistoriqueCw8Attendu $complet,
         public ?HistoriqueCw8Attendu $present,
         public ?HistoriqueCw8Attendu $remontee,

@@ -36,3 +36,5 @@ when@test:
         App\Change\FournisseurTauxChange: '@App\Tests\Double\TauxChangeEnMemoire'
         App\Cours\FournisseurCours: '@App\Tests\Double\CoursEnMemoire'
         App\Cours\FournisseurHistoriqueCw8: '@App\Tests\Double\HistoriqueCw8EnMemoire'
+        App\Cours\FournisseurHistoriqueLigne: '@App\Tests\Double\HistoriqueLigneEnMemoire'
+        App\Change\FournisseurHistoriqueTaux: '@App\Tests\Double\HistoriqueTauxEnMemoire'

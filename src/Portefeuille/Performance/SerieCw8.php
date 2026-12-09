@@ -8,19 +8,18 @@ use BcMath\Number;
 
 /**
  * Cours de clôture quotidiens du CW8 conservés (RG-106), triés par jour.
- *
- * La recherche est dichotomique : une liste de plusieurs milliers de jours est interrogée pour chaque flux de chaque ligne.
  */
 final readonly class SerieCw8
 {
+    private SerieJournaliere $serie;
+
     /**
      * @param list<string> $jours    jours « AAAA-MM-JJ », triés par ordre croissant
      * @param list<Number> $clotures clôture de chaque jour, dans le même ordre
      */
-    public function __construct(
-        private array $jours,
-        private array $clotures,
-    ) {
+    public function __construct(array $jours, array $clotures)
+    {
+        $this->serie = new SerieJournaliere($jours, $clotures);
     }
 
     /**
@@ -28,9 +27,7 @@ final readonly class SerieCw8
      */
     public function coursAu(\DateTimeImmutable $jour): ?Number
     {
-        $indice = $this->indiceAu($jour->format('Y-m-d'));
-
-        return null === $indice ? null : $this->clotures[$indice];
+        return $this->serie->valeurAu($jour);
     }
 
     /**
@@ -38,7 +35,7 @@ final readonly class SerieCw8
      */
     public function dernierJour(): ?\DateTimeImmutable
     {
-        return [] === $this->jours ? null : new \DateTimeImmutable($this->jours[\count($this->jours) - 1]);
+        return $this->serie->dernierJour();
     }
 
     /**
@@ -48,41 +45,6 @@ final readonly class SerieCw8
      */
     public function cotationsEntre(\DateTimeImmutable $debut, \DateTimeImmutable $fin): array
     {
-        $premier = $debut->format('Y-m-d');
-        $dernier = $fin->format('Y-m-d');
-        $indice = $this->indiceAu($premier);
-        if (null === $indice) {
-            $indice = 0;
-        } elseif ($this->jours[$indice] < $premier) {
-            ++$indice;
-        }
-
-        $cotations = [];
-        for ($nombre = \count($this->jours); $indice < $nombre && $this->jours[$indice] <= $dernier; ++$indice) {
-            $cotations[$this->jours[$indice]] = $this->clotures[$indice];
-        }
-
-        return $cotations;
-    }
-
-    /**
-     * Indice du jour coté le plus récent qui ne dépasse pas le jour donné (« AAAA-MM-JJ »), recherche dichotomique.
-     */
-    private function indiceAu(string $cible): ?int
-    {
-        $bas = 0;
-        $haut = \count($this->jours) - 1;
-        $trouve = null;
-        while ($bas <= $haut) {
-            $milieu = intdiv($bas + $haut, 2);
-            if ($this->jours[$milieu] <= $cible) {
-                $trouve = $milieu;
-                $bas = $milieu + 1;
-            } else {
-                $haut = $milieu - 1;
-            }
-        }
-
-        return $trouve;
+        return $this->serie->cotationsEntre($debut, $fin);
     }
 }

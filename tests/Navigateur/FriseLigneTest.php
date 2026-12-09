@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Navigateur;
 
+use App\Cours\EtatHistorique;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Enum\TypeImport;
 use App\Repository\CoursCw8Repository;
+use App\Repository\CoursLigneRepository;
+use App\Repository\EtatHistoriqueLigneRepository;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\TestDox;
 
@@ -198,6 +201,77 @@ final class FriseLigneTest extends NavigateurTestCase
         self::assertSame(['02/03/2020', 'Argent net engagé : 100,00 €'], $this->pointer('2020-03-02'));
     }
 
+    // RG-177, RG-173, RG-176, RG-178 — Valeur de la ligne
+
+    #[TestDox('RG-177 / RG-176 / RG-173 — LVMH avec historique conservé : courbe « Valeur de la ligne » dessinée entre « Argent net engagé » et le CW8, valeur de l\'infobulle du 01/06/2026, dernier point égal à la valeur actuelle (CA : Achat puis hausse du cours)')]
+    public function testRG177CourbeValeurDeLaLigne(): void
+    {
+        $this->portefeuille();
+        $this->conserverHistoriqueLvmh();
+        $this->ouvrirLaFrise(self::LVMH);
+
+        self::assertSame(['argent', 'ligne', 'cw8', 'valeur', 'achat'], $this->graphique('c.data.datasets.map((d) => d.cle)'));
+        self::assertContains('Valeur de la ligne', self::tableau($this->script('return [...document.querySelectorAll("#frise-legende li")].map((li) => li.textContent.trim())')));
+        self::assertContains('Valeur de la ligne : 1 300,00 €', self::tableau($this->pointer('2026-06-01')));
+        self::assertSame(1400, $this->graphique('c.data.datasets.find((d) => d.cle === "ligne").data.at(-1).y'));
+        self::assertSame(0, $this->script('return document.querySelectorAll("#frise-valeur-ligne-absente").length'));
+    }
+
+    #[TestDox('RG-178 — Ligne sans historique de cours conservé : message avec la date du premier flux, pas de courbe ni de légende « Valeur de la ligne », le reste de la frise tracé')]
+    public function testRG178CourbeAbsente(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise('FR0000000003');
+
+        self::assertSame('Cours de Ancienne inconnu au 02/01/2020 : la valeur de la ligne n\'est pas tracée.', $this->script('return document.getElementById("frise-valeur-ligne-absente").textContent.trim()'));
+        self::assertNotContains('ligne', self::tableau($this->graphique('c.data.datasets.map((d) => d.cle)')));
+        self::assertNotContains('Valeur de la ligne', self::tableau($this->script('return [...document.querySelectorAll("#frise-legende li")].map((li) => li.textContent.trim())')));
+        self::assertContains('argent', self::tableau($this->graphique('c.data.datasets.map((d) => d.cle)')));
+    }
+
+    #[TestDox('RG-173 — LVMH avec courbe : infobulle complète d\'un jour coté et d\'un jour non coté, dans l\'ordre Argent net engagé, Valeur de la ligne, CW8 ; après la valeur actuelle, plus de « Valeur de la ligne » (CA : Survol d\'un jour entre deux opérations)')]
+    public function testRG173InfobulleAvecCourbe(): void
+    {
+        $this->portefeuille();
+        $this->conserverHistoriqueLvmh();
+        $this->ouvrirLaFrise(self::LVMH);
+
+        self::assertSame(['01/06/2026', 'Argent net engagé : 1 200,00 €', 'Valeur de la ligne : 1 300,00 €', 'CW8 à flux identiques : 1 560,00 €'], $this->pointer('2026-06-01'));
+        self::assertSame(['03/06/2026', 'Argent net engagé : 1 200,00 €', 'Valeur de la ligne : 1 300,00 €', 'CW8 à flux identiques : 1 560,00 €'], $this->pointer('2026-06-03'));
+        self::assertSame(['05/12/2026', 'Argent net engagé : 1 200,00 €'], $this->pointer('2026-12-05'));
+    }
+
+    #[TestDox('RG-173 / RG-166 — Ligne soldée en 12 jours avec courbe : survol d\'un jour de l\'axe étendu avant le premier jour de détention sans infobulle, puis infobulle avec « Valeur de la ligne »')]
+    public function testRG173AvantLePremierJourAvecCourbe(): void
+    {
+        $this->portefeuille();
+        self::getContainer()->get(CoursLigneRepository::class)->completer($this->id('FR0000000004'), ['2026-03-02' => F::nombre('100'), '2026-03-13' => F::nombre('100')], []);
+        self::getContainer()->get(EtatHistoriqueLigneRepository::class)->ecrire($this->id('FR0000000004'), new EtatHistorique('EUR'));
+        $this->ouvrirLaFrise('FR0000000004');
+
+        self::assertContains('ligne', self::tableau($this->graphique('c.data.datasets.map((d) => d.cle)')));
+        self::assertNull($this->pointer('2026-02-20'));
+        self::assertSame(['03/03/2026', 'Argent net engagé : 100,00 €', 'Valeur de la ligne : 100,00 €', 'CW8 à flux identiques : 100,00 €'], $this->pointer('2026-03-03'));
+    }
+
+    #[TestDox('RG-68 / RG-91 / RG-177 — Dans les deux thèmes, la couleur de la courbe diffère de celle du CW8 et des points d\'achat et contraste d\'au moins 3 pour 1 avec le fond ; elle change avec le thème sans rechargement ; légende d\'au moins 4,5 pour 1')]
+    public function testRG177Theme(): void
+    {
+        $this->portefeuille();
+        $this->conserverHistoriqueLvmh();
+        $this->theme('light');
+        $this->ouvrirLaFrise(self::LVMH);
+        $couleurClair = $this->graphique('c.data.datasets.find((d) => d.cle === "ligne").borderColor');
+        self::assertSame([], $this->contrastesInsuffisants(['#frise-legende li']));
+        $this->verifierCouleurDeLaCourbe();
+
+        $this->script('document.documentElement.dataset.theme = "sombre"');
+        $this->attendre(fn (): bool => $couleurClair !== $this->graphique('c.data.datasets.find((d) => d.cle === "ligne").borderColor'), 'La courbe n\'a pas changé de couleur.');
+
+        self::assertSame([], $this->contrastesInsuffisants(['#frise-legende li']));
+        $this->verifierCouleurDeLaCourbe();
+    }
+
     // RG-91, RG-68 — Thème
 
     #[TestDox('RG-91 / RG-68 — Changement de thème panneau ouvert : couleurs relues, frise redessinée sans rechargement, infobulle fermée ; graduations, légende et infobulle d\'au moins 4,5 pour 1 dans les deux thèmes')]
@@ -381,6 +455,46 @@ final class FriseLigneTest extends NavigateurTestCase
             $em->persist($entite);
         }
         $em->flush();
+    }
+
+    /**
+     * Couleur de la courbe « Valeur de la ligne » dans le thème en cours : différente du CW8 et des points d'achat, contraste d'au moins 3 pour 1 avec le fond.
+     */
+    private function verifierCouleurDeLaCourbe(): void
+    {
+        $couleurs = $this->script(<<<'JS'
+            const racine = getComputedStyle(document.querySelector('#frise'));
+            const canaux = (hex) => { let h = hex.trim().replace('#', ''); if (h.length === 3) { h = [...h].map((x) => x + x).join(''); } return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+            const luminance = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const a = luminance(canaux(racine.getPropertyValue('--frise-ligne')));
+            const b = luminance(canaux(racine.getPropertyValue('--surface')));
+            return {
+                ligne: racine.getPropertyValue('--frise-ligne').trim().toLowerCase(),
+                cw8: racine.getPropertyValue('--frise-cw8').trim().toLowerCase(),
+                achat: racine.getPropertyValue('--frise-achat').trim().toLowerCase(),
+                rapport: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+            };
+            JS);
+        self::assertIsArray($couleurs);
+        self::assertNotSame('', $couleurs['ligne']);
+        self::assertNotSame($couleurs['cw8'], $couleurs['ligne']);
+        self::assertNotSame($couleurs['achat'], $couleurs['ligne']);
+        self::assertIsNumeric($couleurs['rapport']);
+        self::assertGreaterThanOrEqual(3, $couleurs['rapport']);
+    }
+
+    /**
+     * Historique de cours conservé pour LVMH (RG-180) : 600 € le 03/02/2025, 650 € le 01/06/2026, 700 € le 30/11/2026 ; deux actions.
+     */
+    private function conserverHistoriqueLvmh(): void
+    {
+        $id = $this->id(self::LVMH);
+        self::getContainer()->get(CoursLigneRepository::class)->completer($id, [
+            '2025-02-03' => F::nombre('600'),
+            '2026-06-01' => F::nombre('650'),
+            '2026-11-30' => F::nombre('700'),
+        ], []);
+        self::getContainer()->get(EtatHistoriqueLigneRepository::class)->ecrire($id, new EtatHistorique('EUR'));
     }
 
     /**

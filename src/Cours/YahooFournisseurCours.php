@@ -6,7 +6,6 @@ namespace App\Cours;
 
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
-use BcMath\Number;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -23,14 +22,6 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final readonly class YahooFournisseurCours implements FournisseurCours
 {
     private const float DUREE_MAX = 10.0;
-
-    /** Suffixe Yahoo de chaque place de cotation (code MIC de l'export). */
-    private const array SUFFIXES = [
-        'xpar' => '.PA', 'xams' => '.AS', 'xbru' => '.BR', 'xlis' => '.LS', 'xmil' => '.MI',
-        'xmad' => '.MC', 'xetr' => '.DE', 'xfra' => '.F', 'xlon' => '.L', 'xswx' => '.SW',
-        'xvtx' => '.SW', 'xsto' => '.ST', 'xcse' => '.CO', 'xhel' => '.HE', 'xosl' => '.OL',
-        'xwbo' => '.VI', 'xdub' => '.IR', 'xnas' => '', 'xnys' => '', 'arcx' => '', 'bats' => '',
-    ];
 
     public function __construct(
         private HttpClientInterface $yahooClient,
@@ -59,7 +50,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         }
         $tickers = [];
         foreach ($recherches as $isin => $reponse) {
-            $ticker = null === $reponse ? null : self::tickerDeRecherche(ReponseYahoo::lire($reponse));
+            $ticker = null === $reponse ? null : TickerYahoo::depuisRecherche(ReponseYahoo::lire($reponse));
             if (null !== $ticker) {
                 $tickers[$isin] = $ticker;
             }
@@ -73,12 +64,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
      */
     public static function ticker(?string $symbole): ?string
     {
-        if (null === $symbole || 1 !== preg_match('/^([^:\s]+):([a-z0-9]+)$/i', trim($symbole), $parties)) {
-            return null;
-        }
-        $suffixe = self::SUFFIXES[strtolower($parties[2])] ?? null;
-
-        return null === $suffixe ? null : strtoupper($parties[1]).$suffixe;
+        return TickerYahoo::depuisSymbole($symbole);
     }
 
     /**
@@ -126,24 +112,6 @@ final readonly class YahooFournisseurCours implements FournisseurCours
     /**
      * @param array<mixed>|null $reponse
      */
-    private static function tickerDeRecherche(?array $reponse): ?string
-    {
-        $resultats = $reponse['quotes'] ?? null;
-        if (!\is_array($resultats)) {
-            return null;
-        }
-        foreach ($resultats as $resultat) {
-            if (\is_array($resultat) && 'EQUITY' === ($resultat['quoteType'] ?? null) && \is_string($resultat['symbol'] ?? null)) {
-                return $resultat['symbol'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param array<mixed>|null $reponse
-     */
     private static function coursDeChart(?array $reponse): ?CoursObtenu
     {
         $meta = null === $reponse ? null : ReponseYahoo::chemin($reponse, 'chart', 'result', 0, 'meta');
@@ -162,7 +130,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         if (null === $valeur || $valeur->compare(0) <= 0) {
             return null;
         }
-        [$valeur, $devise] = self::enUniteMonetaire($valeur, $devise);
+        [$valeur, $devise] = TickerYahoo::enUniteMonetaire($valeur, $devise);
 
         try {
             $date = new \DateTimeImmutable('@'.$horodatage)->setTimezone(new \DateTimeZone($fuseau));
@@ -171,17 +139,5 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         }
 
         return new CoursObtenu($valeur, $devise, new \DateTimeImmutable($date->format('Y-m-d')));
-    }
-
-    /**
-     * Les cours de Londres sont publiés en pence (« GBp ») : ramenés en livres.
-     *
-     * @return array{Number, string}
-     */
-    private static function enUniteMonetaire(Number $valeur, string $devise): array
-    {
-        return 'GBp' === $devise || 'GBX' === $devise
-            ? [$valeur->div(100, 6), 'GBP']
-            : [$valeur, strtoupper($devise)];
     }
 }

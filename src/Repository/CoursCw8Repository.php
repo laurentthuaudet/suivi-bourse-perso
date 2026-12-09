@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Cours\BornesCoursCw8;
+use App\Cours\BornesCours;
 use App\Entity\CoursCw8;
 use App\Portefeuille\Performance\SerieCw8;
 use BcMath\Number;
@@ -77,7 +77,7 @@ class CoursCw8Repository extends ServiceEntityRepository
     /**
      * Plus ancien jour, dernier jour et cours du dernier jour conservés (RG-106, RG-158, RG-160) ; `null` sans aucun cours.
      */
-    public function bornes(): ?BornesCoursCw8
+    public function bornes(): ?BornesCours
     {
         $ligne = $this->getEntityManager()->getConnection()->fetchNumeric('SELECT (SELECT MIN(jour) FROM cours_cw8), jour, cloture FROM cours_cw8 ORDER BY jour DESC LIMIT 1');
         if (false === $ligne) {
@@ -89,6 +89,6 @@ class CoursCw8Repository extends ServiceEntityRepository
             throw new \UnexpectedValueException('Cours du CW8 illisible.');
         }
 
-        return new BornesCoursCw8(new \DateTimeImmutable($plusAncien), new \DateTimeImmutable($dernier), new Number($cloture));
+        return new BornesCours(new \DateTimeImmutable($plusAncien), new \DateTimeImmutable($dernier), new Number($cloture));
     }
 }

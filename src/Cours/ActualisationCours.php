@@ -6,6 +6,7 @@ namespace App\Cours;
 
 use App\Change\FournisseurTauxChange;
 use App\Entity\Ligne;
+use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Portefeuille;
 use BcMath\Number;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,6 +24,7 @@ final readonly class ActualisationCours
         private FournisseurTauxChange $tauxChange,
         private EntityManagerInterface $entityManager,
         private ActualisationCw8 $cw8,
+        private ActualisationHistoriqueLignes $historiqueLignes,
     ) {
     }
 
@@ -31,7 +33,13 @@ final readonly class ActualisationCours
         // Les demandes du CW8 partent avant celles des lignes et progressent pendant qu'on attend leurs réponses (RG-106).
         $historique = $this->cw8->lancer();
 
-        $detenues = $this->portefeuille->lignesDetenues();
+        // Un seul calcul des lignes : celles dont l'historique est demandé (détenues ou soldées, RG-180) et celles dont on demande le dernier cours.
+        $performances = $this->portefeuille->lignes();
+        $historiqueLignes = $this->historiqueLignes->lancer($performances);
+        $detenues = array_values(array_map(
+            static fn (PerformanceLigne $p): Ligne => $p->ligne,
+            array_filter($performances, static fn (PerformanceLigne $p): bool => $p->estDetenue()),
+        ));
         $cours = $this->fournisseurCours->coursDes($detenues);
         $obtenus = 0;
         $indisponibles = [];
@@ -44,7 +52,10 @@ final readonly class ActualisationCours
         }
         $this->entityManager->flush();
 
-        return new ResultatActualisation($obtenus, \count($detenues), $indisponibles, $this->cw8->terminer($historique));
+        $avertissementCw8 = $this->cw8->terminer($historique);
+        $this->historiqueLignes->terminer($historiqueLignes);
+
+        return new ResultatActualisation($obtenus, \count($detenues), $indisponibles, $avertissementCw8);
     }
 
     private function actualiserLigne(Ligne $ligne, ?CoursObtenu $cours): bool

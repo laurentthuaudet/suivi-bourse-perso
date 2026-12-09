@@ -67,6 +67,7 @@
     --frise-zero: #52606d;
     --frise-bande: rgba(82, 96, 109, .2);
     --frise-argent: #1f2933;
+    --frise-ligne: #0e7490;
     --frise-cw8: #1d4ed8;
     --frise-valeur: #7c3aed;
     --frise-achat: #c2410c;
@@ -133,6 +134,7 @@
     --frise-zero: #a6b3c3;
     --frise-bande: rgba(166, 179, 195, .24);
     --frise-argent: #e6ebf1;
+    --frise-ligne: #22d3ee;
     --frise-cw8: #8db0ff;
     --frise-valeur: #c4a5ff;
     --frise-achat: #fb923c;
@@ -203,6 +205,7 @@
         --frise-zero: #a6b3c3;
         --frise-bande: rgba(166, 179, 195, .24);
         --frise-argent: #e6ebf1;
+        --frise-ligne: #22d3ee;
         --frise-cw8: #8db0ff;
         --frise-valeur: #c4a5ff;
         --frise-achat: #fb923c;
@@ -1326,6 +1329,7 @@ body > turbo-frame#boite {
 }
 
 .signe-argent,
+.signe-ligne,
 .signe-cw8 {
     height: 0 !important;
     width: 1.4rem !important;
@@ -1333,6 +1337,10 @@ body > turbo-frame#boite {
 
 .signe-argent {
     border-top: 2px dashed var(--frise-argent);
+}
+
+.signe-ligne {
+    border-top: 2px solid var(--frise-ligne);
 }
 
 .signe-cw8 {

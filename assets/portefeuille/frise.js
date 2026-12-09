@@ -7,6 +7,7 @@
 import { formaterMontant } from './repartition.js';
 
 export const LIBELLE_ARGENT = 'Argent net engagé';
+export const LIBELLE_LIGNE = 'Valeur de la ligne';
 export const LIBELLE_CW8 = 'CW8 à flux identiques';
 export const LIBELLE_VALEUR = 'Valeur actuelle';
 
@@ -88,18 +89,21 @@ export function dernierJusqua(jours, valeur) {
 }
 
 /**
- * Infobulle d'un jour sur les courbes (RG-173) : « Argent net engagé » et, si ce jour est couvert par la courbe du placement CW8,
- * « CW8 à flux identiques » ; `null` hors de la période du premier flux à la fin de l'axe.
+ * Infobulle d'un jour sur les courbes (RG-173) : « Argent net engagé », puis, si ce jour est couvert par la courbe correspondante,
+ * « Valeur de la ligne » (RG-177) et « CW8 à flux identiques » ; `null` hors de la période du premier flux à la fin de l'axe.
  *
  * @returns {{date: string, lignes: string[]}|null}
  */
 export function infobulleDuJour(donnees, jour) {
-    const { escalier, cw8, fin } = donnees;
+    const { escalier, ligne, cw8, fin } = donnees;
     if (escalier.length === 0 || jour < escalier[0][0] || jour > fin) {
         return null;
     }
     const marche = dernierJusqua(escalier.map((m) => m[0]), jour);
     const lignes = [`${LIBELLE_ARGENT} : ${formaterCentimes(escalier[marche][1])}`];
+    if (ligne !== null && jour >= ligne.j[0] && jour <= ligne.j[ligne.j.length - 1]) {
+        lignes.push(`${LIBELLE_LIGNE} : ${formaterCentimes(ligne.c[dernierJusqua(ligne.j, jour)])}`);
+    }
     if (cw8 !== null && jour >= cw8.j[0] && jour <= cw8.j[cw8.j.length - 1]) {
         lignes.push(`${LIBELLE_CW8} : ${formaterCentimes(cw8.c[dernierJusqua(cw8.j, jour)])}`);
     }

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Cours;
 
-use App\Cours\RuptureHistoriqueCw8;
+use App\Cours\RuptureHistorique;
 use App\Tests\Support\Fabrique;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
-final class RuptureHistoriqueCw8Test extends TestCase
+final class RuptureHistoriqueTest extends TestCase
 {
     /**
      * @return iterable<string, array{string, string, bool}>
@@ -27,12 +27,13 @@ final class RuptureHistoriqueCw8Test extends TestCase
         yield 'cours inchangé' => ['600', '600', false];
         yield 'clôture lue en pleine séance, écart de 2 %' => ['83.92', '85.6', false];
         yield 'obtenu arrondi à 4 décimales avant comparaison' => ['100', '120.00004', false];
+        yield 'RG-185 — historique de ligne réécrit par la source : 700,00 devient 70,00 (scénario)' => ['700', '70', true];
     }
 
     #[DataProvider('ecarts')]
     #[TestDox('RG-160 — Rupture si le cours obtenu s\'écarte de plus de 20 % du cours conservé, à la hausse comme à la baisse ; pas à 20 % exactement')]
     public function testRG160Seuil(string $conserve, string $obtenu, bool $rupture): void
     {
-        self::assertSame($rupture, RuptureHistoriqueCw8::existe(Fabrique::nombre($conserve), Fabrique::nombre($obtenu)));
+        self::assertSame($rupture, RuptureHistorique::existe(Fabrique::nombre($conserve), Fabrique::nombre($obtenu)));
     }
 }

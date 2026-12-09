@@ -9,7 +9,7 @@ use BcMath\Number;
 /**
  * Étendue des cours du CW8 conservés : plus ancien jour, dernier jour et cours de celui-ci.
  */
-final readonly class BornesCoursCw8
+final readonly class BornesCours
 {
     public function __construct(
         public \DateTimeImmutable $plusAncienJour,

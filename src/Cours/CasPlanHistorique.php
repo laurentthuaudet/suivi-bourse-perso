@@ -7,7 +7,7 @@ namespace App\Cours;
 /**
  * Nature des demandes d'historique du CW8 d'une actualisation (RG-106, RG-158, RG-159).
  */
-enum CasPlanCw8
+enum CasPlanHistorique
 {
     /** Aucune opération : rien à récupérer. */
     case Rien;

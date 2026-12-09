@@ -52,7 +52,7 @@ Pour chaque jour `d` rendu par Yahoo : `coté(d) = close(d) × Π (numerator ÷ 
 
 - **Divisions de Yahoo, à leur date de Yahoo, avant tout recalage.** La reconstitution défait exactement la correction que Yahoo a appliquée, avec ses dates et ses ratios : le cours conservé est celui coté chaque jour selon Yahoo. Les divisions du courtier n'interviennent jamais ici ; le recalage de RG-187 est fait au calcul de la courbe (D8), réversible, et suit un ratio modifié par l'utilisateur sans actualiser les cours.
 - **Condition d'exactitude** : la réponse doit contenir toutes les divisions postérieures à chaque jour rendu. Comme Yahoo corrige jusqu'à aujourd'hui quelle que soit la période (vérifié), **toute demande d'historique d'une ligne porte du début voulu jusqu'à demain** (`period2` = maintenant + 1 jour, `interval=1d`, `events=split`), puis la réponse est filtrée côté application sur la période du plan (`[du, au[`).
-- Calcul en `Number` à partir de la valeur décimale lue (`Decimal::depuisNombre()`, numérateur et dénominateur compris), cours coté conservé arrondi à 6 décimales, ce qui élimine le bruit des flottants simple précision (`120.888000488… × 10` → `1208.880000`).
+- Calcul en `Number` en trois temps : la clôture lue (`Decimal::depuisNombre()`) est d'abord ramenée à **7 chiffres significatifs**, ce qui élimine le bruit des flottants simple précision de Yahoo (≈ 7,2 chiffres) ; elle est ensuite multipliée par les ratios des divisions postérieures (numérateur ÷ dénominateur, lus de même) ; le cours coté est enfin conservé arrondi à 6 décimales (`120.888000488…` → `120.8880` → `× 10` → `1208.880000`). L'erreur relative est d'au plus 5 × 10⁻⁷, de l'ordre de la précision de la source ; la valeur décimale exacte est retrouvée chaque fois que le cours corrigé a 7 chiffres significatifs ou moins (cours à 2 décimales, facteur en puissances de 2 et de 5).
 - Unité : `GBp`/`GBX` ramenés en livres (÷ 100), comme `YahooFournisseurCours::enUniteMonetaire()`, à factoriser. La devise retenue est celle de `meta.currency` de la réponse.
 - Les divisions de la réponse sont rendues avec les cours, pour être conservées (RG-190, D2, D7).
 
@@ -186,7 +186,7 @@ Entrées nouvelles, lues par `Portefeuille::panneau()` (trois requêtes indexée
 **Ordre des contrôles** (un seul message parmi les trois premiers, choix par défaut RG-188) :
 
 1. division non exclue sans ratio (`divisionARenseigner`) → RG-179, courbe retirée ;
-2. premier jour de détention sans cours au plus tard ce jour-là → RG-178 cours ; sinon sans taux au plus tard ce jour-là → RG-178 taux ; courbe retirée. Les deux séries prenant le dernier connu avant, si le premier jour de détention a un cours et un taux, tous les jours suivants en ont : un seul contrôle de chaque ;
+2. premier jour de détention sans cours au plus tard ce jour-là → RG-178 cours ; sinon sans taux au plus tard **le jour du cours retenu pour ce premier jour** → RG-178 taux, à la date du premier jour de détention ; courbe retirée. Les deux séries prenant le dernier connu avant, si le premier jour de détention a un cours et que le jour de ce cours a un taux, tous les jours suivants en ont : un seul contrôle de chaque ;
 3. division du courtier sans paire → RG-188, date de la plus ancienne, courbe retirée ;
 4. courbe tracée ; division de Yahoo sans paire datée pendant une période de détention (`PeriodesDetention`, du début à la fin inclus ; période en cours jusqu'à la fin de l'axe) → RG-189, date de la plus ancienne, en plus de la courbe. Jamais avec 1 à 3, la courbe n'étant alors pas tracée.
 
@@ -200,7 +200,7 @@ Le message de RG-171 (CW8) est indépendant et précède toujours ces messages.
 
 `coursAjuste(d) = coursCote(d) × Π facteurs des intervalles contenant d`, évalué au jour du cours retenu **et** au jour `d` du point : le facteur dépend du jour `d` (unité de la quantité ce jour-là), le cours étant celui du dernier jour coté au plus tard `d`. Les intervalles ne changent que les points de ces quelques jours ; les cours conservés, la quantité détenue et la valeur actuelle sont inchangés (cas limite RG-187).
 
-**Points** : premier jour de détention ; chaque jour coté de la ligne pendant une période de détention ; chaque jour d'opération qui change la quantité (marche au samedi) ; chaque borne d'intervalle de recalage ; un seul point 0 au jour de la vente totale, puis rien jusqu'au rachat ; dernier jour. Valeur = quantité × cours ajusté ÷ taux (échelle 12), **arrondie au centime une seule fois**.
+**Points** : premier jour de détention ; chaque jour coté de la ligne pendant une période de détention ; chaque jour d'opération qui change la quantité (marche au samedi) ; chaque borne d'intervalle de recalage ; un seul point 0 au jour de la vente totale, puis rien jusqu'au rachat ; dernier jour. Valeur = quantité × cours ajusté ÷ taux (échelle 12), **arrondie au centime une seule fois** ; le taux est celui du jour du cours retenu (dernier jour coté au plus tard le jour du point), ou du dernier publié avant (RG-184).
 
 **Fin** : ligne détenue valorisée → dernier point à la date de la valeur actuelle, montant **exactement** égal à la valeur actuelle (RG-11, même lue en pleine séance), points postérieurs écartés ; détenue sans valeur actuelle → plus tardif du dernier cours conservé et du dernier flux retenu ; soldée → fin de l'axe.
 
@@ -259,6 +259,4 @@ Le message de RG-171 (CW8) est indépendant et précède toujours ces messages.
 
 ## Open Questions
 
-Aucune question bloquante. Les questions 1 à 4 de la version précédente sont tranchées (RG-186, RG-187 à RG-190, choix par défaut de RG-180 et RG-182). Une précision d'interprétation pour l'analyste, sans effet sur l'approche :
-
-1. (2) RG-189, « datée pendant une période de détention » : le design compte le jour de début et le jour de fin de la période (une division de Yahoo datée le jour d'une vente totale est signalée, la quantité du matin étant positive). À confirmer, ou exclure le jour de fin.
+Aucune. La période de détention de RG-189 compte son jour de début et son jour de fin (choix par défaut RG-189 de la proposition), comme en D8.
