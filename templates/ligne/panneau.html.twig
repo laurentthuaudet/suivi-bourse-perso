@@ -1,5 +1,5 @@
 {#
-    Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
+    Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-166 à RG-176, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
     pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaires_exclusion (FormView par identifiant d'opération), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
 #}
 {% set performance = panneau.performance %}
@@ -65,6 +65,35 @@
             </div>
         {% endif %}
     </dl>
+
+    {# RG-166 à RG-176 : frise des opérations. Sans flux retenu, un message seul (RG-174). Sinon la toile reste cachée jusqu'à ce que frise_controller.js l'ait dessinée ;
+       sans JavaScript ou si le dessin échoue, le message de RG-175 la remplace (comme le camembert, RG-127, RG-128). #}
+    {% set frise = panneau.frise %}
+    <section id="frise" aria-labelledby="titre-frise">
+        <h3 id="titre-frise">Frise des opérations</h3>
+        {% if frise.sansFlux %}
+            <p id="frise-sans-flux" class="vide-section">{{ constant('SANS_FLUX', frise) }}</p>
+        {% else %}
+            <div class="frise" data-controller="frise" data-frise-donnees-value="{{ frise.donnees|json_encode }}">
+                <div class="frise-graphique" data-frise-target="graphique" hidden>
+                    <div class="frise-toile">
+                        <canvas role="img" aria-label="Frise des opérations de {{ ligne.instrument }}" data-frise-target="canvas"></canvas>
+                        <div id="frise-infobulle" class="frise-infobulle" role="tooltip" data-frise-target="infobulle" hidden></div>
+                    </div>
+                    {% if frise.jourSansCours %}
+                        <p id="frise-cours-inconnu" class="vide-section">Cours du CW8 inconnu au {{ frise.jourSansCours|date('d/m/Y') }} : le placement CW8 n'est pas tracé.</p>
+                    {% endif %}
+                    <ul id="frise-legende" class="frise-legende">
+                        {% for signe, libelle in frise.legende %}
+                            <li class="legende-{{ signe }}"><span class="signe signe-{{ signe }}" aria-hidden="true"></span>{{ libelle }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                <p id="frise-indisponible" class="message-frise" data-frise-target="indisponible" hidden>{{ constant('INDISPONIBLE', frise) }}</p>
+                <noscript><p id="frise-sans-javascript" class="message-frise">{{ constant('INDISPONIBLE', frise) }}</p></noscript>
+            </div>
+        {% endif %}
+    </section>
 
     <section id="periodes" aria-labelledby="titre-periodes">
         {% if panneau.periodes.calculable %}

@@ -115,3 +115,13 @@ Aucune question bloquante sur la faisabilité : toutes les règles RG-166 à RG-
 3. (2) RG-171 / RG-104 : quand la performance de la ligne est « — », le chiffre clé « CW8 à flux identiques » affiche « — » sans « Cours du CW8 inconnu au … », alors que la frise affiche son message RG-171 pour la même ligne. Cohérence acceptée ou non.
 4. (2) RG-170 : la courbe CW8 est tracée en marches (valeur constante jusqu'au jour coté suivant, marche le jour d'un flux non coté). Confirmer que ce rendu en escalier fin, peu visible à l'échelle de plusieurs années, convient plutôt qu'une courbe lissée entre jours cotés.
 5. (3) RG-166 : libellé des graduations de mois (« mars 2026 » complet ou « mars 26 » abrégé sur écran étroit).
+
+## Écarts constatés à l'implémentation
+
+Écarts à la décision 5 et à la décision 1, sans effet sur les règles :
+
+- **Ordre des échelles** : `yOps` (rangée des points d'opérations) est déclarée avant `y` (montants), Chart.js empilant les échelles de bas en haut dans l'ordre de déclaration ; la rangée des points est ainsi sous les courbes.
+- **Repérage des points à la main** : le contrôleur calcule la distance au pointeur de chaque point d'opération et du point de valeur actuelle, au lieu de `getElementsAtEventForMode`, qui rend mal des points superposés (RG-167). Les événements de Chart.js sont coupés (`events: []`) ; les écouteurs `pointermove`, `pointerdown` et `pointerleave` sont posés sur la toile.
+- **`clip: false`** sur les points d'opérations et le point de valeur actuelle, pour qu'un point situé au bord de l'axe ne soit pas coupé.
+- **Conteneur caché** : la toile, le message de RG-171 et la légende sont dans un conteneur caché jusqu'à la réussite du dessin ; en cas d'échec (ou sans JavaScript), seul le message de RG-175 est visible.
+- **Forme vide de `donnees()`** : sans flux retenu (RG-174), `donnees()` renvoie la même forme avec des valeurs vides plutôt qu'un tableau vide, pour garder un type unique.

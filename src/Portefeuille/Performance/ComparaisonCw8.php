@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Performance;
 
-use BcMath\Number;
-
 /**
  * Placement CW8 à flux identiques (RG-101 à RG-105, RG-108) : chaque flux retenu achète ou vend des parts de CW8 pour le même montant,
  * à la même date ; les parts restantes sont valorisées à la date de valorisation. Calculs purs : rien n'est stocké (D8).
  */
 final class ComparaisonCw8
 {
-    private const int ECHELLE = 12;
-
     /**
      * RG-102, RG-103, RG-104 : « — » dès que la performance de la ligne est « — », puis cours manquant, puis calcul sans solution.
      */
@@ -62,18 +58,9 @@ final class ComparaisonCw8
             return ResultatCw8::nonCalculable();
         }
 
-        $parts = new Number(0);
-        $sansCours = null;
-        foreach ($flux as $unFlux) {
-            $cours = $serie->coursAu($unFlux->date);
-            if (null === $cours) {
-                $sansCours = null === $sansCours ? $unFlux->date : min($sansCours, $unFlux->date);
-                continue;
-            }
-            $parts = $parts->sub($unFlux->montant->div($cours, self::ECHELLE));
-        }
-        if (null !== $sansCours) {
-            return ResultatCw8::coursInconnuAu($sansCours);
+        $placement = PlacementCw8::depuis($flux, $serie);
+        if (null !== $placement->sansCours) {
+            return ResultatCw8::coursInconnuAu($placement->sansCours);
         }
 
         // Défensif : la valorisation n'est jamais antérieure à un flux, qui a un cours à ce stade ; seul un cours manquant se signale ici.
@@ -82,7 +69,7 @@ final class ComparaisonCw8
             return ResultatCw8::coursInconnuAu($valorisation);
         }
 
-        $performance = Xirr::calculer([...$flux, new Flux($valorisation, $parts->mul($coursFinal))]);
+        $performance = Xirr::calculer([...$flux, new Flux($valorisation, $placement->parts->mul($coursFinal))]);
 
         return null === $performance ? ResultatCw8::nonCalculable() : ResultatCw8::calculee($performance, $performanceReference);
     }
