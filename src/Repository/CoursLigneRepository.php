@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Cours\BornesCours;
+use App\Cours\DivisionPubliee;
+use App\Entity\CoursLigne;
+use App\Portefeuille\Performance\SerieJournaliere;
+use BcMath\Number;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * Cours quotidiens des lignes et divisions publiées par la source (RG-180, RG-190), en SQL direct : aucune entité hydratée.
+ *
+ * @extends ServiceEntityRepository<CoursLigne>
+ */
+class CoursLigneRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, CoursLigne::class);
+    }
+
+    /**
+     * Rechargement complet (RG-182, RG-190) : cours et divisions de la ligne sont effacés puis réinscrits, un jour ou une division
+     * absents de la réponse ne sont plus conservés. À appeler dans la transaction qui met à jour l'état.
+     *
+     * @param array<string, Number> $cours     clôture par jour « AAAA-MM-JJ »
+     * @param list<DivisionPubliee> $divisions
+     */
+    public function remplacerTout(int $ligneId, array $cours, array $divisions): void
+    {
+        $connexion = $this->getEntityManager()->getConnection();
+        $connexion->executeStatement('DELETE FROM cours_ligne WHERE ligne_id = :ligne', ['ligne' => $ligneId]);
+        $connexion->executeStatement('DELETE FROM division_cours_ligne WHERE ligne_id = :ligne', ['ligne' => $ligneId]);
+        $this->completer($ligneId, $cours, $divisions);
+    }
+
+    /**
+     * Conserve les cours et divisions, ceux déjà conservés pour un même jour étant remplacés (RG-180, RG-190).
+     *
+     * @param array<string, Number> $cours
+     * @param list<DivisionPubliee> $divisions
+     */
+    public function completer(int $ligneId, array $cours, array $divisions): void
+    {
+        $connexion = $this->getEntityManager()->getConnection();
+
+        if ([] !== $cours) {
+            $lignes = [];
+            foreach ($cours as $jour => $cloture) {
+                $lignes[] = ['jour' => $jour, 'cloture' => $cloture->round(6)->value];
+            }
+            $connexion->executeStatement(
+                'INSERT INTO cours_ligne (ligne_id, jour, cloture)
+                SELECT :ligne, c.jour, c.cloture FROM json_to_recordset(CAST(:cours AS json)) AS c(jour date, cloture numeric(18, 6))
+                ON CONFLICT (ligne_id, jour) DO UPDATE SET cloture = EXCLUDED.cloture',
+                ['ligne' => $ligneId, 'cours' => json_encode($lignes, \JSON_THROW_ON_ERROR)],
+            );
+        }
+
+        foreach ($divisions as $division) {
+            $connexion->executeStatement(
+                'INSERT INTO division_cours_ligne (ligne_id, jour, numerateur, denominateur) VALUES (:ligne, :jour, :numerateur, :denominateur)
+                ON CONFLICT (ligne_id, jour) DO UPDATE SET numerateur = EXCLUDED.numerateur, denominateur = EXCLUDED.denominateur',
+                ['ligne' => $ligneId, 'jour' => $division->jour, 'numerateur' => $division->numerateur->round(6)->value, 'denominateur' => $division->denominateur->round(6)->value],
+            );
+        }
+    }
+
+    /**
+     * Plus ancien jour, dernier jour et cours du dernier jour conservés de chaque ligne (RG-180 à RG-185).
+     *
+     * @return array<int, BornesCours> par identifiant de ligne
+     */
+    public function bornes(): array
+    {
+        $bornes = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric(
+            'SELECT d.ligne_id, d.plus_ancien, c.jour, c.cloture
+            FROM (SELECT ligne_id, MIN(jour) AS plus_ancien, MAX(jour) AS dernier FROM cours_ligne GROUP BY ligne_id) d
+            JOIN cours_ligne c ON c.ligne_id = d.ligne_id AND c.jour = d.dernier',
+        ) as [$ligne, $plusAncien, $dernier, $cloture]) {
+            if (!\is_int($ligne) || !\is_string($plusAncien) || !\is_string($dernier) || !\is_string($cloture) || !is_numeric($cloture)) {
+                throw new \UnexpectedValueException('Cours de ligne illisible.');
+            }
+            $bornes[$ligne] = new BornesCours(new \DateTimeImmutable($plusAncien), new \DateTimeImmutable($dernier), new Number($cloture));
+        }
+
+        return $bornes;
+    }
+
+    /**
+     * Tous les cours conservés d'une ligne, triés par jour, en une requête.
+     */
+    public function serie(int $ligneId): SerieJournaliere
+    {
+        $jours = [];
+        $clotures = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric('SELECT jour, cloture FROM cours_ligne WHERE ligne_id = :ligne ORDER BY jour', ['ligne' => $ligneId]) as [$jour, $cloture]) {
+            if (!\is_string($jour) || !\is_string($cloture) || !is_numeric($cloture)) {
+                throw new \UnexpectedValueException('Cours de ligne illisible.');
+            }
+            $jours[] = $jour;
+            $clotures[] = new Number($cloture);
+        }
+
+        return new SerieJournaliere($jours, $clotures);
+    }
+
+    /**
+     * Divisions publiées par la source pour la ligne (RG-190), par date.
+     *
+     * @return list<DivisionPubliee>
+     */
+    public function divisions(int $ligneId): array
+    {
+        $divisions = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric('SELECT jour, numerateur, denominateur FROM division_cours_ligne WHERE ligne_id = :ligne ORDER BY jour', ['ligne' => $ligneId]) as [$jour, $numerateur, $denominateur]) {
+            if (!\is_string($jour) || !\is_string($numerateur) || !is_numeric($numerateur) || !\is_string($denominateur) || !is_numeric($denominateur)) {
+                throw new \UnexpectedValueException('Division de ligne illisible.');
+            }
+            $divisions[] = new DivisionPubliee($jour, new Number($numerateur), new Number($denominateur));
+        }
+
+        return $divisions;
+    }
+}

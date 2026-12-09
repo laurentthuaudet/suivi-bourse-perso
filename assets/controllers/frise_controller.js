@@ -110,6 +110,7 @@ export default class extends Controller {
             zero: this.#css('--frise-zero'),
             bande: this.#css('--frise-bande'),
             argent: this.#css('--frise-argent'),
+            ligne: this.#css('--frise-ligne'),
             cw8: this.#css('--frise-cw8'),
             valeur: this.#css('--frise-valeur'),
             surface: this.#css('--surface'),
@@ -129,6 +130,11 @@ export default class extends Controller {
         const jeux = [{
             cle: 'argent', type: 'line', data: escalier, yAxisID: 'y', stepped: 'after', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, pointHitRadius: 0, order: 3,
         }];
+        if (d.ligne !== null) {
+            jeux.push({
+                cle: 'ligne', type: 'line', data: d.ligne.j.map((jour, i) => ({ x: jour, y: euros(d.ligne.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 2, pointRadius: 0, pointHitRadius: 0, order: 3,
+            });
+        }
         if (d.cw8 !== null) {
             jeux.push({
                 cle: 'cw8', type: 'line', data: d.cw8.j.map((jour, i) => ({ x: jour, y: euros(d.cw8.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0, order: 4,

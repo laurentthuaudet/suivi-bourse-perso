@@ -31,6 +31,7 @@ use BcMath\Number;
  *     bandes: list<array{int, int}>,
  *     operations: list<array{j: int, d: string, t: list<string>, l: list<string>}>,
  *     escalier: list<array{int, int}>,
+ *     ligne: array{j: list<int>, c: list<int>}|null,
  *     cw8: array{j: list<int>, c: list<int>}|null,
  *     valeur: array{j: int, c: int, cw8: int|null}|null,
  * }
@@ -38,9 +39,15 @@ use BcMath\Number;
 final readonly class FriseLigne
 {
     public const string SANS_FLUX = 'Aucun flux retenu pour le calcul : la frise ne peut pas être tracée.';
+    public const string RATIO_MANQUANT = 'Valeur de la ligne non tracée : saisissez le ratio de la division d\'actions.';
+    public const string COURS_INCONNU = 'Cours de %s inconnu au %s : la valeur de la ligne n\'est pas tracée.';
+    public const string TAUX_INCONNU = 'Taux de change %s inconnu au %s : la valeur de la ligne n\'est pas tracée.';
+    public const string DIVISION_INTROUVABLE = 'Division d\'actions du %s introuvable dans les cours en ligne : la valeur de la ligne n\'est pas tracée.';
+    public const string DIVISION_NON_SUIVIE = 'Division d\'actions du %s présente dans les cours en ligne mais absente de vos opérations : la quantité détenue n\'en tient pas compte.';
     public const string INDISPONIBLE = 'La frise ne peut pas s\'afficher. Les opérations restent indiquées dans les flux retenus et les opérations importées.';
     public const string LEGENDE_PERIODE = 'Période de détention';
     public const string LEGENDE_ARGENT = 'Argent net engagé';
+    public const string LEGENDE_LIGNE = 'Valeur de la ligne';
     public const string LEGENDE_CW8 = 'CW8 à flux identiques';
     public const string LEGENDE_VALEUR = 'Valeur actuelle';
     public const string LEGENDE_ACHAT = 'Achat ou transfert entrant';
@@ -58,17 +65,19 @@ final readonly class FriseLigne
     private function __construct(
         public bool $sansFlux,
         public ?\DateTimeImmutable $jourSansCours,
+        public ?CourbeLigneAbsente $courbeLigneAbsente,
+        public ?\DateTimeImmutable $divisionNonSuivie,
         private array $donnees,
         public array $legende,
     ) {
     }
 
-    public static function calculer(PerformanceLigne $performance, OperationsLigne $operations, SerieCw8 $serie, \DateTimeImmutable $aujourdhui): self
+    public static function calculer(PerformanceLigne $performance, OperationsLigne $operations, SerieCw8 $serie, \DateTimeImmutable $aujourdhui, ?CoursDeLaLigne $coursLigne = null): self
     {
         $flux = $performance->fluxOperations;
         $dates = array_map(static fn (Operation $o): \DateTimeImmutable => $o->date, $operations->retenues);
         if ([] === $flux || [] === $dates) {
-            return new self(true, null, ['debut' => 0, 'fin' => 0, 'graduations' => 'mois', 'bandes' => [], 'operations' => [], 'escalier' => [], 'cw8' => null, 'valeur' => null], []);
+            return new self(true, null, null, null, ['debut' => 0, 'fin' => 0, 'graduations' => 'mois', 'bandes' => [], 'operations' => [], 'escalier' => [], 'ligne' => null, 'cw8' => null, 'valeur' => null], []);
         }
 
         $premierPoint = min($dates);
@@ -92,6 +101,8 @@ final readonly class FriseLigne
             ? self::courbe($flux, $serie, max($detenue ? ($performance->dateValeurActuelle ?? $serie->dernierJour() ?? $dernierFlux) : $dernierFlux, $dernierFlux))
             : null;
 
+        $valeurLigne = ValeurDeLaLigne::calculer($performance, $operations, $coursLigne ?? CoursDeLaLigne::aucun(), $finAxe, $dernierFlux);
+
         $valeur = null;
         if ($detenue && null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
             $jour = Jours::numero($performance->dateValeurActuelle);
@@ -105,11 +116,12 @@ final readonly class FriseLigne
             'bandes' => $bandes,
             'operations' => $operationsDuJour,
             'escalier' => self::escalier($flux),
+            'ligne' => $valeurLigne->courbe,
             'cw8' => $courbe,
             'valeur' => $valeur,
         ];
 
-        return new self(false, $placement->sansCours, $donnees, self::legende($bandes, $courbe, $valeur, $operationsDuJour));
+        return new self(false, $placement->sansCours, $valeurLigne->absente, $valeurLigne->divisionNonSuivie, $donnees, self::legende($bandes, $valeurLigne->courbe, $courbe, $valeur, $operationsDuJour));
     }
 
     /**
@@ -119,6 +131,7 @@ final readonly class FriseLigne
      * - `bandes` : couples [début, fin] des périodes de détention ;
      * - `operations` : un élément par jour, avec sa date `d`, les types `t` de ses points (achat, vente, dividende, division) et les lignes `l` de son infobulle ;
      * - `escalier` : couples [jour, argent net engagé] à chaque marche ;
+     * - `ligne` : valeur de la ligne (RG-177), `j` (jours) et `c` (centimes) parallèles, ou `null` si la courbe n'est pas tracée (RG-178, RG-179, RG-188) ;
      * - `cw8` : `j` (jours) et `c` (centimes) parallèles, ou `null` si la courbe n'est pas tracée ;
      * - `valeur` : `j`, `c` et `cw8` (valeur du placement CW8 ce jour-là, ou `null`), ou `null` sans point de valeur actuelle.
      *
@@ -127,6 +140,33 @@ final readonly class FriseLigne
     public function donnees(): array
     {
         return $this->donnees;
+    }
+
+    /**
+     * Message d'une valeur de la ligne non tracée (RG-178, RG-179, RG-188), ou `null` si elle l'est ou si rien n'est à dire.
+     */
+    public function texteCourbeLigneAbsente(string $instrument): ?string
+    {
+        $absente = $this->courbeLigneAbsente;
+        if (null === $absente) {
+            return null;
+        }
+        $jour = $absente->jour?->format('d/m/Y') ?? '';
+
+        return match ($absente->type) {
+            TypeCourbeAbsente::Ratio => self::RATIO_MANQUANT,
+            TypeCourbeAbsente::Cours => \sprintf(self::COURS_INCONNU, $instrument, $jour),
+            TypeCourbeAbsente::Taux => \sprintf(self::TAUX_INCONNU, $absente->devise ?? '', $jour),
+            TypeCourbeAbsente::Division => \sprintf(self::DIVISION_INTROUVABLE, $jour),
+        };
+    }
+
+    /**
+     * Message d'alerte d'une division des cours en ligne absente des opérations (RG-189), ou `null`.
+     */
+    public function texteDivisionNonSuivie(): ?string
+    {
+        return null === $this->divisionNonSuivie ? null : \sprintf(self::DIVISION_NON_SUIVIE, $this->divisionNonSuivie->format('d/m/Y'));
     }
 
     /**
@@ -248,18 +288,20 @@ final readonly class FriseLigne
      * RG-176 : signes présents sur la frise, dans l'ordre de la légende.
      *
      * @param list<array{int, int}>                                            $bandes
+     * @param array{j: list<int>, c: list<int>}|null                           $ligne
      * @param array{j: list<int>, c: list<int>}|null                           $courbe
      * @param array{j: int, c: int, cw8: int|null}|null                        $valeur
      * @param list<array{j: int, d: string, t: list<string>, l: list<string>}> $operations
      *
      * @return array<string, string>
      */
-    private static function legende(array $bandes, ?array $courbe, ?array $valeur, array $operations): array
+    private static function legende(array $bandes, ?array $ligne, ?array $courbe, ?array $valeur, array $operations): array
     {
         $types = array_merge(...array_map(static fn (array $o): array => $o['t'], $operations));
         $legende = [
             'periode' => [[] !== $bandes, self::LEGENDE_PERIODE],
             'argent' => [true, self::LEGENDE_ARGENT],
+            'ligne' => [null !== $ligne, self::LEGENDE_LIGNE],
             'cw8' => [null !== $courbe, self::LEGENDE_CW8],
             'valeur' => [null !== $valeur, self::LEGENDE_VALEUR],
             'achat' => [\in_array('achat', $types, true), self::LEGENDE_ACHAT],
@@ -278,7 +320,10 @@ final readonly class FriseLigne
         return $presents;
     }
 
-    private static function centimes(Number $montant): int
+    /**
+     * Montant en centimes entiers, arrondi une seule fois.
+     */
+    public static function centimes(Number $montant): int
     {
         return (int) str_replace('.', '', $montant->round(2)->value);
     }

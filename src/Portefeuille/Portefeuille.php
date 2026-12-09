@@ -9,6 +9,7 @@ use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\Panneau\ElementHistorique;
+use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
@@ -19,8 +20,11 @@ use App\Portefeuille\Performance\PerformancePortefeuille;
 use App\Portefeuille\Performance\RendementTotal;
 use App\Portefeuille\Performance\ResultatCw8;
 use App\Repository\CoursCw8Repository;
+use App\Repository\CoursLigneRepository;
+use App\Repository\EtatHistoriqueLigneRepository;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
+use App\Repository\TauxChangeRepository;
 use Symfony\Component\Clock\ClockInterface;
 
 /**
@@ -35,6 +39,9 @@ final readonly class Portefeuille
         private OperationRepository $operations,
         private ClockInterface $horloge,
         private CoursCw8Repository $coursCw8,
+        private CoursLigneRepository $coursLigne,
+        private EtatHistoriqueLigneRepository $etatsLigne,
+        private TauxChangeRepository $tauxChange,
     ) {
     }
 
@@ -132,7 +139,7 @@ final readonly class Portefeuille
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
             cw8: ComparaisonCw8::ligne($performance, $serie),
-            frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui),
+            frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
         );
     }
 
@@ -144,6 +151,22 @@ final readonly class Portefeuille
     public function comparaisonCw8(array $lignes, PerformancePortefeuille $total): ResultatCw8
     {
         return ComparaisonCw8::portefeuille($lignes, $total, $this->coursCw8->serie());
+    }
+
+    /**
+     * Ce que l'actualisation a conservé pour la valeur de la ligne (RG-180, RG-184, RG-190) : trois lectures indexées, aucun appel réseau.
+     */
+    private function coursDeLaLigne(Ligne $ligne): CoursDeLaLigne
+    {
+        $id = $ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.');
+        $devise = $this->etatsLigne->deLaLigne($id)->devise;
+
+        return new CoursDeLaLigne(
+            $this->coursLigne->serie($id),
+            $devise,
+            null === $devise || 'EUR' === $devise ? null : $this->tauxChange->serie($devise),
+            $this->coursLigne->divisions($id),
+        );
     }
 
     private function aujourdhui(): \DateTimeImmutable

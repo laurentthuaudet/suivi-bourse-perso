@@ -11,6 +11,8 @@ use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Tests\Double\CoursEnMemoire;
 use App\Tests\Double\HistoriqueCw8EnMemoire;
+use App\Tests\Double\HistoriqueLigneEnMemoire;
+use App\Tests\Double\HistoriqueTauxEnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\EffaceurBaseNavigateur;
@@ -94,6 +96,8 @@ abstract class NavigateurTestCase extends PantherTestCase
         CoursEnMemoire::reinitialiser();
         HistoriqueCw8EnMemoire::reinitialiser();
         TauxChangeEnMemoire::reinitialiser();
+        HistoriqueLigneEnMemoire::reinitialiser();
+        HistoriqueTauxEnMemoire::reinitialiser();
 
         $this->navigateur = $this->demarrerLeNavigateur();
 

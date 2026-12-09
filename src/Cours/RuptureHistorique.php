@@ -9,7 +9,7 @@ use BcMath\Number;
 /**
  * Rupture de l'historique du CW8 (RG-160) : le cours du dernier jour conservé, obtenu de nouveau, s'écarte de plus de 20 % de celui conservé.
  */
-final class RuptureHistoriqueCw8
+final class RuptureHistorique
 {
     private function __construct()
     {

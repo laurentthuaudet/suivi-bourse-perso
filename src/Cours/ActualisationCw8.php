@@ -30,7 +30,7 @@ final readonly class ActualisationCw8
     public function lancer(): EnCoursCw8
     {
         $bornes = $this->cours->bornes();
-        $plan = new PlanHistoriqueCw8(
+        $plan = new PlanHistorique(
             $this->operations->plusAncienneDate(),
             $bornes?->plusAncienJour,
             $bornes?->dernierJour,
@@ -41,7 +41,7 @@ final readonly class ActualisationCw8
         return new EnCoursCw8(
             $plan,
             $bornes,
-            CasPlanCw8::Complet === $plan->cas ? $this->demander($plan->complet) : null,
+            CasPlanHistorique::Complet === $plan->cas ? $this->demander($plan->complet) : null,
             $this->demander($plan->present),
             $this->demander($plan->remontee),
         );
@@ -53,9 +53,9 @@ final readonly class ActualisationCw8
     public function terminer(EnCoursCw8 $enCours): ?string
     {
         return match ($enCours->plan->cas) {
-            CasPlanCw8::Rien => null,
-            CasPlanCw8::Complet => $this->terminerComplet($enCours->complet?->cours()),
-            CasPlanCw8::Courant => $this->terminerCourant($enCours),
+            CasPlanHistorique::Rien => null,
+            CasPlanHistorique::Complet => $this->terminerComplet($enCours->complet?->cours()),
+            CasPlanHistorique::Courant => $this->terminerCourant($enCours),
         };
     }
 
@@ -110,11 +110,11 @@ final readonly class ActualisationCw8
     /**
      * @param array<string, Number> $present
      */
-    private function rupture(?BornesCoursCw8 $bornes, array $present): bool
+    private function rupture(?BornesCours $bornes, array $present): bool
     {
         $obtenu = null === $bornes ? null : ($present[$bornes->dernierJour->format('Y-m-d')] ?? null);
 
-        return null !== $obtenu && RuptureHistoriqueCw8::existe($bornes->clotureDuDernierJour, $obtenu);
+        return null !== $obtenu && RuptureHistorique::existe($bornes->clotureDuDernierJour, $obtenu);
     }
 
     /**
@@ -136,7 +136,7 @@ final readonly class ActualisationCw8
         });
     }
 
-    private function demander(?PeriodeCw8 $periode): ?HistoriqueCw8Attendu
+    private function demander(?PeriodeHistorique $periode): ?HistoriqueCw8Attendu
     {
         return null === $periode ? null : $this->historique->demander($periode->du, $periode->au);
     }

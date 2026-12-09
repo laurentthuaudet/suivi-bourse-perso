@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Cours;
 
-use App\Cours\CasPlanCw8;
-use App\Cours\PlanHistoriqueCw8;
+use App\Cours\CasPlanHistorique;
+use App\Cours\PlanHistorique;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Demandes d'historique du CW8 décidées d'après l'état conservé ; nous sommes le mardi 08/12/2026.
  */
-final class PlanHistoriqueCw8Test extends TestCase
+final class PlanHistoriqueTest extends TestCase
 {
     private const string JOUR = '2026-12-08';
 
@@ -23,7 +23,7 @@ final class PlanHistoriqueCw8Test extends TestCase
         foreach ([[null, null, null], ['2020-01-31', '2026-12-02', '2026-09-05']] as [$ancien, $dernier, $rechargement]) {
             $plan = self::plan(null, $ancien, $dernier, $rechargement);
 
-            self::assertSame(CasPlanCw8::Rien, $plan->cas);
+            self::assertSame(CasPlanHistorique::Rien, $plan->cas);
             self::assertNull($plan->complet);
             self::assertNull($plan->present);
             self::assertNull($plan->remontee);
@@ -35,7 +35,7 @@ final class PlanHistoriqueCw8Test extends TestCase
     {
         $plan = self::plan('2020-02-01', null, null, '2026-12-05');
 
-        self::assertSame(CasPlanCw8::Complet, $plan->cas);
+        self::assertSame(CasPlanHistorique::Complet, $plan->cas);
         self::assertSame('2020-01-18', $plan->complet?->du->format('Y-m-d'));
         self::assertNull($plan->complet->au);
         self::assertNull($plan->present);
@@ -56,7 +56,7 @@ final class PlanHistoriqueCw8Test extends TestCase
     {
         $plan = self::plan('2020-02-01', '2020-01-31', $dernier, '2026-11-01');
 
-        self::assertSame(CasPlanCw8::Courant, $plan->cas);
+        self::assertSame(CasPlanHistorique::Courant, $plan->cas);
         self::assertSame($attendu, $plan->present?->du->format('Y-m-d'));
         self::assertNull($plan->present->au);
         self::assertNull($plan->remontee);
@@ -80,7 +80,7 @@ final class PlanHistoriqueCw8Test extends TestCase
     {
         $plan = self::plan($operation, $plusAncienCours, '2026-12-02', '2026-11-01');
 
-        self::assertSame(CasPlanCw8::Courant, $plan->cas);
+        self::assertSame(CasPlanHistorique::Courant, $plan->cas);
         self::assertSame($du, $plan->remontee?->du->format('Y-m-d'));
         self::assertSame($au, $plan->remontee?->au?->format('Y-m-d'));
     }
@@ -90,7 +90,7 @@ final class PlanHistoriqueCw8Test extends TestCase
     {
         $plan = self::plan('2019-05-15', '2020-01-31', '2026-12-02', null);
 
-        self::assertSame(CasPlanCw8::Complet, $plan->cas);
+        self::assertSame(CasPlanHistorique::Complet, $plan->cas);
         self::assertNull($plan->remontee);
         self::assertNull($plan->present);
     }
@@ -118,18 +118,18 @@ final class PlanHistoriqueCw8Test extends TestCase
     {
         $plan = self::plan('2020-02-01', '2020-01-31', '2026-12-02', $dernierRechargement, $jour);
 
-        self::assertSame($complet ? CasPlanCw8::Complet : CasPlanCw8::Courant, $plan->cas);
+        self::assertSame($complet ? CasPlanHistorique::Complet : CasPlanHistorique::Courant, $plan->cas);
     }
 
     #[TestDox('RG-159 — Aucun cours conservé alors qu\'un rechargement complet récent est daté : rechargement complet')]
     public function testRG159AucunCoursConserveMaisRechargementRecent(): void
     {
-        self::assertSame(CasPlanCw8::Complet, self::plan('2020-02-01', null, null, self::JOUR)->cas);
+        self::assertSame(CasPlanHistorique::Complet, self::plan('2020-02-01', null, null, self::JOUR)->cas);
     }
 
-    private static function plan(?string $operation, ?string $plusAncienCours, ?string $dernierCours, ?string $rechargement, string $jour = self::JOUR): PlanHistoriqueCw8
+    private static function plan(?string $operation, ?string $plusAncienCours, ?string $dernierCours, ?string $rechargement, string $jour = self::JOUR): PlanHistorique
     {
-        return new PlanHistoriqueCw8(
+        return new PlanHistorique(
             null === $operation ? null : new \DateTimeImmutable($operation),
             null === $plusAncienCours ? null : new \DateTimeImmutable($plusAncienCours),
             null === $dernierCours ? null : new \DateTimeImmutable($dernierCours),

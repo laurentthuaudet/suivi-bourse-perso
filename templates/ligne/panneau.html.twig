@@ -83,6 +83,13 @@
                     {% if frise.jourSansCours %}
                         <p id="frise-cours-inconnu" class="vide-section">Cours du CW8 inconnu au {{ frise.jourSansCours|date('d/m/Y') }} : le placement CW8 n'est pas tracé.</p>
                     {% endif %}
+                    {# RG-178, RG-179, RG-188 : valeur de la ligne non tracée ; RG-189 : division des cours en ligne absente des opérations. #}
+                    {% if frise.texteCourbeLigneAbsente(ligne.instrument) %}
+                        <p id="frise-valeur-ligne-absente" class="vide-section">{{ frise.texteCourbeLigneAbsente(ligne.instrument) }}</p>
+                    {% endif %}
+                    {% if frise.texteDivisionNonSuivie %}
+                        <p id="frise-division-non-suivie" class="vide-section">{{ frise.texteDivisionNonSuivie }}</p>
+                    {% endif %}
                     <ul id="frise-legende" class="frise-legende">
                         {% for signe, libelle in frise.legende %}
                             <li class="legende-{{ signe }}"><span class="signe signe-{{ signe }}" aria-hidden="true"></span>{{ libelle }}</li>

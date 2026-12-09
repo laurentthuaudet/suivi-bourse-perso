@@ -1,0 +1,51 @@
+{
+    "chart": {
+        "result": [
+            {
+                "meta": {
+                    "currency": "USD",
+                    "symbol": "NVDA",
+                    "exchangeTimezoneName": "America\/New_York",
+                    "regularMarketPrice": 131.88,
+                    "regularMarketTime": 1718395200,
+                    "firstTradeDate": 917015400
+                },
+                "timestamp": [
+                    1626701400,
+                    1626787800,
+                    1717767000,
+                    1718026200
+                ],
+                "events": {
+                    "splits": {
+                        "1626787800": {
+                            "date": 1626787800,
+                            "numerator": 4,
+                            "denominator": 1,
+                            "splitRatio": "4:1"
+                        },
+                        "1718026200": {
+                            "date": 1718026200,
+                            "numerator": 10,
+                            "denominator": 1,
+                            "splitRatio": "10:1"
+                        }
+                    }
+                },
+                "indicators": {
+                    "quote": [
+                        {
+                            "close": [
+                                4.6875,
+                                18.7,
+                                120.88800048828125,
+                                121.79000091552734
+                            ]
+                        }
+                    ]
+                }
+            }
+        ],
+        "error": null
+    }
+}
