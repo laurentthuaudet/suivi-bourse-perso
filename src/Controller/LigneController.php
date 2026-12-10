@@ -18,7 +18,6 @@ use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\ListeLignes;
 use App\Portefeuille\Panneau\PanneauLigne;
-use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Portefeuille;
 use App\Repository\OperationRepository;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
@@ -200,17 +199,18 @@ final class LigneController extends AbstractController
     private function rendreLaListe(Request $request, ?Ligne $ligne): Response
     {
         $etat = EtatListe::depuisRequete($request);
-        $toutes = $this->portefeuille->lignesDeLaListe();
+        $liste = $this->portefeuille->liste();
+        $toutes = $liste->lignes;
         $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne);
-        $chiffres = CalculPerformance::portefeuille($toutes);
 
         return $this->render('ligne/liste.html.twig', [
             'lignes' => ListeLignes::composer($toutes, $etat),
             'total' => \count($toutes),
             'etat' => $etat,
             'colonnes' => ColonneTri::cases(),
-            'chiffres' => $chiffres,
-            'cw8' => $this->portefeuille->comparaisonCw8($toutes, $chiffres),
+            'chiffres' => $liste->chiffres,
+            'cw8' => $liste->cw8,
+            'frise' => $liste->frise,
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => $panneau,
             'focus' => null === $panneau ? null : $this->operationAFocaliser($request),

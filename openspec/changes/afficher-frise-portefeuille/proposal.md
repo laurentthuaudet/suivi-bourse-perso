@@ -49,7 +49,7 @@ Aucune.
 - RG-196 — lignes toutes soldées : l'axe finit au plus récent point d'opération, dividende perçu après la dernière vente compris.
 - RG-196 — axe de moins de 30 jours : étendu à 30 jours en reculant son début (comme RG-166).
 - RG-196 — graduations par année au-delà de deux ans, par mois sinon (comme RG-166).
-- RG-196 — plus ancien point d'opération une division non exclue antérieure à tout flux retenu : l'axe commence à la division.
+- RG-196 — plus ancien point d'opération une division non exclue d'une ligne qui a des flux retenus (dividendes), antérieure à tout flux retenu : l'axe commence à la division.
 - RG-196 — opération exclue la plus ancienne : l'axe commence à la plus ancienne opération non exclue.
 - RG-196 — période du portefeuille d'un seul jour : bande visible, d'au moins 2 pixels de large.
 - RG-196 — exclusion ou réintégration d'une opération, ratio enregistré, import ou suppression d'un import : la frise du portefeuille de la liste affichée ensuite en tient compte.
@@ -108,7 +108,8 @@ Aucune.
 - RG-204 — division des cours en ligne absente des opérations (RG-189) : la ligne n'est pas écartée (RG-213).
 - RG-204 — flux retenu antérieur au plus ancien cours du CW8 conservé, même hors des périodes de la ligne (dividende) : ligne écartée.
 - RG-204 — flux exclu antérieur à l'historique du CW8 : sans effet.
-- RG-204 — ligne sans flux retenu (opérations toutes exclues) : ni écartée ni signalée ; ses opérations n'ont pas de point.
+- RG-204 — ligne sans flux retenu (opérations toutes exclues, ou seule une division non exclue) : ni écartée ni signalée ; aucun point, sa division comprise, et aucune place sur l'axe, comme sur sa propre frise (RG-174).
+- RG-198 — ligne Alpha avec un achat exclu du 02/01/2019 et une division non exclue du 10/06/2020, ligne LVMH avec un achat du 02/01/2024 : un seul point, au 02/01/2024, axe à partir du 02/01/2024 (étendu à 30 jours si besoin).
 - RG-204 — toutes les lignes écartées : axe, points et messages de RG-205 seuls ; ni courbe, ni bande, ni message de RG-210.
 - RG-204 — ligne écartée : chiffres clés, colonnes du tableau et panneau de la ligne inchangés.
 - RG-205 — plusieurs lignes écartées : un message par ligne, par nom d'instrument dans l'ordre alphabétique, puis par code ISIN.
@@ -180,3 +181,4 @@ Aucune.
 - 10/12/2026 — RG-202 : scénario « Concordance avec le chiffre clé » restreint au cas où tous les flux retenus sont datés de l'unique période ; cas limite du dividende perçu hors période ajouté (analyste, niveau 2, question 2 du design).
 - 10/12/2026 — temps d'affichage et poids de la page (design D5) : risque accepté par l'analyste, sans question, l'effet au volume réel étant d'environ 30 ms ; soumis au veto du donneur d'ordre à la validation.
 - 10/12/2026 — proposition validée (« Valider »), sans veto sur les choix par défaut ; risque de temps d'affichage et de poids de la page de la liste accepté (donneur d'ordre).
+- 10/12/2026 — ÉCART FONCTIONNEL [E1] : une ligne sans flux retenu n'a aucun point sur la frise du portefeuille, même si une division d'actions reste non exclue, et ne compte pas pour l'axe, comme sa propre frise (RG-174) ; RG-198 précisée, scénario « Division d'une ligne sans flux retenu » ajouté, cas limites RG-196 et RG-204 précisés (analyste, niveau 2, sur relevé du contrôleur).

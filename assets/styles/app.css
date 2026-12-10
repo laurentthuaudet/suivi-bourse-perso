@@ -1249,6 +1249,23 @@ body > turbo-frame#boite {
     display: none;
 }
 
+/* Frise du portefeuille de la liste des lignes (RG-196 à RG-213), qui reprend la présentation de la frise d'une ligne. */
+#frise-portefeuille {
+    margin: 0 0 1.5rem;
+}
+
+#frise-portefeuille h2 {
+    margin: 0 0 .6rem;
+    font-size: .95rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--discret);
+}
+
+#frise-portefeuille .vide-section {
+    margin-top: .5rem;
+}
+
 /* Frise des opérations d'une ligne (RG-166 à RG-176). */
 .frise-graphique[hidden],
 .frise-infobulle[hidden],

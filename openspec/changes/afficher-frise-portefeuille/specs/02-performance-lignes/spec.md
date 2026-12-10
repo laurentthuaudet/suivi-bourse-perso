@@ -23,11 +23,15 @@ Une période de détention du portefeuille SHALL commencer le jour où, à la fi
 - **THEN** le portefeuille a une seule période de détention, commencée le 05/01/2021
 
 ### Requirement: RG-198 Points des opérations sur la frise du portefeuille
-Sous les courbes, la frise du portefeuille SHALL afficher, à chaque date, un point par type d'opération non exclue de ce jour, toutes lignes confondues, avec les couleurs et tailles de RG-167 : orange pour un achat ou un transfert entrant, vert pour une vente, vert et plus petit pour un dividende, gris pour une division d'actions. Une opération exclue (RG-95) n'a pas de point.
+Sous les courbes, la frise du portefeuille SHALL afficher, à chaque date, un point par type d'opération non exclue de ce jour, toutes lignes ayant au moins un flux retenu confondues, avec les couleurs et tailles de RG-167 : orange pour un achat ou un transfert entrant, vert pour une vente, vert et plus petit pour un dividende, gris pour une division d'actions. Une opération exclue (RG-95) n'a pas de point.
 
 #### Scenario: Deux achats le même jour
 - **WHEN** les lignes LVMH et NVIDIA Corp. ont chacune un achat le 02/01/2025
 - **THEN** la frise du portefeuille a un seul point orange au 02/01/2025
+
+#### Scenario: Division d'une ligne sans flux retenu
+- **WHEN** la ligne Alpha n'a qu'un achat exclu du 02/01/2019 et une division non exclue du 10/06/2020, et la ligne LVMH un achat du 02/01/2024
+- **THEN** la frise du portefeuille n'a qu'un point, au 02/01/2024, et son axe commence le 02/01/2024
 
 ### Requirement: RG-199 Infobulle d'un point de la frise du portefeuille
 Au survol d'un point, ou à son toucher, une infobulle SHALL afficher la date puis une ligne par opération non exclue de ce jour, par nom d'instrument puis dans l'ordre des opérations importées : « <libellé> de <quantité> action(s) <instrument> : <montant> », « Dividende de <instrument> : <montant> » ou « Division d'actions de <instrument> (ratio <r>) ». Au-delà de 10 opérations, les 9 premières sont suivies de « Et <n> autres opérations. »

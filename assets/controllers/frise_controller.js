@@ -1,10 +1,11 @@
 import { Controller } from '@hotwired/stimulus';
-import { formaterEuros, graduations, infobulleDeLaValeur, infobulleDesOperations, infobulleDuJour } from '../portefeuille/frise.js';
+import { formaterEuros, graduations, infobulleDeLaValeur, infobulleDesOperations, infobulleDuJour, LIBELLE_LIGNE } from '../portefeuille/frise.js';
 
 /* stimulusFetch: 'lazy' */
 
 /*
- * Frise des opérations d'une ligne (RG-166 à RG-176), dans le panneau ou sa page de secours.
+ * Frise des opérations d'une ligne (RG-166 à RG-176), dans le panneau ou sa page de secours, et frise du portefeuille de la liste des lignes (RG-196 à RG-213) :
+ * même contrôleur, même format de données ; seul le libellé de la courbe de valeur change (valeur Stimulus « libelle-valeur »).
  * Le serveur a tout calculé (data-frise-donnees-value) : numéros de jour entiers et centimes. Ici : (1) chargement de Chart.js à la demande,
  * (2) dessin des courbes, des points et des bandes, (3) infobulle HTML, (4) suivi du thème, (5) message de RG-175 si le dessin échoue.
  * Chart.js n'est pas importé statiquement : le panneau n'en dépend pas, et sans lui la frise est remplacée par son message.
@@ -28,8 +29,10 @@ function pointIsole(contexte) {
 
 export default class extends Controller {
     static targets = ['graphique', 'canvas', 'infobulle', 'indisponible'];
-    static values = { donnees: Object };
+    static values = { donnees: Object, libelleValeur: { type: String, default: LIBELLE_LIGNE } };
 
+    // Lues une seule fois : le getter d'une valeur Stimulus reparse le JSON à chaque lecture (jusqu'à plusieurs Mo pour la frise du portefeuille).
+    #donnees = null;
     #Chart = null;
     #graphique = null;
     #couleurs = null;
@@ -41,6 +44,7 @@ export default class extends Controller {
     #themeChange = () => this.#suivreLeTheme();
 
     async connect() {
+        this.#donnees = this.donneesValue;
         this.#observateur = new MutationObserver(this.#themeChange);
         this.#observateur.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         this.#appareilSombre = window.matchMedia('(prefers-color-scheme: dark)');
@@ -132,7 +136,7 @@ export default class extends Controller {
     }
 
     #jeux() {
-        const d = this.donneesValue;
+        const d = this.#donnees;
         const c = this.#couleurs;
         // RG-191 : un point sans valeur (coupure entre deux périodes) devient NaN, que Chart.js ne relie pas à ses voisins ; `null` serait lu comme zéro.
         const euros = (centimes) => (centimes === null ? NaN : centimes / 100);
@@ -179,7 +183,7 @@ export default class extends Controller {
     }
 
     #configuration() {
-        const d = this.donneesValue;
+        const d = this.#donnees;
         const marques = graduations(d.debut, d.fin, d.graduations);
         const libelles = new Map(marques.map((m) => [m.jour, m.libelle]));
         const texte = () => this.#couleurs.texte;
@@ -244,7 +248,7 @@ export default class extends Controller {
         const { ctx, chartArea, scales } = graphique;
         ctx.save();
         ctx.fillStyle = this.#couleurs.bande;
-        for (const [debut, fin] of this.donneesValue.bandes) {
+        for (const [debut, fin] of this.#donnees.bandes) {
             const gauche = scales.x.getPixelForValue(debut);
             const droite = scales.x.getPixelForValue(fin);
             ctx.fillRect(gauche, chartArea.top, Math.max(droite - gauche, 2), chartArea.bottom - chartArea.top);
@@ -255,7 +259,7 @@ export default class extends Controller {
     // Point d'opération ou de valeur actuelle sous le pointeur (le plus proche), sinon `null`.
     #pointTouche(x, y) {
         const { scales } = this.#graphique;
-        const d = this.donneesValue;
+        const d = this.#donnees;
         const candidats = [];
         if (d.valeur !== null) {
             candidats.push({ px: scales.x.getPixelForValue(d.valeur.j), py: scales.y.getPixelForValue(d.valeur.c / 100), rayon: RAYON_VALEUR, infobulle: infobulleDeLaValeur(d.valeur) });
@@ -290,7 +294,7 @@ export default class extends Controller {
         const { chartArea, scales } = this.#graphique;
         let contenu = this.#pointTouche(x, y);
         if (contenu === null && x >= chartArea.left && x <= chartArea.right && y >= chartArea.top && y <= chartArea.bottom) {
-            contenu = infobulleDuJour(this.donneesValue, Math.round(scales.x.getValueForPixel(x)));
+            contenu = infobulleDuJour(this.#donnees, Math.round(scales.x.getValueForPixel(x)), this.libelleValeurValue);
         }
         if (contenu === null) {
             this.#masquer();

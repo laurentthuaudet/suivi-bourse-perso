@@ -69,7 +69,7 @@ Option écartée : *additionner les `FriseLigne` complètes des lignes*. Chaque 
    - ligne détenue : sa dernière valeur (valeur actuelle, ou dernier cours conservé sans valeur actuelle) jusqu'à la fin de la période en cours ; un point postérieur à cette fin est ignoré ;
    - points émis : jours de changement compris dans une période du portefeuille, premier et dernier jour de chaque période, marqueur de coupure `c = null` au lendemain de la fin d'une période suivie d'une autre (format D2 de l'archive « interrompre »).
    Arrondi : chaque valeur de ligne est arrondie au centime par `ValeurDeLaLigne` (une fois), le portefeuille additionne ces centimes. Conséquences voulues : la courbe du portefeuille est exactement la somme des courbes des frises des lignes, et son dernier point vaut exactement le chiffre clé « Valeur actuelle » (RG-27, qui additionne aussi des valeurs arrondies). L'écart avec l'arrondi de la somme exacte est d'au plus un demi-centime par ligne.
-5. **Points et infobulles (RG-198, RG-199)** : opérations retenues de **toutes** les lignes (écartées comprises), groupées par jour ; types dédoublonnés ; opérations du jour triées par `Collator('fr_FR')` sur l'instrument (comme `CalculPerformance::trier()`), puis ISIN, puis ordre d'entrée (celui de `OperationRepository::ORDRE`) ; **seules les 10 premières (9 + « Et <n> autres opérations. ») sont mises en texte et transmises** : le poids est borné par le nombre de jours d'opérations, pas par le nombre d'opérations.
+5. **Points et infobulles (RG-198, RG-199)** : opérations retenues de **toutes** les lignes ayant au moins un flux retenu (écartées comprises ; une ligne sans flux retenu n'a ni point ni place sur l'axe, même avec une division non exclue : RG-198, RG-204), groupées par jour ; types dédoublonnés ; opérations du jour triées par `Collator('fr_FR')` sur l'instrument (comme `CalculPerformance::trier()`), puis ISIN, puis ordre d'entrée (celui de `OperationRepository::ORDRE`) ; **seules les 10 premières (9 + « Et <n> autres opérations. ») sont mises en texte et transmises** : le poids est borné par le nombre de jours d'opérations, pas par le nombre d'opérations.
 6. **Valeur actuelle (RG-207)** : si une ligne est détenue, que le chiffre clé a une valeur et qu'aucune ligne n'est écartée : `{j: date la plus récente, c: centimes du chiffre clé, cw8: valeurAu(courbe CW8, j)}`.
 7. **Messages** : ordre RG-210, RG-206, RG-205 (instrument puis ISIN), RG-213 (une par ligne prise en compte, date de `divisionNonSuivie`) ; rendus par Twig, textes en constantes de `FrisePortefeuille` (fournis par les deltas).
 
@@ -150,3 +150,14 @@ Aucune bloquante : toutes les règles RG-196 à RG-213 sont réalisables avec le
 
 1. (niveau 2) RG-202, RG-207 : « valeur actuelle la plus récente des lignes » — l'implémentation prend toutes les lignes détenues, écartées comprises, comme le chiffre clé de RG-105. Une ligne écartée dont la valeur actuelle serait la plus récente prolonge alors la courbe jusqu'à sa date. À confirmer ou à restreindre aux lignes prises en compte.
 2. (niveau 2) RG-202, scénario « Concordance avec le chiffre clé » : il ne tient que si tous les flux retenus sont datés de l'unique période. Un dividende retenu d'une ligne dont les achats sont tous exclus, perçu avant la première période, entre dans le chiffre clé (RG-105) mais pas dans la courbe (RG-200). Préciser le scénario et le cas limite (« … et aucun flux retenu hors de cette période »).
+
+## Écarts d'implémentation
+
+Sans effet sur le comportement décrit par les deltas :
+
+- Classes ajoutées : `LigneDeFrise` (performance, opérations, valeur d'une ligne) et `ListeDuPortefeuille` (lignes, chiffres clés, comparaison CW8, frise).
+- `Portefeuille::liste()` remplace `lignesDeLaListe()` et `comparaisonCw8()`, supprimées : la série du CW8 et les opérations ne sont lues qu'une fois pour les indicateurs, les chiffres clés et la frise.
+- `TronconDeFrise::paires()` et `pourPeriodes()` extraites de `decouper()`, qui leur délègue.
+- Méthodes de `FriseLigne` rendues publiques et statiques pour être réutilisées : `valeurDeLaLigne()` (nouvelle), `texte()`, `escalier()`, `courbe()`, `valeurAu()`, `legende()`.
+- Points de la courbe de valeur : union des jours des points des lignes (et non seulement les jours de changement).
+- Comptage des requêtes : le test fonctionnel compte les `SELECT` qui suivent un repère posé avant la requête et échoue si la page écrit en base.

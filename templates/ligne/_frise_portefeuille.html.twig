@@ -1,0 +1,38 @@
+{# RG-196 à RG-213 : frise du portefeuille, entre les chiffres clés et la recherche (RG-76 : elle ignore la recherche). Sans flux retenu, un message seul (RG-209).
+   Sinon la toile reste cachée jusqu'à ce que frise_controller.js l'ait dessinée ; sans JavaScript ou si le dessin échoue, le message de RG-211 la remplace.
+   Les identifiants portent le préfixe « frise-portefeuille- » : la page de secours d'un panneau affiche aussi la frise de la ligne (identifiants « frise-… »).
+   Ordre des messages sous la frise : RG-210, RG-206, RG-205, RG-213. #}
+<section id="frise-portefeuille" aria-labelledby="titre-frise-portefeuille">
+    <h2 id="titre-frise-portefeuille">Frise du portefeuille</h2>
+    {% if frise.sansFlux %}
+        <p id="frise-portefeuille-sans-flux" class="vide-section">{{ constant('SANS_FLUX', frise) }}</p>
+    {% else %}
+        <div class="frise" data-controller="frise" data-frise-donnees-value="{{ frise.donnees|json_encode }}" data-frise-libelle-valeur-value="{{ constant('LEGENDE_VALEUR_PORTEFEUILLE', frise) }}">
+            <div class="frise-graphique" data-frise-target="graphique" hidden>
+                <div class="frise-toile">
+                    <canvas role="img" aria-label="Frise du portefeuille" data-frise-target="canvas"></canvas>
+                    <div id="frise-portefeuille-infobulle" class="frise-infobulle" role="tooltip" data-frise-target="infobulle" hidden></div>
+                </div>
+                {% if frise.sansPeriode %}
+                    <p id="frise-portefeuille-sans-periode" class="vide-section">{{ constant('SANS_PERIODE', frise) }}</p>
+                {% endif %}
+                {% if frise.texteCw8NonTrace %}
+                    <p id="frise-portefeuille-cours-inconnu" class="vide-section">{{ frise.texteCw8NonTrace }}</p>
+                {% endif %}
+                {% for message in frise.ecartees %}
+                    <p id="frise-portefeuille-ligne-ecartee-{{ loop.index }}" class="vide-section">{{ message }}</p>
+                {% endfor %}
+                {% for message in frise.divisionsNonSuivies %}
+                    <p id="frise-portefeuille-division-non-suivie-{{ loop.index }}" class="vide-section">{{ message }}</p>
+                {% endfor %}
+                <ul id="frise-portefeuille-legende" class="frise-legende">
+                    {% for signe, libelle in frise.legende %}
+                        <li class="legende-{{ signe }}"><span class="signe signe-{{ signe }}" aria-hidden="true"></span>{{ libelle }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <p id="frise-portefeuille-indisponible" class="message-frise" data-frise-target="indisponible" hidden>{{ constant('INDISPONIBLE', frise) }}</p>
+            <noscript><p id="frise-portefeuille-sans-javascript" class="message-frise">{{ constant('INDISPONIBLE', frise) }}</p></noscript>
+        </div>
+    {% endif %}
+</section>
