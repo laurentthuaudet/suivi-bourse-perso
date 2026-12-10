@@ -80,6 +80,10 @@
                         <canvas role="img" aria-label="Frise des opérations de {{ ligne.instrument }}" data-frise-target="canvas"></canvas>
                         <div id="frise-infobulle" class="frise-infobulle" role="tooltip" data-frise-target="infobulle" hidden></div>
                     </div>
+                    {# RG-194 : aucune période de détention, aucune courbe ; aucun autre message de courbe. #}
+                    {% if frise.sansPeriode %}
+                        <p id="frise-sans-periode" class="vide-section">{{ constant('SANS_PERIODE', frise) }}</p>
+                    {% endif %}
                     {% if frise.jourSansCours %}
                         <p id="frise-cours-inconnu" class="vide-section">Cours du CW8 inconnu au {{ frise.jourSansCours|date('d/m/Y') }} : le placement CW8 n'est pas tracé.</p>
                     {% endif %}

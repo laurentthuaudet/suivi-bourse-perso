@@ -89,23 +89,37 @@ export function dernierJusqua(jours, valeur) {
 }
 
 /**
+ * Valeur d'une série à un jour (RG-173) : celle de son plus récent point qui ne dépasse pas ce jour ; `null` avant son premier point, après
+ * son dernier, ou pendant une coupure entre deux périodes de détention (valeur `null`, RG-191).
+ */
+export function valeurDuJour(jours, valeurs, jour) {
+    if (jours.length === 0 || jour < jours[0] || jour > jours[jours.length - 1]) {
+        return null;
+    }
+
+    return valeurs[dernierJusqua(jours, jour)];
+}
+
+/**
  * Infobulle d'un jour sur les courbes (RG-173) : « Argent net engagé », puis, si ce jour est couvert par la courbe correspondante,
- * « Valeur de la ligne » (RG-177) et « CW8 à flux identiques » ; `null` hors de la période du premier flux à la fin de l'axe.
+ * « Valeur de la ligne » (RG-177) et « CW8 à flux identiques » ; `null` hors d'une période de détention (RG-191).
  *
  * @returns {{date: string, lignes: string[]}|null}
  */
 export function infobulleDuJour(donnees, jour) {
-    const { escalier, ligne, cw8, fin } = donnees;
-    if (escalier.length === 0 || jour < escalier[0][0] || jour > fin) {
+    const { escalier, ligne, cw8 } = donnees;
+    const argent = valeurDuJour(escalier.map((m) => m[0]), escalier.map((m) => m[1]), jour);
+    if (argent === null) {
         return null;
     }
-    const marche = dernierJusqua(escalier.map((m) => m[0]), jour);
-    const lignes = [`${LIBELLE_ARGENT} : ${formaterCentimes(escalier[marche][1])}`];
-    if (ligne !== null && jour >= ligne.j[0] && jour <= ligne.j[ligne.j.length - 1]) {
-        lignes.push(`${LIBELLE_LIGNE} : ${formaterCentimes(ligne.c[dernierJusqua(ligne.j, jour)])}`);
+    const lignes = [`${LIBELLE_ARGENT} : ${formaterCentimes(argent)}`];
+    const valeurLigne = ligne === null ? null : valeurDuJour(ligne.j, ligne.c, jour);
+    if (valeurLigne !== null) {
+        lignes.push(`${LIBELLE_LIGNE} : ${formaterCentimes(valeurLigne)}`);
     }
-    if (cw8 !== null && jour >= cw8.j[0] && jour <= cw8.j[cw8.j.length - 1]) {
-        lignes.push(`${LIBELLE_CW8} : ${formaterCentimes(cw8.c[dernierJusqua(cw8.j, jour)])}`);
+    const valeurCw8 = cw8 === null ? null : valeurDuJour(cw8.j, cw8.c, jour);
+    if (valeurCw8 !== null) {
+        lignes.push(`${LIBELLE_CW8} : ${formaterCentimes(valeurCw8)}`);
     }
 
     return { date: formaterDate(jour), lignes };

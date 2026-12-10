@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Entity\Ligne;
+use App\Portefeuille\Performance\Flux;
+use App\Portefeuille\Performance\Xirr;
 use App\Tests\Support\Fabrique as F;
+use App\Twig\FormatExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\Clock\Clock;
@@ -228,6 +231,117 @@ final class FriseLigneTest extends TestFonctionnel
             ['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende'],
             self::legende($panneau),
         );
+    }
+
+    // RG-191 à RG-195 — Courbes par période de détention
+
+    #[TestDox('RG-191 / RG-195 — Exclure puis réintégrer le rachat depuis le panneau : la frise à jour n\'a plus, puis a de nouveau, la coupure entre les deux périodes, et son argent net engagé repart de zéro (scénarios « Deux périodes de détention », « Rachat après une vente totale »)')]
+    public function testRG191ExclusionEtReintegrationDuRachat(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2021-01-05', '10', '-1000', $import),
+            F::vente($ligne, '2024-03-01', '10', '1500', $import),
+            F::achat($ligne, '2026-06-01', '2.5', '-1250', $import),
+        ]);
+        $this->conserverCoursCw8(['2021-01-05' => '100', '2024-03-01' => '110', '2026-06-01' => '500']);
+
+        $avant = self::donnees($this->afficher($ligne));
+        $apresExclusion = $this->cliquer($this->afficher($ligne), 'Exclure : Achat du 01/06/2026');
+        $apresReintegration = $this->cliquer($apresExclusion, 'Réintégrer : Achat du 01/06/2026');
+
+        self::assertSame(
+            [[self::jour('2021-01-05'), 100000], [self::jour('2024-03-01'), 100000], [self::jour('2024-03-02'), null], [self::jour('2026-06-01'), 125000], [self::jour('2026-12-09'), 125000]],
+            $avant['escalier'],
+        );
+        self::assertSame([[self::jour('2021-01-05'), 100000], [self::jour('2024-03-01'), 100000]], self::donnees($apresExclusion)['escalier']);
+        self::assertSame($avant['escalier'], self::donnees($apresReintegration)['escalier']);
+        self::assertSame([[self::jour('2021-01-05'), self::jour('2024-03-01')], [self::jour('2026-06-01'), self::jour('2026-12-09')]], $avant['bandes']);
+    }
+
+    #[TestDox('RG-194 — Achats tous exclus, dividende retenu : le message « Aucune période de détention : les courbes ne sont pas tracées. » sous la frise, sans autre message de courbe, légende réduite au dividende (scénario « Achats tous exclus »)')]
+    public function testRG194AchatsTousExclus(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::exclue(F::transfert($ligne, '2021-01-05', '30', '-2400', $import)),
+            F::dividende($ligne, '2022-05-10', '100.80', $import),
+            F::exclue(F::vente($ligne, '2024-03-01', '30', '2696.50', $import)),
+        ]);
+        $this->conserverCoursCw8(['2021-01-05' => '60', '2024-03-01' => '90']);
+
+        $panneau = $this->afficher($ligne);
+        $donnees = self::donnees($panneau);
+
+        self::assertSame('Aucune période de détention : les courbes ne sont pas tracées.', $panneau->filter('#frise-sans-periode')->text());
+        self::assertCount(0, $panneau->filter('#frise-cours-inconnu, #frise-valeur-ligne-absente, #frise-division-non-suivie, #frise-sans-flux'));
+        self::assertSame(['Dividende'], self::legende($panneau));
+        self::assertSame([], $donnees['escalier']);
+        self::assertNull($donnees['cw8']);
+        self::assertNull($donnees['ligne']);
+        self::assertSame([], $donnees['bandes']);
+        self::assertCount(1, self::tableau($donnees['operations']));
+    }
+
+    #[TestDox('RG-194 — Ligne avec une période de détention : pas de message « Aucune période de détention »')]
+    public function testRG194AbsentAvecUnePeriode(): void
+    {
+        $sanofi = $this->sanofi();
+        $this->conserverCoursCw8(['2021-01-05' => '60', '2024-03-01' => '90']);
+
+        self::assertCount(0, $this->afficher($sanofi)->filter('#frise-sans-periode'));
+    }
+
+    #[TestDox('RG-195 / RG-191 — Ligne à deux périodes (achat -1 000 €, vente totale 1 200 €, rachat -1 250 €) : le chiffre clé « CW8 à flux identiques » est calculé sur le placement de tous les flux, pas sur le bout de la courbe de la frise qui repart de 1 250 € ; les autres chiffres clés sont ceux de tous les flux')]
+    public function testRG195ChiffresClesInchanges(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578', '520', '2026-12-01');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2021-01-05', '10', '-1000', $import),
+            F::vente($ligne, '2024-03-01', '10', '1200', $import),
+            F::achat($ligne, '2026-06-01', '2.5', '-1250', $import),
+        ]);
+        $this->conserverCoursCw8(['2021-01-05' => '100', '2024-03-01' => '110', '2026-06-01' => '500', '2026-12-01' => '520']);
+        $format = new FormatExtension();
+        // Tous les flux : 10 - 1200/110 + 1250/500 parts valant 520 € au 01/12/2026 ; le bout de la courbe de la frise : 2,5 parts, soit 1 300 €.
+        $flux = [
+            new Flux(new \DateTimeImmutable('2021-01-05'), F::nombre('-1000')),
+            new Flux(new \DateTimeImmutable('2024-03-01'), F::nombre('1200')),
+            new Flux(new \DateTimeImmutable('2026-06-01'), F::nombre('-1250')),
+        ];
+        $tousLesFlux = Xirr::calculer([...$flux, new Flux(new \DateTimeImmutable('2026-12-01'), F::nombre('827.272727272727'))]);
+        $boutDeLaCourbe = Xirr::calculer([...$flux, new Flux(new \DateTimeImmutable('2026-12-01'), F::nombre('1300'))]);
+
+        $panneau = $this->afficher($ligne);
+
+        self::assertNotSame($format->pourcentage($tousLesFlux), $format->pourcentage($boutDeLaCourbe));
+        self::assertSame($format->pourcentage($tousLesFlux), $panneau->filter('#ligne-cw8 .valeur')->text());
+        self::assertSame(130000, array_last(self::tableau(self::tableau(self::donnees($panneau)['cw8'])['c'])));
+        self::assertSame('Total investi : '.$format->montant(F::nombre('2250')), $panneau->filter('#ligne-rendement .total-investi')->text());
+        self::assertSame($format->montant(F::nombre('1200')), $panneau->filter('#ligne-percu .valeur')->text());
+        self::assertSame($format->montant(F::nombre('1250')), $panneau->filter('#ligne-capital .valeur')->text());
+    }
+
+    #[TestDox('RG-171 / RG-191 — Dividende sans cours du CW8 avant le premier achat : le chiffre clé « CW8 à flux identiques » affiche « — » et « Cours du CW8 inconnu au 01/06/2024 », alors que la courbe CW8 est tracée sans message sur la frise (le flux est hors de toute période)')]
+    public function testRG171ChiffreCleSansCoursCourbeTracee(): void
+    {
+        $ligne = F::ligne('Sanofi', 'FR0000120578', '120', '2026-12-01');
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::dividende($ligne, '2024-06-01', '5', $import),
+            F::achat($ligne, '2025-01-02', '10', '-1000', $import),
+        ]);
+        $this->conserverCoursCw8(['2025-01-02' => '100', '2026-12-01' => '130']);
+
+        $panneau = $this->afficher($ligne);
+
+        self::assertSame('—', $panneau->filter('#ligne-cw8 .valeur')->text());
+        self::assertSame('Cours du CW8 inconnu au 01/06/2024', $panneau->filter('#ligne-cw8 .cours-cw8-inconnu')->text());
+        self::assertNotNull(self::donnees($panneau)['cw8']);
+        self::assertCount(0, $panneau->filter('#frise-cours-inconnu'));
     }
 
     private function sanofi(): Ligne

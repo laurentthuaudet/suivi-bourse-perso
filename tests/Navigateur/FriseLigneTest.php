@@ -20,12 +20,14 @@ use PHPUnit\Framework\Attributes\TestDox;
  *
  * Cours du CW8 : un cours chaque lundi du 04/01/2021 au 07/12/2026, à 100 € jusqu'au 31/12/2025 puis 130 € ; les autres jours ne sont pas cotés.
  * Lignes : Sanofi soldée, LVMH détenue (achat de -1 200 € le 03/02/2025), Récente (soldée en 12 jours), Ancienne (flux avant l'historique du CW8),
- * Jour (achat et vente le même jour), Double (achat et dividende le même jour), Deuxans (détenue depuis 23 mois, daté d'après le jour courant), Divisee (division sans ratio).
+ * Jour (achat et vente le même jour), Double (achat et dividende le même jour), Deuxans (détenue depuis 23 mois, daté d'après le jour courant), Divisee (division sans ratio),
+ * Rachat (soldée, axe fixe, deux périodes : achat le 06/01/2025, vente totale le 03/03/2025, dividende le 07/04/2025, rachat le 02/06/2025, vente totale le 01/09/2025), Sansperiode (achats exclus, dividende retenu).
  */
 final class FriseLigneTest extends NavigateurTestCase
 {
     private const string SANOFI = 'FR0000120578';
     private const string LVMH = 'FR0000121014';
+    private const string RACHAT = 'FR0000000009';
     private const string MESSAGE_INDISPONIBLE = 'La frise ne peut pas s\'afficher. Les opérations restent indiquées dans les flux retenus et les opérations importées.';
 
     /** Pointeur placé sur un jour : événement envoyé à la toile, puis lignes de l'infobulle (null si fermée). */
@@ -201,6 +203,85 @@ final class FriseLigneTest extends NavigateurTestCase
         self::assertSame(['02/03/2020', 'Argent net engagé : 100,00 €'], $this->pointer('2020-03-02'));
     }
 
+    // RG-191, RG-173 — Courbes interrompues hors détention
+
+    #[TestDox('RG-191 — Ligne soldée puis rachetée : les séries des courbes sont coupées entre les deux périodes (un point sans valeur que Chart.js ne relie pas), aucun trait entre le 03/03/2025 et le 02/06/2025 (scénario « Deux périodes de détention »)')]
+    public function testRG191CoupureEntreDeuxPeriodes(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise(self::RACHAT);
+
+        self::assertSame(['argent', 'cw8', 'achat', 'vente', 'dividende'], $this->graphique('c.data.datasets.map((d) => d.cle)'));
+        foreach (['argent' => 0, 'cw8' => 1] as $cle => $indice) {
+            self::assertSame(
+                [self::jour('2025-03-04')],
+                $this->graphique('c.data.datasets.find((d) => d.cle === "'.$cle.'").data.filter((p) => Number.isNaN(p.y)).map((p) => p.x)'),
+                'Coupure de « '.$cle.' » au lendemain de la vente totale.',
+            );
+            self::assertSame(1, $this->graphique('c.getDatasetMeta('.$indice.').data.filter((p) => p.skip).length'), 'Chart.js ne relie pas le point de coupure.');
+            self::assertSame(
+                [],
+                $this->graphique('c.data.datasets.find((d) => d.cle === "'.$cle.'").data.filter((p) => !Number.isNaN(p.y) && p.x > '.self::jour('2025-03-03').' && p.x < '.self::jour('2025-06-02').')'),
+                'Aucun point de « '.$cle.' » entre les deux périodes.',
+            );
+        }
+        self::assertSame(110, $this->graphique('c.data.datasets.find((d) => d.cle === "argent").data.find((p) => p.x === '.self::jour('2025-06-02').').y'), 'L\'argent net engagé repart de zéro au rachat (RG-195).');
+        self::assertSame(0, $this->script('return document.querySelectorAll("#frise-sans-periode").length'), 'Pas de message d\'absence de période.');
+    }
+
+    #[TestDox('RG-191 — Période d\'un seul jour (achat et vente le même jour) : le point unique de chaque courbe reçoit un rayon visible, les points d\'une période plus longue n\'en ont pas')]
+    public function testRG191PointIsole(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise('FR0000000005');
+
+        self::assertSame([3, 3], $this->graphique('[0, 1].map((i) => c.getDatasetMeta(i).data[0].options.radius)'));
+
+        $this->ouvrirLaFrise(self::SANOFI);
+
+        self::assertSame(0, $this->graphique('Math.max(...c.getDatasetMeta(0).data.map((p) => p.options.radius))'));
+    }
+
+    #[TestDox('RG-173 — Survol d\'un jour de la ligne soldée puis rachetée : infobulle le jour de la vente totale (valeurs avant la vente) et le jour du rachat ; aucune le lendemain, entre les deux périodes, sur la rangée des points hors d\'un point, ni après la dernière vente d\'une ligne soldée (scénarios « Survol entre deux périodes », « Vente totale avec plus-value »)')]
+    public function testRG173EntreDeuxPeriodes(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise(self::RACHAT);
+
+        self::assertSame(['03/03/2025', 'Argent net engagé : 100,00 €', 'CW8 à flux identiques : 100,00 €'], $this->pointer('2025-03-03'));
+        self::assertNull($this->pointer('2025-03-04'));
+        self::assertNull($this->pointer('2025-04-10'));
+        self::assertNull($this->pointer('2025-04-28', 'operations'));
+        self::assertSame(['02/06/2025', 'Argent net engagé : 110,00 €', 'CW8 à flux identiques : 110,00 €'], $this->pointer('2025-06-02'));
+
+        $this->ouvrirLaFrise(self::SANOFI);
+
+        self::assertNotNull($this->pointer('2024-03-01'));
+        self::assertNull($this->pointer('2024-03-02'));
+    }
+
+    #[TestDox('RG-194 / RG-173 — Achats tous exclus, dividende retenu : la frise est dessinée sans courbe (axe et point du dividende), avec le message de RG-194 et sans message de RG-175 ; aucune infobulle hors du point du dividende (scénario « Achats tous exclus »)')]
+    public function testRG194FriseSansPeriode(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise('FR0000000010');
+
+        self::assertSame(['dividende'], $this->graphique('c.data.datasets.map((d) => d.cle)'));
+        self::assertSame('Aucune période de détention : les courbes ne sont pas tracées.', $this->script('return document.getElementById("frise-sans-periode").textContent.trim()'));
+        self::assertTrue((bool) $this->script('return document.getElementById("frise-indisponible").hidden'));
+        self::assertNull($this->pointer('2025-03-03'));
+        self::assertNull($this->pointer('2025-03-03', 'operations'));
+        self::assertSame(['07/04/2025', 'Dividende : 5,00 €'], $this->pointer('2025-04-07', 'operations'));
+    }
+
+    #[TestDox('RG-168 / RG-173 — Point d\'opération hors détention (dividende du 07/04/2025 entre deux périodes) : il garde son infobulle de RG-168')]
+    public function testRG168PointHorsDetention(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise(self::RACHAT);
+
+        self::assertSame(['07/04/2025', 'Dividende : 5,00 €'], $this->pointer('2025-04-07', 'operations'));
+    }
     // RG-177, RG-173, RG-176, RG-178 — Valeur de la ligne
 
     #[TestDox('RG-177 / RG-176 / RG-173 — LVMH avec historique conservé : courbe « Valeur de la ligne » dessinée entre « Argent net engagé » et le CW8, valeur de l\'infobulle du 01/06/2026, dernier point égal à la valeur actuelle (CA : Achat puis hausse du cours)')]
@@ -434,6 +515,8 @@ final class FriseLigneTest extends NavigateurTestCase
         $double = F::ligne('Double', 'FR0000000006');
         $deuxans = F::ligne('Deuxans', 'FR0000000007', '100', '2026-12-01');
         $divisee = F::ligne('Divisee', 'FR0000000008');
+        $rachat = F::ligne('Rachat', self::RACHAT);
+        $sansPeriode = F::ligne('Sansperiode', 'FR0000000010');
         $operations = [
             F::transfert($sanofi, '2021-01-05', '30', '-2400.00', $import),
             F::dividende($sanofi, '2022-05-10', '100.80', $import),
@@ -450,8 +533,16 @@ final class FriseLigneTest extends NavigateurTestCase
             F::achat($deuxans, $this->aujourdhui()->modify('-23 months')->format('Y-m-d'), '1', '-100.00', $import),
             F::achat($divisee, '2025-01-02', '1', '-100.00', $import),
             F::division($divisee, '2025-06-01', null, $import),
+            F::achat($rachat, '2025-01-06', '1', '-100.00', $import),
+            F::vente($rachat, '2025-03-03', '1', '120.00', $import),
+            F::dividende($rachat, '2025-04-07', '5.00', $import),
+            F::achat($rachat, '2025-06-02', '1', '-110.00', $import),
+            F::vente($rachat, '2025-09-01', '1', '130.00', $import),
+            F::exclue(F::achat($sansPeriode, '2025-01-06', '1', '-100.00', $import)),
+            F::exclue(F::vente($sansPeriode, '2025-03-03', '1', '120.00', $import)),
+            F::dividende($sansPeriode, '2025-04-07', '5.00', $import),
         ];
-        foreach ([$sanofi, $lvmh, $recente, $ancienne, $jour, $double, $deuxans, $divisee, ...$operations] as $entite) {
+        foreach ([$sanofi, $lvmh, $recente, $ancienne, $jour, $double, $deuxans, $divisee, $rachat, $sansPeriode, ...$operations] as $entite) {
             $em->persist($entite);
         }
         $em->flush();

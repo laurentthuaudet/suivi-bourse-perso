@@ -18,8 +18,8 @@ use App\Twig\FormatExtension;
 use BcMath\Number;
 
 /**
- * Frise des opérations d'une ligne (RG-166 à RG-176) : axe, bandes de détention, points d'opérations, argent net engagé,
- * valeur quotidienne du placement CW8 et valeur actuelle. Calcul pur : rien n'est stocké.
+ * Frise des opérations d'une ligne (RG-166 à RG-176, RG-191 à RG-195) : axe, bandes de détention, points d'opérations, argent net engagé,
+ * valeur de la ligne et valeur quotidienne du placement CW8, chacun par période de détention, et valeur actuelle. Calcul pur : rien n'est stocké.
  *
  * Tout ce que l'utilisateur lit en chiffres est calculé ici, en décimal exact, puis transmis en centimes entiers et en numéros de jour
  * (jours depuis le 01/01/1970) : le navigateur ne fait que placer et retrouver des valeurs déjà arrondies.
@@ -30,9 +30,9 @@ use BcMath\Number;
  *     graduations: string,
  *     bandes: list<array{int, int}>,
  *     operations: list<array{j: int, d: string, t: list<string>, l: list<string>}>,
- *     escalier: list<array{int, int}>,
- *     ligne: array{j: list<int>, c: list<int>}|null,
- *     cw8: array{j: list<int>, c: list<int>}|null,
+ *     escalier: list<array{int, int|null}>,
+ *     ligne: array{j: list<int>, c: list<int|null>}|null,
+ *     cw8: array{j: list<int>, c: list<int|null>}|null,
  *     valeur: array{j: int, c: int, cw8: int|null}|null,
  * }
  */
@@ -45,6 +45,7 @@ final readonly class FriseLigne
     public const string DIVISION_INTROUVABLE = 'Division d\'actions du %s introuvable dans les cours en ligne : la valeur de la ligne n\'est pas tracée.';
     public const string DIVISION_NON_SUIVIE = 'Division d\'actions du %s présente dans les cours en ligne mais absente de vos opérations : la quantité détenue n\'en tient pas compte.';
     public const string INDISPONIBLE = 'La frise ne peut pas s\'afficher. Les opérations restent indiquées dans les flux retenus et les opérations importées.';
+    public const string SANS_PERIODE = 'Aucune période de détention : les courbes ne sont pas tracées.';
     public const string LEGENDE_PERIODE = 'Période de détention';
     public const string LEGENDE_ARGENT = 'Argent net engagé';
     public const string LEGENDE_LIGNE = 'Valeur de la ligne';
@@ -64,6 +65,7 @@ final readonly class FriseLigne
      */
     private function __construct(
         public bool $sansFlux,
+        public bool $sansPeriode,
         public ?\DateTimeImmutable $jourSansCours,
         public ?CourbeLigneAbsente $courbeLigneAbsente,
         public ?\DateTimeImmutable $divisionNonSuivie,
@@ -77,7 +79,7 @@ final readonly class FriseLigne
         $flux = $performance->fluxOperations;
         $dates = array_map(static fn (Operation $o): \DateTimeImmutable => $o->date, $operations->retenues);
         if ([] === $flux || [] === $dates) {
-            return new self(true, null, null, null, ['debut' => 0, 'fin' => 0, 'graduations' => 'mois', 'bandes' => [], 'operations' => [], 'escalier' => [], 'ligne' => null, 'cw8' => null, 'valeur' => null], []);
+            return new self(true, false, null, null, null, ['debut' => 0, 'fin' => 0, 'graduations' => 'mois', 'bandes' => [], 'operations' => [], 'escalier' => [], 'ligne' => null, 'cw8' => null, 'valeur' => null], []);
         }
 
         $premierPoint = min($dates);
@@ -96,10 +98,18 @@ final readonly class FriseLigne
 
         $operationsDuJour = self::operationsParJour($operations->retenues);
         $dernierFlux = max(array_map(static fn (Flux $f): \DateTimeImmutable => $f->date, $flux));
-        $placement = PlacementCw8::depuis($flux, $serie);
-        $courbe = null === $placement->sansCours
-            ? self::courbe($flux, $serie, max($detenue ? ($performance->dateValeurActuelle ?? $serie->dernierJour() ?? $dernierFlux) : $dernierFlux, $dernierFlux))
-            : null;
+        $troncons = TronconDeFrise::decouper($performance, $operations, $finAxe);
+        $sansPeriode = [] === $troncons;
+
+        // RG-171 : seuls les flux pris en compte par la courbe (ceux des tronçons) ont besoin d'un cours du CW8.
+        $sansCours = PlacementCw8::depuis(array_merge(...array_map(static fn (TronconDeFrise $t): array => $t->flux, $troncons)), $serie)->sansCours;
+        foreach ($troncons as $troncon) {
+            if (null === $serie->coursAu($troncon->debut)) {
+                $sansCours = null === $sansCours ? $troncon->debut : min($sansCours, $troncon->debut);
+            }
+        }
+        $finEnCours = max($detenue ? ($performance->dateValeurActuelle ?? $serie->dernierJour() ?? $dernierFlux) : $dernierFlux, $dernierFlux);
+        $courbe = $sansPeriode || null !== $sansCours ? null : self::courbe($troncons, $serie, $finEnCours);
 
         $valeurLigne = ValeurDeLaLigne::calculer($performance, $operations, $coursLigne ?? CoursDeLaLigne::aucun(), $finAxe, $dernierFlux);
 
@@ -115,13 +125,13 @@ final readonly class FriseLigne
             'graduations' => $premierPoint->modify('+2 years')->format('Y-m-d') < $finAxe->format('Y-m-d') ? 'annee' : 'mois',
             'bandes' => $bandes,
             'operations' => $operationsDuJour,
-            'escalier' => self::escalier($flux),
+            'escalier' => self::escalier($troncons),
             'ligne' => $valeurLigne->courbe,
             'cw8' => $courbe,
             'valeur' => $valeur,
         ];
 
-        return new self(false, $placement->sansCours, $valeurLigne->absente, $valeurLigne->divisionNonSuivie, $donnees, self::legende($bandes, $valeurLigne->courbe, $courbe, $valeur, $operationsDuJour));
+        return new self(false, $sansPeriode, $sansCours, $valeurLigne->absente, $valeurLigne->divisionNonSuivie, $donnees, self::legende($bandes, $donnees['escalier'], $valeurLigne->courbe, $courbe, $valeur, $operationsDuJour));
     }
 
     /**
@@ -130,9 +140,11 @@ final readonly class FriseLigne
      * - `debut`, `fin` : bornes de l'axe ; `graduations` : « annee » ou « mois » (RG-166) ;
      * - `bandes` : couples [début, fin] des périodes de détention ;
      * - `operations` : un élément par jour, avec sa date `d`, les types `t` de ses points (achat, vente, dividende, division) et les lignes `l` de son infobulle ;
-     * - `escalier` : couples [jour, argent net engagé] à chaque marche ;
-     * - `ligne` : valeur de la ligne (RG-177), `j` (jours) et `c` (centimes) parallèles, ou `null` si la courbe n'est pas tracée (RG-178, RG-179, RG-188) ;
-     * - `cw8` : `j` (jours) et `c` (centimes) parallèles, ou `null` si la courbe n'est pas tracée ;
+     * - `escalier` : couples [jour, argent net engagé] à chaque marche et au dernier jour de chaque période (RG-169, RG-191), séparés par un
+     *   couple [jour, null] de coupure ; vide sans période (RG-194) ;
+     * - `ligne` : valeur de la ligne (RG-177), `j` (jours) et `c` (centimes) parallèles, `c` valant `null` à un jour de coupure entre deux périodes,
+     *   ou `null` si la courbe n'est pas tracée (RG-178, RG-179, RG-188) ;
+     * - `cw8` : `j` (jours) et `c` (centimes) parallèles, avec les mêmes coupures, ou `null` si la courbe n'est pas tracée ;
      * - `valeur` : `j`, `c` et `cw8` (valeur du placement CW8 ce jour-là, ou `null`), ou `null` sans point de valeur actuelle.
      *
      * @return Donnees
@@ -212,64 +224,90 @@ final readonly class FriseLigne
     }
 
     /**
-     * RG-169 : opposé du cumul des flux retenus, une marche par jour de flux.
+     * RG-169, RG-195 : opposé du cumul des flux retenus de chaque période, une marche par jour de flux, du premier jour de la période à son dernier ;
+     * un marqueur de coupure `[jour, null]` au lendemain de la fin d'une période, avant la suivante (RG-191).
      *
-     * @param list<Flux> $flux
+     * @param list<TronconDeFrise> $troncons
      *
-     * @return list<array{int, int}>
+     * @return list<array{int, int|null}>
      */
-    private static function escalier(array $flux): array
+    private static function escalier(array $troncons): array
     {
-        $cumul = new Number(0);
-        $marches = [];
-        foreach (Flux::parJour($flux) as $unFlux) {
-            $cumul = $cumul->sub($unFlux->montant);
-            $marches[] = [Jours::numero($unFlux->date), self::centimes($cumul)];
+        $points = [];
+        foreach ($troncons as $rang => $troncon) {
+            if ($rang > 0) {
+                $points[] = [self::apres($troncons[$rang - 1]->fin), null];
+            }
+            $cumul = new Number(0);
+            $marches = [Jours::numero($troncon->debut) => 0];
+            foreach (Flux::parJour($troncon->flux) as $unFlux) {
+                $cumul = $cumul->sub($unFlux->montant);
+                $marches[Jours::numero($unFlux->date)] = self::centimes($cumul);
+            }
+            $marches[Jours::numero($troncon->fin)] ??= self::centimes($cumul);
+            foreach ($marches as $jour => $centimes) {
+                $points[] = [$jour, $centimes];
+            }
         }
 
-        return $marches;
+        return $points;
     }
 
     /**
-     * RG-170 : valeur du placement CW8 à la fin de chaque jour coté, de chaque jour de flux et du dernier jour, du premier flux à `$fin`.
+     * RG-170, RG-195 : valeur du placement CW8 de chaque période à la fin de chaque jour coté, de chaque jour de flux et du dernier jour,
+     * du premier jour de la période à son dernier (`$finEnCours` pour une période non close) ; coupure `c = null` entre deux périodes (RG-191).
      *
-     * @param list<Flux> $flux
+     * @param list<TronconDeFrise> $troncons
      *
-     * @return array{j: list<int>, c: list<int>}
+     * @return array{j: list<int>, c: list<int|null>}
      */
-    private static function courbe(array $flux, SerieCw8 $serie, \DateTimeImmutable $fin): array
+    private static function courbe(array $troncons, SerieCw8 $serie, \DateTimeImmutable $finEnCours): array
     {
-        $fluxParJour = [];
-        foreach ($flux as $unFlux) {
-            $fluxParJour[$unFlux->date->format('Y-m-d')][] = $unFlux;
-        }
-        ksort($fluxParJour);
-        $premier = new \DateTimeImmutable(array_key_first($fluxParJour) ?? throw new \LogicException('Aucun flux.'));
-
-        $cotations = $serie->cotationsEntre($premier, $fin);
-        $agenda = array_keys($cotations + $fluxParJour + [$fin->format('Y-m-d') => true]);
-        sort($agenda);
-
-        $cours = $serie->coursAu($premier) ?? throw new \LogicException('Le premier flux a un cours du CW8.');
-        $parts = new Number(0);
         $jours = [];
         $centimes = [];
-        foreach ($agenda as $jour) {
-            $cours = $cotations[$jour] ?? $cours;
-            foreach ($fluxParJour[$jour] ?? [] as $unFlux) {
-                $parts = PlacementCw8::apres($parts, $unFlux, $cours);
+        foreach ($troncons as $rang => $troncon) {
+            if ($rang > 0) {
+                $jours[] = self::apres($troncons[$rang - 1]->fin);
+                $centimes[] = null;
             }
-            $jours[] = Jours::numero(new \DateTimeImmutable($jour));
-            $centimes[] = self::centimes($parts->mul($cours));
+            $fin = $troncon->clos ? $troncon->fin : max($finEnCours, $troncon->debut);
+            $fluxParJour = [];
+            foreach ($troncon->flux as $unFlux) {
+                $fluxParJour[$unFlux->date->format('Y-m-d')][] = $unFlux;
+            }
+            ksort($fluxParJour);
+
+            $cotations = $serie->cotationsEntre($troncon->debut, $fin);
+            $agenda = array_keys($cotations + $fluxParJour + [$troncon->debut->format('Y-m-d') => true, $fin->format('Y-m-d') => true]);
+            sort($agenda);
+
+            $cours = $serie->coursAu($troncon->debut) ?? throw new \LogicException('Le premier jour de la période a un cours du CW8.');
+            $parts = new Number(0);
+            foreach ($agenda as $jour) {
+                $cours = $cotations[$jour] ?? $cours;
+                foreach ($fluxParJour[$jour] ?? [] as $unFlux) {
+                    $parts = PlacementCw8::apres($parts, $unFlux, $cours);
+                }
+                $jours[] = Jours::numero(new \DateTimeImmutable($jour));
+                $centimes[] = self::centimes($parts->mul($cours));
+            }
         }
 
         return ['j' => $jours, 'c' => $centimes];
     }
 
     /**
-     * Valeur de la courbe un jour donné : celle de son plus récent point qui ne le dépasse pas.
+     * Jour de coupure : le lendemain de la fin d'une période (RG-191).
+     */
+    public static function apres(\DateTimeImmutable $fin): int
+    {
+        return Jours::numero($fin) + 1;
+    }
+
+    /**
+     * Valeur de la courbe un jour donné : celle de son plus récent point qui ne le dépasse pas (`null` pendant une coupure).
      *
-     * @param array{j: list<int>, c: list<int>} $courbe
+     * @param array{j: list<int>, c: list<int|null>} $courbe
      */
     private static function valeurAu(array $courbe, int $jour): ?int
     {
@@ -288,19 +326,20 @@ final readonly class FriseLigne
      * RG-176 : signes présents sur la frise, dans l'ordre de la légende.
      *
      * @param list<array{int, int}>                                            $bandes
-     * @param array{j: list<int>, c: list<int>}|null                           $ligne
-     * @param array{j: list<int>, c: list<int>}|null                           $courbe
+     * @param list<array{int, int|null}>                                       $escalier
+     * @param array{j: list<int>, c: list<int|null>}|null                      $ligne
+     * @param array{j: list<int>, c: list<int|null>}|null                      $courbe
      * @param array{j: int, c: int, cw8: int|null}|null                        $valeur
      * @param list<array{j: int, d: string, t: list<string>, l: list<string>}> $operations
      *
      * @return array<string, string>
      */
-    private static function legende(array $bandes, ?array $ligne, ?array $courbe, ?array $valeur, array $operations): array
+    private static function legende(array $bandes, array $escalier, ?array $ligne, ?array $courbe, ?array $valeur, array $operations): array
     {
         $types = array_merge(...array_map(static fn (array $o): array => $o['t'], $operations));
         $legende = [
             'periode' => [[] !== $bandes, self::LEGENDE_PERIODE],
-            'argent' => [true, self::LEGENDE_ARGENT],
+            'argent' => [[] !== $escalier, self::LEGENDE_ARGENT],
             'ligne' => [null !== $ligne, self::LEGENDE_LIGNE],
             'cw8' => [null !== $courbe, self::LEGENDE_CW8],
             'valeur' => [null !== $valeur, self::LEGENDE_VALEUR],
