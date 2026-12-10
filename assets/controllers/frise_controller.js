@@ -15,6 +15,16 @@ const RAYONS = { achat: 6, vente: 6, dividende: 4, division: 6 };
 const RAYON_VALEUR = 7;
 const MARGE_TOUCHER = 5;
 const TYPES = ['achat', 'vente', 'dividende', 'division'];
+const RAYON_POINT_ISOLE = 3;
+
+// RG-191 : une période d'un seul jour n'a qu'un point, sans trait pour le montrer ; ce point reçoit un rayon, les autres points aucun.
+function pointIsole(contexte) {
+    const donnees = contexte.dataset.data;
+    const i = contexte.dataIndex;
+    const voisinAbsent = (autre) => autre === undefined || Number.isNaN(autre.y);
+
+    return voisinAbsent(donnees[i - 1]) && voisinAbsent(donnees[i + 1]) ? RAYON_POINT_ISOLE : 0;
+}
 
 export default class extends Controller {
     static targets = ['graphique', 'canvas', 'infobulle', 'indisponible'];
@@ -124,20 +134,22 @@ export default class extends Controller {
     #jeux() {
         const d = this.donneesValue;
         const c = this.#couleurs;
-        const euros = (centimes) => centimes / 100;
-        const escalier = d.escalier.map(([jour, centimes]) => ({ x: jour, y: euros(centimes) }));
-        escalier.push({ x: d.fin, y: escalier[escalier.length - 1].y });
-        const jeux = [{
-            cle: 'argent', type: 'line', data: escalier, yAxisID: 'y', stepped: 'after', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, pointHitRadius: 0, order: 3,
-        }];
+        // RG-191 : un point sans valeur (coupure entre deux périodes) devient NaN, que Chart.js ne relie pas à ses voisins ; `null` serait lu comme zéro.
+        const euros = (centimes) => (centimes === null ? NaN : centimes / 100);
+        const jeux = [];
+        if (d.escalier.length > 0) {
+            jeux.push({
+                cle: 'argent', type: 'line', data: d.escalier.map(([jour, centimes]) => ({ x: jour, y: euros(centimes) })), yAxisID: 'y', stepped: 'after', borderDash: [6, 4], borderWidth: 2, pointRadius: pointIsole, pointHitRadius: 0, order: 3,
+            });
+        }
         if (d.ligne !== null) {
             jeux.push({
-                cle: 'ligne', type: 'line', data: d.ligne.j.map((jour, i) => ({ x: jour, y: euros(d.ligne.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 2, pointRadius: 0, pointHitRadius: 0, order: 3,
+                cle: 'ligne', type: 'line', data: d.ligne.j.map((jour, i) => ({ x: jour, y: euros(d.ligne.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 2, pointRadius: pointIsole, pointHitRadius: 0, order: 3,
             });
         }
         if (d.cw8 !== null) {
             jeux.push({
-                cle: 'cw8', type: 'line', data: d.cw8.j.map((jour, i) => ({ x: jour, y: euros(d.cw8.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0, order: 4,
+                cle: 'cw8', type: 'line', data: d.cw8.j.map((jour, i) => ({ x: jour, y: euros(d.cw8.c[i]) })), yAxisID: 'y', stepped: 'after', borderWidth: 1.5, pointRadius: pointIsole, pointHitRadius: 0, order: 4,
             });
         }
         if (d.valeur !== null) {

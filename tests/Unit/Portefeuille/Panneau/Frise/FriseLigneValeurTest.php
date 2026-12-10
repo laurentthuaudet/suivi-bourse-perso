@@ -74,17 +74,17 @@ final class FriseLigneValeurTest extends TestCase
         self::assertSame(300000, $valeurs['2025-01-02']);
     }
 
-    #[TestDox('RG-177 — Vente totale : la courbe vaut zéro à partir du jour de la vente et jusqu\'à la fin de l\'axe d\'une ligne soldée')]
+    #[TestDox('RG-177 / RG-192 — Vente totale : la courbe finit le jour de la vente sur la valeur des actions détenues avant la vente, et n\'est pas tracée ensuite')]
     public function testRG177VenteTotale(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
 
         $valeurs = self::valeurs(self::frise($ligne, [F::achat($ligne, '2025-01-02', '2', '-1000'), F::vente($ligne, '2025-03-03', '2', '1100')], ['2025-01-02' => '500', '2025-02-03' => '520', '2025-03-03' => '550', '2025-04-01' => '560']));
 
-        self::assertSame(['2025-01-02' => 100000, '2025-02-03' => 104000, '2025-03-03' => 0], $valeurs);
+        self::assertSame(['2025-01-02' => 100000, '2025-02-03' => 104000, '2025-03-03' => 110000], $valeurs);
     }
 
-    #[TestDox('RG-177 — Vente totale puis rachat : zéro entre les deux périodes (un seul point), reprise au rachat (scénario « Vente totale puis rachat »)')]
+    #[TestDox('RG-177 / RG-191 — Vente totale puis rachat : fin à la valeur avant la vente, coupure jusqu\'au rachat, reprise au rachat (scénario « Vente totale puis rachat »)')]
     public function testRG177VenteTotalePuisRachat(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
@@ -98,7 +98,8 @@ final class FriseLigneValeurTest extends TestCase
         $valeurs = self::valeurs($frise);
 
         self::assertSame(250000, $valeurs['2021-01-05']);
-        self::assertSame(0, $valeurs['2024-03-01']);
+        self::assertSame(305000, $valeurs['2024-03-01']);
+        self::assertNull($valeurs['2024-03-02'], 'Coupure au lendemain de la vente totale.');
         self::assertArrayNotHasKey('2024-09-02', $valeurs);
         self::assertSame(140000, $valeurs['2026-06-01']);
         self::assertSame(142000, $valeurs['2026-07-01']);
@@ -210,25 +211,25 @@ final class FriseLigneValeurTest extends TestCase
         self::assertSame(165000, $plusTard['2025-04-01']);
     }
 
-    #[TestDox('RG-177 — Ligne soldée : courbe jusqu\'à la fin de l\'axe, à zéro après la vente totale ; dividende perçu après la vente : zéro jusqu\'au dividende')]
+    #[TestDox('RG-177 / RG-191 — Ligne soldée : courbe jusqu\'à la vente totale, rien ensuite même jusqu\'à un dividende perçu après (l\'axe va jusqu\'au dividende)')]
     public function testRG177LigneSoldee(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
 
         $frise = self::frise($ligne, [F::achat($ligne, '2025-01-02', '2', '-1000'), F::vente($ligne, '2025-03-03', '2', '1100'), F::dividende($ligne, '2025-06-02', '10')], ['2025-01-02' => '500', '2025-03-03' => '550', '2025-04-01' => '560']);
 
-        self::assertSame(['2025-01-02' => 100000, '2025-03-03' => 0, '2025-06-02' => 0], self::valeurs($frise));
+        self::assertSame(['2025-01-02' => 100000, '2025-03-03' => 110000], self::valeurs($frise));
         self::assertSame(self::jour('2025-06-02'), $frise->donnees()['fin']);
     }
 
-    #[TestDox('RG-177 / RG-87 — Quantité devenue négative (ventes supérieures aux achats retenus) : hors période de détention, la courbe vaut zéro')]
+    #[TestDox('RG-177 / RG-192 — Quantité devenue négative (ventes supérieures aux achats retenus) : la période finit sur la quantité détenue avant les ventes du jour, positive')]
     public function testRG177QuantiteNegative(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
 
         $valeurs = self::valeurs(self::frise($ligne, [F::achat($ligne, '2025-01-02', '2', '-1000'), F::vente($ligne, '2025-02-03', '5', '2600')], ['2025-01-02' => '500', '2025-02-03' => '520', '2025-03-03' => '540']));
 
-        self::assertSame(['2025-01-02' => 100000, '2025-02-03' => 0], $valeurs);
+        self::assertSame(['2025-01-02' => 100000, '2025-02-03' => 104000], $valeurs);
     }
 
     #[TestDox('RG-177 — Axe étendu à 30 jours vers le passé (RG-166) : pas de courbe avant le premier jour de détention')]
@@ -590,7 +591,7 @@ final class FriseLigneValeurTest extends TestCase
 
     // RG-173, RG-176 — Données de l'infobulle et légende
 
-    #[TestDox('RG-173 — Jour hors période de détention après la première : valeur 0 dans les données ; avant le premier jour de détention, aucun point')]
+    #[TestDox('RG-173 / RG-191 — Entre deux périodes de détention : coupure (valeur absente) dans les données ; avant le premier jour de détention, aucun point')]
     public function testRG173DonneesDeLInfobulle(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
@@ -599,7 +600,10 @@ final class FriseLigneValeurTest extends TestCase
 
         self::assertNotNull($ligneDonnees);
         self::assertSame(self::jour('2025-01-02'), $ligneDonnees['j'][0]);
-        self::assertSame(0, array_combine($ligneDonnees['j'], $ligneDonnees['c'])[self::jour('2025-03-03')]);
+        $parJour = array_combine($ligneDonnees['j'], $ligneDonnees['c']);
+        self::assertSame(110000, $parJour[self::jour('2025-03-03')]);
+        self::assertNull($parJour[self::jour('2025-03-04')]);
+        self::assertSame(56000, $parJour[self::jour('2025-06-02')]);
     }
 
     #[TestDox('RG-176 — Légende avec la courbe : « Valeur de la ligne » entre « Argent net engagé » et « CW8 à flux identiques » (scénario « Ligne soldée sans division »)')]
@@ -615,7 +619,7 @@ final class FriseLigneValeurTest extends TestCase
     /**
      * Valeur de la ligne par jour « AAAA-MM-JJ », en centimes.
      *
-     * @return array<string, int>
+     * @return array<string, int|null> `null` : coupure entre deux périodes de détention
      */
     private static function valeurs(FriseLigne $frise): array
     {

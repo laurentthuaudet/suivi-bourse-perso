@@ -115,7 +115,7 @@ final class FriseLigneTest extends TestCase
 
         self::assertSame([], $frise->donnees()['bandes']);
         self::assertArrayNotHasKey('periode', $frise->legende);
-        self::assertSame([[self::jour('2025-01-02'), 100000]], $frise->donnees()['escalier']);
+        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour(self::AUJOURDHUI), 100000]], $frise->donnees()['escalier']);
         self::assertCount(2, $frise->donnees()['operations']);
     }
 
@@ -310,21 +310,21 @@ final class FriseLigneTest extends TestCase
             F::achat($ligne, '2025-03-03', '1', '-200'),
         ])->donnees()['escalier'];
 
-        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour('2025-02-03'), 90000], [self::jour('2025-03-03'), 110000]], $escalier);
+        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour('2025-02-03'), 90000], [self::jour('2025-03-03'), 110000], [self::jour(self::AUJOURDHUI), 110000]], $escalier);
     }
 
-    #[TestDox('RG-169 — Achat de -1 000 € puis vente totale de 1 500 € : -500 € après la vente, sous zéro (scénario « Vente avec plus-value »)')]
+    #[TestDox('RG-169 / RG-192 — Achat de -1 000 € puis vente totale de 1 500 € : 1 000 € jusqu\'au jour de la vente compris, ni -500 € ni sous zéro (scénario « Vente avec plus-value »)')]
     public function testRG169VenteAvecPlusValue(): void
     {
         $ligne = F::ligne();
 
         $escalier = self::frise($ligne, [F::achat($ligne, '2025-01-02', '1', '-1000'), F::vente($ligne, '2025-06-02', '1', '1500')])->donnees()['escalier'];
 
-        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour('2025-06-02'), -50000]], $escalier);
+        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour('2025-06-02'), 100000]], $escalier);
     }
 
-    #[TestDox('RG-169 — Vente totale puis rachat : l\'escalier ne repart pas de zéro au rachat')]
-    public function testRG169RachatSansRepartirDeZero(): void
+    #[TestDox('RG-169 / RG-195 — Vente totale puis rachat : l\'escalier repart de zéro au rachat, coupure entre les deux périodes')]
+    public function testRG169RachatRepartDeZero(): void
     {
         $ligne = F::ligne();
 
@@ -334,7 +334,8 @@ final class FriseLigneTest extends TestCase
             F::achat($ligne, '2025-09-01', '1', '-1000'),
         ])->donnees()['escalier'];
 
-        self::assertSame([100000, -50000, 50000], array_column($escalier, 1));
+        self::assertSame([100000, 100000, null, 100000, 100000], array_column($escalier, 1));
+        self::assertSame(self::jour('2025-06-03'), $escalier[2][0]);
     }
 
     #[TestDox('RG-169 — Deux flux le même jour : une seule marche, du total des deux')]
@@ -344,7 +345,7 @@ final class FriseLigneTest extends TestCase
 
         $escalier = self::frise($ligne, [F::achat($ligne, '2025-01-02', '1', '-1000'), F::achat($ligne, '2025-01-02', '1', '-500')])->donnees()['escalier'];
 
-        self::assertSame([[self::jour('2025-01-02'), 150000]], $escalier);
+        self::assertSame([[self::jour('2025-01-02'), 150000], [self::jour(self::AUJOURDHUI), 150000]], $escalier);
     }
 
     #[TestDox('RG-169 — Division d\'actions ou opération exclue : aucune marche')]
@@ -358,17 +359,7 @@ final class FriseLigneTest extends TestCase
             F::exclue(F::dividende($ligne, '2025-03-03', '50')),
         ])->donnees()['escalier'];
 
-        self::assertSame([[self::jour('2025-01-02'), 100000]], $escalier);
-    }
-
-    #[TestDox('RG-169 — Ligne n\'ayant que des dividendes retenus (achats exclus) : escalier négatif dès le premier dividende')]
-    public function testRG169DividendesSeuls(): void
-    {
-        $ligne = F::ligne();
-
-        $escalier = self::frise($ligne, [F::exclue(F::achat($ligne, '2025-01-02', '1', '-1000')), F::dividende($ligne, '2025-02-03', '100')])->donnees()['escalier'];
-
-        self::assertSame([[self::jour('2025-02-03'), -10000]], $escalier);
+        self::assertSame([[self::jour('2025-01-02'), 100000], [self::jour(self::AUJOURDHUI), 100000]], $escalier);
     }
 
     // RG-170 — Placement CW8
@@ -385,7 +376,7 @@ final class FriseLigneTest extends TestCase
         self::assertSame([100000, 100000, 102000, 114000], $courbe['c']);
     }
 
-    #[TestDox('RG-170 — Flux un samedi : parts au cours du vendredi, marche au samedi ; ligne soldée : la courbe s\'arrête au dernier flux')]
+    #[TestDox('RG-170 / RG-192 — Flux un samedi : parts au cours du vendredi, marche au samedi ; ligne soldée : la courbe s\'arrête au jour de la vente totale, sur la valeur avant la vente')]
     public function testRG170FluxUnSamediEtLigneSoldee(): void
     {
         $ligne = F::ligne();
@@ -394,7 +385,7 @@ final class FriseLigneTest extends TestCase
         $courbe = self::present(self::frise($ligne, [F::achat($ligne, '2025-02-01', '10', '-1000'), F::vente($ligne, '2025-02-10', '10', '1200')], $serie)->donnees()['cw8']);
 
         self::assertSame([self::jour('2025-02-01'), self::jour('2025-02-03'), self::jour('2025-02-10')], $courbe['j']);
-        self::assertSame([100000, 110000, 0], $courbe['c']);
+        self::assertSame([100000, 110000, 120000], $courbe['c']);
     }
 
     #[TestDox('RG-170 — Jour non coté au milieu de l\'historique (jour férié) : valeur au cours du dernier jour coté avant')]
@@ -406,7 +397,7 @@ final class FriseLigneTest extends TestCase
         $courbe = self::present(self::frise($ligne, [F::achat($ligne, '2025-12-25', '10', '-1000'), F::vente($ligne, '2025-12-26', '10', '1100')], $serie)->donnees()['cw8']);
 
         self::assertSame([self::jour('2025-12-25'), self::jour('2025-12-26')], $courbe['j']);
-        self::assertSame([100000, 0], $courbe['c']);
+        self::assertSame([100000, 110000], $courbe['c']);
     }
 
     #[TestDox('RG-170 — Ligne détenue valorisée : la courbe s\'arrête à la date de la valeur actuelle, l\'axe va jusqu\'à aujourd\'hui')]
@@ -433,7 +424,7 @@ final class FriseLigneTest extends TestCase
         self::assertSame([100000, 120000, 120000], $courbe['c']);
     }
 
-    #[TestDox('RG-170 — Ligne soldée plus rentable que le CW8 (achat de -1 000 € à 100 €, vente de 1 500 € à 110 €) : la courbe finit à -400 €')]
+    #[TestDox('RG-170 / RG-192 — Ligne soldée plus rentable que le CW8 (achat de -1 000 € à 100 €, vente de 1 500 € à 110 €) : la courbe finit à 1 100 €, sur le flux d\'achat seul, jamais sous zéro')]
     public function testRG170SoldeeSousZero(): void
     {
         $ligne = F::ligne();
@@ -441,7 +432,7 @@ final class FriseLigneTest extends TestCase
 
         $courbe = self::present(self::frise($ligne, [F::achat($ligne, '2025-01-01', '10', '-1000'), F::vente($ligne, '2026-01-01', '10', '1500')], $serie)->donnees()['cw8']);
 
-        self::assertSame(-40000, self::dernier($courbe['c']));
+        self::assertSame(110000, self::dernier($courbe['c']));
     }
 
     #[TestDox('RG-170 — Ligne détenue sans aucun cours (performance « — ») : courbe jusqu\'au plus récent cours du CW8, ou au dernier flux s\'il est plus récent')]
@@ -488,10 +479,9 @@ final class FriseLigneTest extends TestCase
         $ligne = F::ligne();
         $serie = F::serieCw8(['2025-01-02' => '500', '2025-03-03' => '600']);
 
-        $frise = self::frise($ligne, [F::exclue(F::achat($ligne, '2025-01-02', '1', '-1000')), F::dividende($ligne, '2025-03-03', '60')], $serie);
+        $frise = self::frise($ligne, [F::achat($ligne, '2025-01-02', '1', '-1000'), F::achat($ligne, '2025-03-03', '1', '-600')], $serie);
 
-        self::assertNotNull($frise->donnees()['cw8']);
-        self::assertSame([-6000], self::present($frise->donnees()['cw8'])['c']);
+        self::assertSame([100000, 180000], self::present($frise->donnees()['cw8'])['c']);
     }
 
     // RG-171 — Placement CW8 non tracé
@@ -726,9 +716,9 @@ final class FriseLigneTest extends TestCase
     }
 
     /**
-     * @param list<int> $liste
+     * @param list<int|null> $liste
      */
-    private static function dernier(array $liste): int
+    private static function dernier(array $liste): ?int
     {
         return $liste[\count($liste) - 1];
     }

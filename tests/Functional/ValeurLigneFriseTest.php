@@ -53,7 +53,7 @@ final class ValeurLigneFriseTest extends TestFonctionnel
         self::assertSame('Valeur de la ligne', $panneau->filter('#frise-legende .legende-ligne')->text());
     }
 
-    #[TestDox('RG-177 — Achat le 05/01/2021, vente totale le 01/03/2024, rachat le 01/06/2026 : zéro du 01/03/2024 au 31/05/2026, puis la valeur des actions rachetées (scénario « Vente totale puis rachat »)')]
+    #[TestDox('RG-177 / RG-192 — Achat le 05/01/2021, vente totale le 01/03/2024, rachat le 01/06/2026 : fin à la valeur avant la vente, rien du 02/03/2024 au 31/05/2026, puis la valeur des actions rachetées (scénario « Vente totale puis rachat »)')]
     public function testRG177VenteTotalePuisRachat(): void
     {
         $ligne = F::ligne('LVMH', self::LVMH);
@@ -67,7 +67,9 @@ final class ValeurLigneFriseTest extends TestFonctionnel
 
         $courbe = self::courbe($this->afficher($ligne));
 
-        self::assertContains([self::jour('2024-03-01'), 0], $courbe);
+        self::assertContains([self::jour('2024-03-01'), 305000], $courbe);
+        self::assertContains([self::jour('2024-03-02'), null], $courbe, 'Coupure au lendemain de la vente totale.');
+        self::assertSame([], array_filter($courbe, static fn (array $point): bool => null !== $point[1] && $point[0] > self::jour('2024-03-01') && $point[0] < self::jour('2026-06-01')));
         self::assertContains([self::jour('2026-06-01'), 140000], $courbe);
         self::assertSame([self::jour('2021-01-05'), 250000], $courbe[0]);
     }
@@ -310,7 +312,7 @@ final class ValeurLigneFriseTest extends TestFonctionnel
     /**
      * Points de la valeur de la ligne : couples [numéro de jour, centimes].
      *
-     * @return list<array{int, int}>
+     * @return list<array{int, int|null}> `null` : coupure entre deux périodes de détention
      */
     private static function courbe(Crawler $panneau): array
     {
@@ -324,8 +326,9 @@ final class ValeurLigneFriseTest extends TestFonctionnel
         $points = [];
         foreach ($jours as $indice => $jour) {
             self::assertIsInt($jour);
-            self::assertIsInt($centimes[$indice] ?? null);
-            $points[] = [$jour, $centimes[$indice]];
+            $valeur = $centimes[$indice] ?? null;
+            self::assertTrue(null === $valeur || \is_int($valeur));
+            $points[] = [$jour, $valeur];
         }
 
         return $points;
