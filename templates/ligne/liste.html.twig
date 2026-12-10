@@ -71,6 +71,8 @@
             </div>
         </dl>
 
+        {{ include('ligne/_frise_portefeuille.html.twig') }}
+
         {# Toutes les lignes sont rendues, dans l'ordre de l'adresse ; celles que la recherche écarte sont masquées. Sans JavaScript, le formulaire GET
            et les en-têtes recalculent la page ; avec, le contrôleur « liste » trie et filtre ces mêmes lignes dans le navigateur (RG-69 à RG-77). #}
         {% set visibles = lignes|filter(entree => entree.visible)|length %}

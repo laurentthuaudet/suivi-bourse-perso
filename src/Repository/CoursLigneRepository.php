@@ -112,6 +112,50 @@ class CoursLigneRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les cours conservés de toutes les lignes, triés par jour, en une seule requête (frise du portefeuille, RG-196) : la liste des lignes ne
+     * fait pas une requête par ligne. Les lignes sans cours n'ont pas d'entrée.
+     *
+     * @return array<int, SerieJournaliere> par identifiant de ligne
+     */
+    public function series(): array
+    {
+        $jours = [];
+        $clotures = [];
+        foreach ($this->getEntityManager()->getConnection()->executeQuery('SELECT ligne_id, jour, cloture FROM cours_ligne ORDER BY ligne_id, jour')->iterateNumeric() as [$ligne, $jour, $cloture]) {
+            if (!\is_int($ligne) || !\is_string($jour) || !\is_string($cloture) || !is_numeric($cloture)) {
+                throw new \UnexpectedValueException('Cours de ligne illisible.');
+            }
+            $jours[$ligne][] = $jour;
+            $clotures[$ligne][] = new Number($cloture);
+        }
+
+        $series = [];
+        foreach ($jours as $ligne => $joursDeLaLigne) {
+            $series[$ligne] = new SerieJournaliere($joursDeLaLigne, $clotures[$ligne]);
+        }
+
+        return $series;
+    }
+
+    /**
+     * Les divisions publiées par la source pour toutes les lignes (RG-190), en une seule requête ; les lignes sans division n'ont pas d'entrée.
+     *
+     * @return array<int, list<DivisionPubliee>> par identifiant de ligne
+     */
+    public function divisionsParLigne(): array
+    {
+        $divisions = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric('SELECT ligne_id, jour, numerateur, denominateur FROM division_cours_ligne ORDER BY ligne_id, jour') as [$ligne, $jour, $numerateur, $denominateur]) {
+            if (!\is_int($ligne) || !\is_string($jour) || !\is_string($numerateur) || !is_numeric($numerateur) || !\is_string($denominateur) || !is_numeric($denominateur)) {
+                throw new \UnexpectedValueException('Division de ligne illisible.');
+            }
+            $divisions[$ligne][] = new DivisionPubliee($jour, new Number($numerateur), new Number($denominateur));
+        }
+
+        return $divisions;
+    }
+
+    /**
      * Divisions publiées par la source pour la ligne (RG-190), par date.
      *
      * @return list<DivisionPubliee>

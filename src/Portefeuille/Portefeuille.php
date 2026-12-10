@@ -8,6 +8,9 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\QuantiteDetenue;
+use App\Portefeuille\Liste\Frise\FrisePortefeuille;
+use App\Portefeuille\Liste\Frise\LigneDeFrise;
+use App\Portefeuille\Liste\ListeDuPortefeuille;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
@@ -16,9 +19,8 @@ use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\ComparaisonCw8;
 use App\Portefeuille\Performance\FluxRetenu;
 use App\Portefeuille\Performance\PerformanceLigne;
-use App\Portefeuille\Performance\PerformancePortefeuille;
 use App\Portefeuille\Performance\RendementTotal;
-use App\Portefeuille\Performance\ResultatCw8;
+use App\Portefeuille\Performance\SerieJournaliere;
 use App\Repository\CoursCw8Repository;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
@@ -52,35 +54,95 @@ final readonly class Portefeuille
      */
     public function lignes(): array
     {
+        return $this->analyser()[0];
+    }
+
+    /**
+     * Tout ce que la page « Lignes » calcule sur toutes les lignes (RG-08, RG-61, RG-76, RG-105, RG-196) : lignes avec la durée de détention (RG-111)
+     * et l'écart avec le CW8 (RG-112) de chacune, chiffres clés, comparaison du portefeuille au CW8 et frise du portefeuille. Les opérations et
+     * la série du CW8 ne sont lues qu'une fois pour l'ensemble ; la frise lit les cours de toutes les lignes en un nombre constant de requêtes.
+     */
+    public function liste(): ListeDuPortefeuille
+    {
+        $aujourdhui = $this->aujourdhui();
+        $serie = $this->coursCw8->serie();
+        [$performances, $operations] = $this->analyser();
+
+        $lignes = array_map(
+            static fn (PerformanceLigne $p): PerformanceLigne => $p->avecIndicateursListe($p->periodes->joursTotal($aujourdhui), ComparaisonCw8::ligne($p, $serie)->ecart),
+            $performances,
+        );
+        $chiffres = CalculPerformance::portefeuille($lignes);
+
+        return new ListeDuPortefeuille(
+            $lignes,
+            $chiffres,
+            ComparaisonCw8::portefeuille($lignes, $chiffres, $serie),
+            [] === $lignes ? null : FrisePortefeuille::calculer($this->lignesDeFrise($lignes, $operations, $aujourdhui), $serie, $aujourdhui, $chiffres),
+        );
+    }
+
+    /**
+     * Lignes triées avec leur performance et leurs opérations, une seule lecture des opérations.
+     *
+     * @return array{list<PerformanceLigne>, array<int, OperationsLigne>} performances triées (RG-26) et opérations de chaque ligne, par `spl_object_id` de la ligne
+     */
+    private function analyser(): array
+    {
         $operationsParLigne = [];
         foreach ($this->operations->toutesTriees() as $operation) {
             $operationsParLigne[spl_object_id($operation->ligne)][] = $operation;
         }
 
-        $performances = array_map(
-            static fn (Ligne $ligne): PerformanceLigne => CalculPerformance::ligne($ligne, OperationsLigne::depuis($operationsParLigne[spl_object_id($ligne)] ?? [])),
-            $this->lignes->toutes(),
-        );
+        $operations = [];
+        $performances = [];
+        foreach ($this->lignes->toutes() as $ligne) {
+            $operationsDeLaLigne = OperationsLigne::depuis($operationsParLigne[spl_object_id($ligne)] ?? []);
+            $operations[spl_object_id($ligne)] = $operationsDeLaLigne;
+            $performances[] = CalculPerformance::ligne($ligne, $operationsDeLaLigne);
+        }
 
-        return CalculPerformance::trier($performances);
+        return [CalculPerformance::trier($performances), $operations];
     }
 
     /**
-     * Lignes de la page « Lignes » (RG-08) : comme `lignes()`, avec la durée de détention (RG-111) et l'écart avec le CW8 (RG-112) de chacune,
-     * la série du CW8 n'étant lue qu'une fois pour l'ensemble des lignes. Afficher la liste la lit deux fois en tout (ici, puis dans `comparaisonCw8()`),
-     * trois avec un panneau ouvert (`panneau()`) : chaque lecture charge la table entière.
+     * Valeur de chaque ligne jour après jour, comme sur sa frise (RG-204) : les cours, taux et divisions de toutes les lignes sont lus en une requête
+     * chacun (un taux par devise), et la série de chaque ligne est libérée dès sa valeur calculée.
      *
-     * @return list<PerformanceLigne>
+     * @param list<PerformanceLigne>      $lignes
+     * @param array<int, OperationsLigne> $operations par `spl_object_id` de la ligne
+     *
+     * @return list<LigneDeFrise>
      */
-    public function lignesDeLaListe(): array
+    private function lignesDeFrise(array $lignes, array $operations, \DateTimeImmutable $aujourdhui): array
     {
-        $aujourdhui = $this->aujourdhui();
-        $serie = $this->coursCw8->serie();
+        $series = $this->coursLigne->series();
+        $divisions = $this->coursLigne->divisionsParLigne();
+        $etats = $this->etatsLigne->tous();
+        $taux = [];
 
-        return array_map(
-            static fn (PerformanceLigne $p): PerformanceLigne => $p->avecIndicateursListe($p->periodes->joursTotal($aujourdhui), ComparaisonCw8::ligne($p, $serie)->ecart),
-            $this->lignes(),
-        );
+        $lignesDeFrise = [];
+        foreach ($lignes as $performance) {
+            $operationsDeLaLigne = $operations[spl_object_id($performance->ligne)];
+            $id = $performance->ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.');
+            $devise = ($etats[$id] ?? null)?->devise;
+            $conversion = null === $devise || 'EUR' === $devise;
+            $valeur = FriseLigne::valeurDeLaLigne(
+                $performance,
+                $operationsDeLaLigne,
+                new CoursDeLaLigne(
+                    $series[$id] ?? new SerieJournaliere([], []),
+                    $devise,
+                    $conversion ? null : ($taux[$devise] ??= $this->tauxChange->serie($devise)),
+                    $divisions[$id] ?? [],
+                ),
+                $aujourdhui,
+            );
+            unset($series[$id]);
+            $lignesDeFrise[] = new LigneDeFrise($performance, $operationsDeLaLigne, $valeur);
+        }
+
+        return $lignesDeFrise;
     }
 
     /**
@@ -141,16 +203,6 @@ final readonly class Portefeuille
             cw8: ComparaisonCw8::ligne($performance, $serie),
             frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
         );
-    }
-
-    /**
-     * Comparaison du portefeuille au CW8 (RG-105, RG-108), sur toutes les lignes quelle que soit la recherche (RG-76).
-     *
-     * @param list<PerformanceLigne> $lignes
-     */
-    public function comparaisonCw8(array $lignes, PerformancePortefeuille $total): ResultatCw8
-    {
-        return ComparaisonCw8::portefeuille($lignes, $total, $this->coursCw8->serie());
     }
 
     /**

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Panneau\Frise;
 
+use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Performance\Flux;
 use App\Portefeuille\Performance\PerformanceLigne;
 
@@ -36,14 +38,7 @@ final readonly class TronconDeFrise
      */
     public static function decouper(PerformanceLigne $performance, OperationsLigne $operations, \DateTimeImmutable $finAxe): array
     {
-        $paires = [];
-        foreach ($operations->retenues as $operation) {
-            $montant = $operation->montantEur();
-            if (!$operation->type->estUnFlux() || null === $montant) {
-                continue;
-            }
-            $paires[] = [$operation, new Flux($operation->date, $montant)];
-        }
+        $paires = self::paires($operations->retenues);
 
         if (!$performance->periodes->calculable) {
             if ([] === $paires) {
@@ -54,8 +49,43 @@ final readonly class TronconDeFrise
             return [new self(min(array_map(static fn (Flux $f): \DateTimeImmutable => $f->date, $flux)), $finAxe, false, $flux)];
         }
 
+        return self::pourPeriodes($performance->periodes->periodes, $paires, $finAxe);
+    }
+
+    /**
+     * Opérations retenues qui sont des flux, avec leur flux.
+     *
+     * @param list<Operation> $retenues
+     *
+     * @return list<array{Operation, Flux}>
+     */
+    public static function paires(array $retenues): array
+    {
+        $paires = [];
+        foreach ($retenues as $operation) {
+            $montant = $operation->montantEur();
+            if (!$operation->type->estUnFlux() || null === $montant) {
+                continue;
+            }
+            $paires[] = [$operation, new Flux($operation->date, $montant)];
+        }
+
+        return $paires;
+    }
+
+    /**
+     * Un tronçon par période donnée, avec les flux datés de la période (sans ceux des ventes du jour qui clôt une période close, RG-192, RG-203) ;
+     * les flux hors de toute période n'y figurent pas. Les périodes sont celles d'une ligne (RG-191) ou du portefeuille (RG-197).
+     *
+     * @param list<PeriodeDetention>       $periodes
+     * @param list<array{Operation, Flux}> $paires
+     *
+     * @return list<self>
+     */
+    public static function pourPeriodes(array $periodes, array $paires, \DateTimeImmutable $finAxe): array
+    {
         $troncons = [];
-        foreach ($performance->periodes->periodes as $periode) {
+        foreach ($periodes as $periode) {
             $debut = $periode->debut->format('Y-m-d');
             $clos = null !== $periode->fin;
             $fin = $periode->fin ?? $finAxe;

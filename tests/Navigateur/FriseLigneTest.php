@@ -641,11 +641,14 @@ final class FriseLigneTest extends NavigateurTestCase
         return \is_string($json) ? json_decode($json, true, 512, \JSON_THROW_ON_ERROR) : null;
     }
 
+    /**
+     * Graphiques Chart.js de la frise d'une ligne : celui de la frise du portefeuille, présent sur la liste (RG-196), n'est pas compté.
+     */
     private function nombreDeGraphiques(): int
     {
         $nombre = $this->pilote()->executeAsyncScript(<<<'JS'
             const terminer = arguments[arguments.length - 1];
-            import('chart.js').then(({ Chart }) => terminer(Object.keys(Chart.instances).length));
+            import('chart.js').then(({ Chart }) => terminer(Object.values(Chart.instances).filter((g) => g.canvas.closest('#frise-portefeuille') === null).length));
             JS);
 
         return \is_int($nombre) ? $nombre : -1;

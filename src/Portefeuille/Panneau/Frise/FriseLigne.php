@@ -111,7 +111,7 @@ final readonly class FriseLigne
         $finEnCours = max($detenue ? ($performance->dateValeurActuelle ?? $serie->dernierJour() ?? $dernierFlux) : $dernierFlux, $dernierFlux);
         $courbe = $sansPeriode || null !== $sansCours ? null : self::courbe($troncons, $serie, $finEnCours);
 
-        $valeurLigne = ValeurDeLaLigne::calculer($performance, $operations, $coursLigne ?? CoursDeLaLigne::aucun(), $finAxe, $dernierFlux);
+        $valeurLigne = self::valeurDeLaLigne($performance, $operations, $coursLigne ?? CoursDeLaLigne::aucun(), $aujourdhui) ?? throw new \LogicException('La ligne a des flux retenus.');
 
         $valeur = null;
         if ($detenue && null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
@@ -132,6 +132,23 @@ final readonly class FriseLigne
         ];
 
         return new self(false, $sansPeriode, $sansCours, $valeurLigne->absente, $valeurLigne->divisionNonSuivie, $donnees, self::legende($bandes, $donnees['escalier'], $valeurLigne->courbe, $courbe, $valeur, $operationsDuJour));
+    }
+
+    /**
+     * Valeur de la ligne jour après jour (RG-177), calculée comme pour la frise de la ligne : l'axe finit aujourd'hui pour une ligne détenue, à la dernière
+     * opération sinon. Partagée avec la frise du portefeuille (RG-204), pour qu'une valeur « non tracée sur sa frise » le soit dans les deux.
+     * `null` sans flux retenu (RG-174).
+     */
+    public static function valeurDeLaLigne(PerformanceLigne $performance, OperationsLigne $operations, CoursDeLaLigne $coursLigne, \DateTimeImmutable $aujourdhui): ?ValeurDeLaLigne
+    {
+        $dates = array_map(static fn (Operation $o): \DateTimeImmutable => $o->date, $operations->retenues);
+        if ([] === $performance->fluxOperations || [] === $dates) {
+            return null;
+        }
+        $finAxe = $performance->estDetenue() ? $aujourdhui : max($dates);
+        $dernierFlux = max(array_map(static fn (Flux $f): \DateTimeImmutable => $f->date, $performance->fluxOperations));
+
+        return ValeurDeLaLigne::calculer($performance, $operations, $coursLigne, $finAxe, $dernierFlux);
     }
 
     /**
@@ -210,16 +227,18 @@ final readonly class FriseLigne
     }
 
     /**
-     * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « Dividende : <montant> » ou le libellé de la division.
+     * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « Dividende : <montant> » ou le libellé de la division ; avec `$instrument`,
+     * l'instrument est nommé (RG-199) : « Achat de 2 actions Sanofi : <montant> », « Dividende de Sanofi : <montant> ».
      */
-    private static function texte(Operation $operation, FormatExtension $format): string
+    public static function texte(Operation $operation, FormatExtension $format, ?string $instrument = null): string
     {
         $montant = $format->montant($operation->montantEur());
+        $nomme = null === $instrument ? '' : ' '.$instrument;
 
         return match ($operation->type) {
-            TypeOperation::Division => ElementHistorique::libelleDivision($operation->ratioDivision()),
-            TypeOperation::Dividende => \sprintf('%s : %s', $operation->type->libelle(), $montant),
-            default => \sprintf('%s de %s : %s', $operation->type->libelle(), $format->actions(Decimal::abs($operation->quantite() ?? new Number(0))), $montant),
+            TypeOperation::Division => ElementHistorique::libelleDivision($operation->ratioDivision(), $instrument),
+            TypeOperation::Dividende => \sprintf('%s%s : %s', $operation->type->libelle(), null === $instrument ? '' : ' de '.$instrument, $montant),
+            default => \sprintf('%s de %s%s : %s', $operation->type->libelle(), $format->actions(Decimal::abs($operation->quantite() ?? new Number(0))), $nomme, $montant),
         };
     }
 
@@ -231,7 +250,7 @@ final readonly class FriseLigne
      *
      * @return list<array{int, int|null}>
      */
-    private static function escalier(array $troncons): array
+    public static function escalier(array $troncons): array
     {
         $points = [];
         foreach ($troncons as $rang => $troncon) {
@@ -261,7 +280,7 @@ final readonly class FriseLigne
      *
      * @return array{j: list<int>, c: list<int|null>}
      */
-    private static function courbe(array $troncons, SerieCw8 $serie, \DateTimeImmutable $finEnCours): array
+    public static function courbe(array $troncons, SerieCw8 $serie, \DateTimeImmutable $finEnCours): array
     {
         $jours = [];
         $centimes = [];
@@ -309,7 +328,7 @@ final readonly class FriseLigne
      *
      * @param array{j: list<int>, c: list<int|null>} $courbe
      */
-    private static function valeurAu(array $courbe, int $jour): ?int
+    public static function valeurAu(array $courbe, int $jour): ?int
     {
         $trouve = null;
         foreach ($courbe['j'] as $indice => $unJour) {
@@ -331,16 +350,17 @@ final readonly class FriseLigne
      * @param array{j: list<int>, c: list<int|null>}|null                      $courbe
      * @param array{j: int, c: int, cw8: int|null}|null                        $valeur
      * @param list<array{j: int, d: string, t: list<string>, l: list<string>}> $operations
+     * @param string                                                           $libelleLigne libellé de la courbe de valeur : celui de la ligne, ou celui du portefeuille (RG-212)
      *
      * @return array<string, string>
      */
-    private static function legende(array $bandes, array $escalier, ?array $ligne, ?array $courbe, ?array $valeur, array $operations): array
+    public static function legende(array $bandes, array $escalier, ?array $ligne, ?array $courbe, ?array $valeur, array $operations, string $libelleLigne = self::LEGENDE_LIGNE): array
     {
         $types = array_merge(...array_map(static fn (array $o): array => $o['t'], $operations));
         $legende = [
             'periode' => [[] !== $bandes, self::LEGENDE_PERIODE],
             'argent' => [[] !== $escalier, self::LEGENDE_ARGENT],
-            'ligne' => [null !== $ligne, self::LEGENDE_LIGNE],
+            'ligne' => [null !== $ligne, $libelleLigne],
             'cw8' => [null !== $courbe, self::LEGENDE_CW8],
             'valeur' => [null !== $valeur, self::LEGENDE_VALEUR],
             'achat' => [\in_array('achat', $types, true), self::LEGENDE_ACHAT],
