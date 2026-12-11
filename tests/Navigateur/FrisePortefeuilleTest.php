@@ -185,7 +185,31 @@ final class FrisePortefeuilleTest extends NavigateurTestCase
         self::assertTrue((bool) $this->script('return document.getElementById("frise-portefeuille").getBoundingClientRect().right <= window.innerWidth'));
     }
 
-    private function portefeuille(): void
+    #[TestDox('RG-67 / RG-199 — 360 pixels, nom d\'instrument de 255 caractères sans espace : infobulle du point du 03/02/2025 ouverte, dans la fenêtre, sans défilement horizontal de la page')]
+    public function testRG67RG199InfobulleNomLongSurTelephone(): void
+    {
+        $nom = str_repeat('N', 255);
+        $this->portefeuille($nom);
+        $this->redimensionner(360);
+        $this->ouvrirLaListe();
+
+        self::assertSame(['03/02/2025', 'Achat de 2 actions LVMH : -1 200,00 €', 'Achat de 10 actions '.$nom.' : -1 380,00 €'], $this->pointer('2025-02-03', 'operations'));
+        $mesure = $this->script(<<<'JS'
+            const infobulle = document.getElementById('frise-portefeuille-infobulle');
+            const r = infobulle.getBoundingClientRect();
+            return {
+                ouverte: !infobulle.hidden,
+                pageNeDefilePas: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+                dansLaFenetre: r.left >= 0 && r.right <= window.innerWidth,
+            };
+            JS);
+        self::assertIsArray($mesure);
+        self::assertTrue($mesure['ouverte'], 'L\'infobulle est ouverte.');
+        self::assertTrue($mesure['pageNeDefilePas'], 'La page ne défile pas horizontalement.');
+        self::assertTrue($mesure['dansLaFenetre'], 'L\'infobulle ne dépasse pas la fenêtre.');
+    }
+
+    private function portefeuille(string $nomNvidia = 'NVIDIA Corp.'): void
     {
         $cours = [];
         for ($lundi = new \DateTimeImmutable('2021-01-04'); $lundi <= new \DateTimeImmutable('2026-12-07'); $lundi = $lundi->modify('+7 days')) {
@@ -198,7 +222,7 @@ final class FrisePortefeuilleTest extends NavigateurTestCase
         $em->persist($import);
         $sanofi = F::ligne('Sanofi', self::SANOFI);
         $lvmh = F::ligne('LVMH', self::LVMH, '600', '2026-12-07');
-        $nvidia = F::ligne('NVIDIA Corp.', self::NVIDIA, '138', '2026-12-07');
+        $nvidia = F::ligne($nomNvidia, self::NVIDIA, '138', '2026-12-07');
         $operations = [
             F::transfert($sanofi, '2021-01-05', '30', '-2400.00', $import),
             F::vente($sanofi, '2024-03-01', '30', '2696.50', $import),

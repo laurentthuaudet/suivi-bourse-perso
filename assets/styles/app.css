@@ -1252,6 +1252,8 @@ body > turbo-frame#boite {
 /* Frise du portefeuille de la liste des lignes (RG-196 à RG-213), qui reprend la présentation de la frise d'une ligne. */
 #frise-portefeuille {
     margin: 0 0 1.5rem;
+    /* Un nom d'instrument sans espace (messages, légende, infobulle) passe à la ligne au lieu d'élargir la page (RG-67). */
+    overflow-wrap: anywhere;
 }
 
 #frise-portefeuille h2 {
