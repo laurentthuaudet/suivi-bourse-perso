@@ -39,7 +39,7 @@ final class OuvertureEtFermetureTest extends NavigateurTestCase
         self::assertSame($b['action'], $this->elementBoite('[data-boite-action]')->getText());
         self::assertSame('Annuler', $this->elementBoite('#annuler')->getText());
         self::assertTrue((bool) $this->script('return document.querySelector("dialog[data-controller=boite]").matches(":modal")'));
-        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > .titre-page, body > #page-liste, body > .tableau-defilant, body > p") !== null'), 'La page en cours reste dans le document.');
+        self::assertTrue((bool) $this->script('return document.querySelector("body > h1, body > .titre-page, body > .page-sous-panneau, body > #page-liste, body > .tableau-defilant, body > p") !== null'), 'La page en cours reste dans le document.');
     }
 
     #[DataProvider('boites')]

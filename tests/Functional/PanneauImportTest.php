@@ -564,7 +564,10 @@ final class PanneauImportTest extends TestFonctionnel
         $css = file_get_contents(\dirname(__DIR__, 2).'/assets/styles/app.css');
         self::assertIsString($css);
         self::assertStringContainsString('body:has(dialog.panneau[data-secours]) .page-sous-panneau', $css);
-        self::assertCount(2, $page->filter('body > .page-sous-panneau'), 'Le titre et le tableau sont masqués par la page de secours.');
+        $pageMasquee = $page->filter('body > .page-sous-panneau');
+        self::assertCount(1, $pageMasquee, 'Le contenu de la page est dans un conteneur unique, masqué par la page de secours.');
+        self::assertCount(1, $pageMasquee->filter('.titre-page h1'), 'Le titre est dans le conteneur masqué.');
+        self::assertCount(1, $pageMasquee->filter('.tableau-defilant table#imports'), 'Le tableau est dans le conteneur masqué.');
     }
 
     // RG-140 — Import inexistant
