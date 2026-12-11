@@ -23,7 +23,7 @@ final class JournalReseauTest extends TestCase
      */
     public static function echecs(): iterable
     {
-        yield 'délai dépassé' => ['net::ERR_CONNECTION_TIMED_OUT', false, true, true];
+        yield 'délai dépassé' => ['net::ERR_CONNECTION_TIMED_OUT', false, true, false];
         yield 'connexion réinitialisée' => ['net::ERR_CONNECTION_RESET', false, true, false];
         yield 'connexion fermée' => ['net::ERR_CONNECTION_CLOSED', false, true, false];
         yield 'connexion interrompue' => ['net::ERR_CONNECTION_ABORTED', false, true, false];
@@ -35,7 +35,7 @@ final class JournalReseauTest extends TestCase
     }
 
     #[DataProvider('echecs')]
-    #[TestDox('Une connexion perdue vers l\'application est reconnue (pour un envoi : seulement le délai dépassé), pas les autres échecs')]
+    #[TestDox('Une connexion perdue vers l\'application est reconnue (l\'envoi, lui, relève de testEnvoiRefaisableSelonLaMethode), pas les autres échecs')]
     public function testConnexionPerdueVersLApplication(string $erreur, bool $annulee, bool $attendu, bool $envoiRefaisable): void
     {
         $journal = $this->journal([
@@ -45,6 +45,43 @@ final class JournalReseauTest extends TestCase
 
         self::assertSame($attendu, $journal->connexionPerdue());
         self::assertSame($envoiRefaisable, $journal->delaiDeConnexionDepasse());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function delaisParMethode(): iterable
+    {
+        yield 'délai sur le POST lui-même' => ['POST', true, true];
+        yield 'délai sur un PUT' => ['PUT', true, true];
+        yield 'délai sur un GET seul' => ['GET', true, false];
+        yield 'réinitialisation sur le POST' => ['POST', false, false];
+    }
+
+    #[DataProvider('delaisParMethode')]
+    #[TestDox('Un envoi n\'est refait que sur une perte de la requête d\'envoi elle-même : un GET perdu ne prouve rien (C8)')]
+    public function testEnvoiRefaisableSelonLaMethode(string $methode, bool $delai, bool $refaisable): void
+    {
+        $journal = $this->journal([
+            $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => $methode, 'url' => self::ORIGINE.'import']]),
+            $this->evenement('Network.loadingFailed', ['requestId' => '1', 'errorText' => $delai ? 'net::ERR_CONNECTION_TIMED_OUT' : 'net::ERR_CONNECTION_RESET', 'canceled' => false]),
+        ]);
+
+        self::assertSame($refaisable, $journal->delaiDeConnexionDepasse());
+        self::assertTrue($journal->connexionPerdue());
+    }
+
+    #[TestDox('Un GET perdu après un POST traité ne fait pas refaire l\'envoi, mais une perte du POST le fait (C8)')]
+    public function testGetApresPost(): void
+    {
+        $journal = $this->journal([
+            $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => 'POST', 'url' => self::ORIGINE.'import']]),
+            $this->evenement('Network.responseReceived', ['requestId' => '1', 'response' => ['status' => 303]]),
+            $this->evenement('Network.requestWillBeSent', ['requestId' => '2', 'request' => ['method' => 'GET', 'url' => self::ORIGINE.'portefeuille']]),
+            $this->evenement('Network.loadingFailed', ['requestId' => '2', 'errorText' => 'net::ERR_CONNECTION_TIMED_OUT', 'canceled' => false]),
+        ]);
+
+        self::assertFalse($journal->delaiDeConnexionDepasse());
     }
 
     #[TestDox('Une erreur vers un autre serveur que l\'application (pannes simulées) n\'est pas une connexion perdue')]
@@ -63,7 +100,7 @@ final class JournalReseauTest extends TestCase
     public function testAcquittement(): void
     {
         $journal = $this->journal([
-            $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => 'GET', 'url' => self::ORIGINE]]),
+            $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => 'POST', 'url' => self::ORIGINE]]),
             $this->evenement('Network.loadingFailed', ['requestId' => '1', 'errorText' => 'net::ERR_CONNECTION_TIMED_OUT', 'canceled' => false]),
         ]);
 
