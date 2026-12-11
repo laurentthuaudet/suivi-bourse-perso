@@ -228,6 +228,50 @@ final class YahooHistoriqueLigneTest extends TestCase
         self::assertCount(3, $urls);
     }
 
+    #[TestDox('RG-183 — Délai propre de 10 s mesuré à l\'horloge : la seconde demande reçoit le temps restant, diminué de l\'attente de la première')]
+    public function testRG183DelaiRestantDiminue(): void
+    {
+        $restes = [];
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $client = new MockHttpClient(static function (string $methode, string $url, array $options) use (&$restes, $horloge): MockResponse {
+            self::assertIsFloat($options['max_duration']);
+            self::assertIsFloat($options['timeout']);
+            $restes[] = [$options['max_duration'], $options['timeout']];
+            $horloge->sleep(0.1);
+
+            return new MockResponse('', ['http_code' => 404]);
+        }, 'https://yahoo.test');
+
+        self::lire($client, '2024-06-03', null, 'NVDA:xnas', $horloge);
+
+        // 1. « chart » par symbole, 2. recherche par code ISIN : les deux partagent le même délai.
+        self::assertCount(2, $restes);
+        foreach ($restes as [$maxDuration, $timeout]) {
+            self::assertGreaterThan(0.0, $maxDuration);
+            self::assertLessThanOrEqual(10.0, $maxDuration);
+            self::assertSame($maxDuration, $timeout);
+        }
+        self::assertLessThan($restes[0][0] - 0.09, $restes[1][0], 'Le second temps restant tient compte de l\'attente de la première demande.');
+    }
+
+    #[TestDox('RG-183 — Borne de 10 s atteinte (horloge) après la première demande : la recherche par code ISIN n\'est pas lancée, la réponse est en échec')]
+    public function testRG183BorneAtteinte(): void
+    {
+        $demandes = 0;
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $client = new MockHttpClient(static function () use (&$demandes, $horloge): MockResponse {
+            ++$demandes;
+            $horloge->sleep(10.5);
+
+            return new MockResponse('', ['http_code' => 404]);
+        }, 'https://yahoo.test');
+
+        $reponse = self::lire($client, '2024-06-03', null, 'NVDA:xnas', $horloge);
+
+        self::assertSame(1, $demandes);
+        self::assertSame(IssueHistorique::Echec, $reponse->issue);
+    }
+
     // RG-183 — Échec
 
     #[TestDox('RG-183 — Échec : source injoignable, délai dépassé, HTTP 429 ou 500, JSON illisible, devise absente')]
@@ -287,12 +331,12 @@ final class YahooHistoriqueLigneTest extends TestCase
         return new MockResponse((string) file_get_contents(self::FIXTURES.$nom));
     }
 
-    private static function lire(MockHttpClient $client, string $du = '2024-06-03', ?string $au = null, ?string $symbole = 'NVDA:xnas'): ReponseHistorique
+    private static function lire(MockHttpClient $client, string $du = '2024-06-03', ?string $au = null, ?string $symbole = 'NVDA:xnas', ?MockClock $horloge = null): ReponseHistorique
     {
         $ligne = F::ligne('NVIDIA Corp.', 'US67066G1040', null, null, $symbole);
         $periode = new PeriodeHistorique(new \DateTimeImmutable($du), null === $au ? null : new \DateTimeImmutable($au));
 
-        return new YahooHistoriqueLigne($client, new MockClock('2026-12-09 10:00:00', 'UTC'))->demander($ligne, $periode)->reponse();
+        return new YahooHistoriqueLigne($client, $horloge ?? new MockClock('2026-12-09 10:00:00', 'UTC'))->demander($ligne, $periode)->reponse();
     }
 
     /**

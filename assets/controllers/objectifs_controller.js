@@ -8,6 +8,8 @@ import { Controller } from '@hotwired/stimulus';
  * et effacerait des objectifs que « N/A » doit conserver. L'écart, la fourchette et les chiffres clés ne changent qu'à l'enregistrement (RG-146).
  */
 export default class extends Controller {
+    static targets = ['ligne', 'champ'];
+
     // Marque le cadre une fois connecté : les tests attendent ce signal avant de cocher (le code du contrôleur est chargé à la demande).
     connect() {
         this.element.dataset.pret = 'true';
@@ -15,12 +17,12 @@ export default class extends Controller {
 
     basculer(event) {
         const case_ = event.target;
-        const ligne = case_.closest('tr');
+        const ligne = case_.closest('[data-objectifs-target="ligne"]');
         if (!ligne) {
             return;
         }
         ligne.classList.toggle('non-applicable', case_.checked);
-        for (const champ of ligne.querySelectorAll('[data-objectifs-target="champ"]')) {
+        for (const champ of this.champTargets.filter((cible) => ligne.contains(cible))) {
             champ.readOnly = case_.checked;
             if (case_.checked) {
                 champ.setAttribute('aria-disabled', 'true');

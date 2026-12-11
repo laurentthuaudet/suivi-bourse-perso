@@ -25,6 +25,8 @@ export default class extends Controller {
     #Chart = null;
     #graphique = null;
     #indisponible = false;
+    // Couleurs du texte des parts, par couleur de portion : relues au changement de thème, pas à chaque image de l'animation.
+    #textes = new Map();
     #observateur = null;
     #appareilSombre = null;
     #clicAilleurs = (event) => this.#fermerInfobulle(event);
@@ -245,6 +247,14 @@ export default class extends Controller {
         };
     }
 
+    #couleurDuTexte(couleur) {
+        if (!this.#textes.has(couleur)) {
+            this.#textes.set(couleur, this.#css(`--camembert-${couleur}-texte`));
+        }
+
+        return this.#textes.get(couleur);
+    }
+
     // RG-129 : « <nom> : <valeur actuelle> · <part> ».
     #libelleInfobulle(ligne) {
         return `${ligne.nom} : ${ligne.valeur} · ${this.#etat.parts.get(ligne.isin)}`;
@@ -268,7 +278,7 @@ export default class extends Controller {
 
             ctx.save();
             ctx.font = '600 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-            ctx.fillStyle = this.#css(`--camembert-${ligne.couleur}-texte`);
+            ctx.fillStyle = this.#couleurDuTexte(ligne.couleur);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.translate(centre.x, centre.y);
@@ -282,6 +292,7 @@ export default class extends Controller {
 
     // Thème changé pendant la visite (RG-129) : couleurs relues, masquages conservés (ils vivent dans ce contrôleur).
     #suivreLeTheme() {
+        this.#textes.clear();
         if (this.#graphique === null) {
             return;
         }

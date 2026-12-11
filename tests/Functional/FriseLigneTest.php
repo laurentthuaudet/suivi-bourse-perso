@@ -306,23 +306,24 @@ final class FriseLigneTest extends TestFonctionnel
         ]);
         $this->conserverCoursCw8(['2021-01-05' => '100', '2024-03-01' => '110', '2026-06-01' => '500', '2026-12-01' => '520']);
         $format = new FormatExtension();
-        // Tous les flux : 10 - 1200/110 + 1250/500 parts valant 520 € au 01/12/2026 ; le bout de la courbe de la frise : 2,5 parts, soit 1 300 €.
+        // CW8 à flux identiques, sur tous les flux : 10 - 1200/110 + 1250/500 parts valant 520 € au 01/12/2026, soit 827,27 € ; la performance de la ligne
+        // se termine sur sa propre valeur actuelle (2,5 × 520 = 1 300 €), montant que la courbe CW8 de la frise atteint aussi à la fin de la seconde période.
         $flux = [
             new Flux(new \DateTimeImmutable('2021-01-05'), F::nombre('-1000')),
             new Flux(new \DateTimeImmutable('2024-03-01'), F::nombre('1200')),
             new Flux(new \DateTimeImmutable('2026-06-01'), F::nombre('-1250')),
         ];
         $tousLesFlux = Xirr::calculer([...$flux, new Flux(new \DateTimeImmutable('2026-12-01'), F::nombre('827.272727272727'))]);
-        $boutDeLaCourbe = Xirr::calculer([...$flux, new Flux(new \DateTimeImmutable('2026-12-01'), F::nombre('1300'))]);
+        $performanceDeLaLigne = Xirr::calculer([...$flux, new Flux(new \DateTimeImmutable('2026-12-01'), F::nombre('1300'))]);
 
         $panneau = $this->afficher($ligne);
 
-        self::assertNotSame($format->pourcentage($tousLesFlux), $format->pourcentage($boutDeLaCourbe));
+        self::assertNotSame($format->pourcentage($tousLesFlux), $format->pourcentage($performanceDeLaLigne));
         self::assertSame($format->pourcentage($tousLesFlux), $panneau->filter('#ligne-cw8 .valeur')->text());
         // Valeur actuelle 2,5 × 520 = 1 300 € : performance de la ligne sur tous les flux, gain (1 300 + 1 200 - 2 250), écart au CW8 en points.
-        self::assertSame($format->pourcentage($boutDeLaCourbe), $panneau->filter('#ligne-performance .valeur')->text());
+        self::assertSame($format->pourcentage($performanceDeLaLigne), $panneau->filter('#ligne-performance .valeur')->text());
         self::assertSame($format->gain(F::nombre('250')), $panneau->filter('#ligne-gain .valeur')->text());
-        self::assertSame('Écart : '.$format->ecart(($boutDeLaCourbe - $tousLesFlux) * 100).' pts', $panneau->filter('#ligne-cw8 .ecart')->text());
+        self::assertSame('Écart : '.$format->ecart(($performanceDeLaLigne - $tousLesFlux) * 100).' pts', $panneau->filter('#ligne-cw8 .ecart')->text());
         self::assertSame(130000, array_last(self::tableau(self::tableau(self::donnees($panneau)['cw8'])['c'])));
         self::assertSame('Total investi : '.$format->montant(F::nombre('2250')), $panneau->filter('#ligne-rendement .total-investi')->text());
         self::assertSame($format->montant(F::nombre('1200')), $panneau->filter('#ligne-percu .valeur')->text());

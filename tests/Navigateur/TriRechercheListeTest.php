@@ -613,6 +613,51 @@ final class TriRechercheListeTest extends NavigateurTestCase
         yield 'Effacer, Espace' => ['/?tri=gain.desc&q=fr00', '#effacer-recherche', 'Space', '/?tri=gain.desc'];
     }
 
+    #[TestDox('RG-71 / RG-75 (R-c) — Sans JavaScript, « Rétablir » et « Effacer la recherche » restent des liens : pas annoncés comme des boutons (Espace ne les activerait pas)')]
+    public function testRG71RG75SansJavaScriptPasDeRoleBouton(): void
+    {
+        $this->portefeuille();
+        $this->cdp('Emulation.setScriptExecutionDisabled', ['value' => true]);
+        $this->navigateur->request('GET', '/?tri=gain.desc&q=fr00');
+
+        self::assertNull($this->script('return document.getElementById("retablir-ordre").getAttribute("role")'));
+        self::assertNull($this->script('return document.getElementById("effacer-recherche").getAttribute("role")'));
+    }
+
+    #[TestDox('RG-71 / RG-75 (R-d) — Espace enfoncé sur une autre cible puis relâché sur « Rétablir » ou « Effacer » : rien ne s\'active ; enfoncé et relâché sur la même cible : un seul clic')]
+    public function testRG71RG75EspaceRelacheSurUneAutreCible(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?tri=gain.desc&q=fr00');
+        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
+        $this->script('window.__clics = 0; document.addEventListener("click", () => { window.__clics++; }, true);');
+
+        $touche = static fn (string $type, string $id): string => 'document.getElementById("'.$id.'").dispatchEvent(new KeyboardEvent("'.$type.'", {key: " ", bubbles: true, cancelable: true}));';
+        $this->script($touche('keyup', 'retablir-ordre'));
+        $this->script($touche('keydown', 'effacer-recherche').$touche('keyup', 'retablir-ordre'));
+        usleep(300_000);
+        self::assertSame(0, $this->script('return window.__clics'), 'Le relâchement sur une autre cible n\'active rien.');
+
+        $this->script($touche('keydown', 'retablir-ordre').$touche('keyup', 'retablir-ordre'));
+        $this->attendre(fn (): bool => true === $this->script('return window.__clics === 1'), 'Espace enfoncé puis relâché sur « Rétablir » ne l\'a pas activé.');
+        self::assertSame('/?q=fr00', $this->script('return location.pathname + location.search'));
+    }
+
+    #[TestDox('RG-71 / RG-75 (R-d) — Espace enfoncé sur « Rétablir », focus perdu pendant l\'appui (Tab), relâchement plus tard sur « Rétablir » : rien ne s\'active')]
+    public function testRG71RG75EspaceOublieAvecLeFocus(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/?tri=gain.desc&q=fr00');
+        $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
+        $this->script('window.__clics = 0; document.addEventListener("click", () => { window.__clics++; }, true);');
+
+        $retablir = 'document.getElementById("retablir-ordre").dispatchEvent(new %s("%s", {key: " ", bubbles: true, cancelable: true}));';
+        $this->script(\sprintf($retablir, 'KeyboardEvent', 'keydown').\sprintf($retablir, 'FocusEvent', 'blur').\sprintf($retablir, 'KeyboardEvent', 'keyup'));
+        usleep(300_000);
+
+        self::assertSame(0, $this->script('return window.__clics'), 'Le relâchement après la perte du focus n\'active rien.');
+    }
+
     #[TestDox('RG-73 (C1) — Entrée dans le champ sans JavaScript : le formulaire est soumis par le bouton par défaut, adresse « tri=… & q=… », lignes filtrées, tri conservé')]
     public function testRG73EntreeSansJavaScript(): void
     {

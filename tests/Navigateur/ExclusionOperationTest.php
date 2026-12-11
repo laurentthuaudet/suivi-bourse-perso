@@ -93,6 +93,22 @@ final class ExclusionOperationTest extends NavigateurTestCase
         self::assertSame($position, $this->script('return Math.round(window.scrollY)'));
     }
 
+    #[TestDox('RG-93 (C9) — Position de défilement périmée (ligne supprimée entre-temps) : une page sans panneau ouvert l\'efface, elle n\'est pas rejouée')]
+    public function testRG93PositionPerimeeEffacee(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+        $this->script('sessionStorage.setItem("panneau-defilement", "500")');
+
+        $this->navigateur->request('GET', '/');
+        $this->attendre(
+            fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null'),
+            'Le panneau n\'est pas prêt.',
+        );
+
+        self::assertNull($this->script('return sessionStorage.getItem("panneau-defilement")'));
+    }
+
     #[TestDox('RG-93 — Exclusion après l\'envoi d\'un autre formulaire dans la même session (ratio, import…) : acceptée, jamais « La page a expiré… » (jeton double envoi)')]
     public function testRG93ExclusionApresUnAutreFormulaire(): void
     {
@@ -130,6 +146,7 @@ final class ExclusionOperationTest extends NavigateurTestCase
         $this->attendre(fn (): bool => self::MESSAGE_ABSENCE === $this->texte('.panneau-message'), 'Message d\'absence de réponse absent.');
         self::assertTrue($this->panneauOuvert());
         self::assertSame($dejaExclue ? 1 : 0, $this->nombreExclues());
+        self::assertNull($this->script('return sessionStorage.getItem("panneau-defilement")'), 'C9 : la position retenue à l\'envoi est effacée quand l\'envoi échoue.');
     }
 
     #[DataProvider('actions')]
@@ -147,6 +164,7 @@ final class ExclusionOperationTest extends NavigateurTestCase
         self::assertTrue($this->panneauOuvert());
         self::assertStringNotContainsString('Erreur interne', $this->navigateur->getPageSource());
         self::assertSame($dejaExclue ? 1 : 0, $this->nombreExclues());
+        self::assertNull($this->script('return sessionStorage.getItem("panneau-defilement")'), 'C9 : la position retenue à l\'envoi est effacée quand l\'envoi échoue.');
     }
 
     private function nomDuBouton(bool $dejaExclue): string

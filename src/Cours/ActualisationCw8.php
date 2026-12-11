@@ -92,7 +92,8 @@ final readonly class ActualisationCw8
 
     /**
      * RG-106 : seuls les jours à partir du dernier jour conservé sont gardés, les cours antérieurs ne sont jamais modifiés ici. Une réponse
-     * qui n'en contient aucun n'est pas une réponse jusqu'au jour même : elle vaut un échec du présent (RG-107).
+     * qui n'en contient aucun n'est pas une réponse jusqu'au jour même : elle vaut un échec du présent (RG-107). Une réponse sans aucun cours
+     * n'est jamais rendue par la source (`null`) : la garde `[] !== $cours` ne sert qu'à la doublure des tests, qui rend `[]` hors de ses cours définis.
      *
      * @return array<string, Number>|null
      */

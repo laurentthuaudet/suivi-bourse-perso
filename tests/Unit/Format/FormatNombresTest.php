@@ -11,13 +11,13 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Formats des nombres et des montants à la française, hors de Twig (RG-59, RG-109).
+ * Formats des nombres et des montants à la française, hors de Twig (RG-59, RG-86, RG-109, RG-143).
  */
 final class FormatNombresTest extends TestCase
 {
-    #[TestDox('Montant en euros à 2 décimales, espace des milliers, virgule ; vide si absent ; pas de « -0,00 »')]
+    #[TestDox('RG-59 — Montant en euros à 2 décimales, espace des milliers, virgule ; vide si absent ; pas de « -0,00 »')]
     #[DataProvider('montants')]
-    public function testMontant(?string $montant, string $attendu): void
+    public function testRG59Montant(?string $montant, string $attendu): void
     {
         self::assertSame($attendu, new FormatNombres()->montant(null === $montant ? null : Fabrique::nombre($montant)));
     }
@@ -33,9 +33,9 @@ final class FormatNombresTest extends TestCase
         yield 'absent' => [null, ''];
     }
 
-    #[TestDox('Nombre sans zéros inutiles, avec au moins les décimales demandées')]
+    #[TestDox('RG-109 / RG-86 / RG-143 — Nombre sans zéros inutiles, avec au moins les décimales demandées')]
     #[DataProvider('nombres')]
-    public function testNombre(?string $nombre, int $decimalesMin, string $attendu): void
+    public function testRG109RG86RG143Nombre(?string $nombre, int $decimalesMin, string $attendu): void
     {
         self::assertSame($attendu, new FormatNombres()->nombre(null === $nombre ? null : Fabrique::nombre($nombre), $decimalesMin));
     }

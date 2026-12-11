@@ -55,6 +55,20 @@ final class PresentationTest extends NavigateurTestCase
         self::assertSame(0, $resultat['pageDecalee']);
     }
 
+    #[TestDox('RG-41 / RG-130 (C12) — La largeur de la barre de défilement est remesurée au redimensionnement de la fenêtre (changement de zoom)')]
+    public function testLargeurDeBarreRemesureeAuRedimensionnement(): void
+    {
+        $this->portefeuille();
+        $this->navigateur->request('GET', '/');
+        $this->attendre(fn (): bool => '' !== $this->script('return document.documentElement.style.getPropertyValue("--barre-defilement")'), 'La largeur de la barre n\'est pas mesurée.');
+        $mesuree = $this->script('return document.documentElement.style.getPropertyValue("--barre-defilement")');
+        $this->script('document.documentElement.style.setProperty("--barre-defilement", "999px")');
+
+        $this->script('window.dispatchEvent(new Event("resize"))');
+
+        self::assertSame($mesuree, $this->script('return document.documentElement.style.getPropertyValue("--barre-defilement")'));
+    }
+
     #[TestDox('RG-67 — Page « Imports » et historique à 360 px, noms de fichier et d\'instrument de 255 caractères : la page ne défile pas horizontalement')]
     #[DataProvider('pagesEtroites')]
     public function testRG67PagesSurTelephone(string $page): void
