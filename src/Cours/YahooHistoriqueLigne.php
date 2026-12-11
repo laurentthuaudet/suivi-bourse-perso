@@ -45,7 +45,7 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
 
     public function demander(Ligne $ligne, PeriodeHistorique $periode): HistoriqueLigneAttendu
     {
-        $fin = microtime(true) + self::DUREE_MAX;
+        $fin = $this->maintenant() + self::DUREE_MAX;
         $ticker = TickerYahoo::depuisSymbole($ligne->symbole);
         $premiere = null === $ticker ? $this->rechercher($ligne->isin, $fin) : $this->chart($ticker, $periode, $fin);
 
@@ -102,7 +102,7 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
      */
     private function lancer(string $chemin, array $parametres, float $fin): ?ResponseInterface
     {
-        $reste = $fin - microtime(true);
+        $reste = $fin - $this->maintenant();
         if ($reste <= 0) {
             return null;
         }
@@ -264,5 +264,10 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
         ksort($cours);
 
         return $cours;
+    }
+
+    private function maintenant(): float
+    {
+        return (float) $this->horloge->now()->format('U.u');
     }
 }

@@ -16,7 +16,7 @@ use Doctrine\Persistence\ManagerRegistry;
 class LigneRepository extends ServiceEntityRepository
 {
     /** Codes ISIN par requête : PostgreSQL accepte 65 535 paramètres au plus. */
-    public const int PAQUET_ISIN = 10_000;
+    private const int PAQUET_ISIN = 10_000;
 
     public function __construct(ManagerRegistry $registry)
     {
