@@ -31,6 +31,7 @@ final class PresentationTest extends NavigateurTestCase
         $this->portefeuille();
         $this->ecran(360);
         $this->navigateur->request('GET', '/');
+        $this->attendreFrisePortefeuille();
 
         self::assertFalse($this->pageDefile(), 'La page ne défile pas horizontalement.');
         self::assertGreaterThan(2, $this->nombreDeLignesDuNom(), 'Le nom de 255 caractères est coupé sur plusieurs lignes.');
@@ -61,6 +62,7 @@ final class PresentationTest extends NavigateurTestCase
         $ligne = $this->portefeuille();
         $this->ecran(360);
         $this->navigateur->request('GET', str_replace('{ligne}', (string) $ligne->getId(), $page));
+        $this->attendreFrisePortefeuille();
 
         self::assertFalse($this->pageDefile());
     }
@@ -82,6 +84,7 @@ final class PresentationTest extends NavigateurTestCase
         $b = $this->preparerBoite($boite);
         $this->ecran(360);
         $this->ouvrir($b);
+        $this->attendreFrisePortefeuille();
 
         self::assertFalse($this->pageDefile());
         $dedans = $this->script(<<<'JS'

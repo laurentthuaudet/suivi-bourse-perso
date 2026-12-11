@@ -366,6 +366,22 @@ abstract class NavigateurTestCase extends PantherTestCase
         }
     }
 
+    /**
+     * Attend que la frise du portefeuille (chargée à la demande, cachée jusqu'au dessin) soit dessinée ou déclarée indisponible,
+     * si la page en porte une : une mesure de largeur faite avant ne voit pas son contenu.
+     */
+    protected function attendreFrisePortefeuille(): void
+    {
+        $this->attendre(fn (): bool => true === $this->script(<<<'JS'
+            const graphique = document.querySelector('#frise-portefeuille .frise-graphique');
+            if (null === graphique) {
+                return true;
+            }
+            const indisponible = document.getElementById('frise-portefeuille-indisponible');
+            return !graphique.hidden || (null !== indisponible && !indisponible.hidden);
+            JS), 'La frise du portefeuille n\'est ni dessinée ni indisponible.');
+    }
+
     protected function boiteOuverte(): bool
     {
         return true === $this->script('return document.querySelector("dialog[data-controller=boite]").open');
