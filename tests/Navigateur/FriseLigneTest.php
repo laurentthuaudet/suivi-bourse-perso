@@ -166,6 +166,53 @@ final class FriseLigneTest extends NavigateurTestCase
         self::assertSame(self::jour($this->aujourdhui()->format('Y-m-d')), $this->graphique('c.scales.x.max'));
     }
 
+    #[TestDox('RG-172 / RG-171 — Point « Valeur actuelle » d\'une ligne détenue dont la courbe CW8 n\'est pas tracée (flux antérieur à l\'historique) : « Valeur actuelle : 130,00 € » seule, sans « CW8 à flux identiques » (C4)')]
+    public function testRG172ValeurActuelleSansCourbeCw8(): void
+    {
+        $this->portefeuille();
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'ancienne-detenue.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $ligne = F::ligne('Ancienne détenue', 'FR0000000011', '130', '2026-11-30');
+        foreach ([$import, $ligne, F::achat($ligne, '2020-01-02', '1', '-100.00', $import)] as $entite) {
+            $em->persist($entite);
+        }
+        $em->flush();
+        $this->ouvrirLaFrise('FR0000000011');
+        self::assertNotNull($this->script('return document.getElementById("frise-cours-inconnu")'), 'Courbe CW8 non tracée.');
+        $valeur = self::tableau($this->donnees()['valeur']);
+        self::assertIsInt($valeur['j']);
+
+        $lignes = $this->pilote()->executeAsyncScript(str_replace('__JOUR__', (string) $valeur['j'], <<<'JS'
+            const terminer = arguments[arguments.length - 1];
+            import('chart.js').then(({ Chart }) => {
+                const toile = document.querySelector('#frise canvas');
+                const c = Chart.getChart(toile);
+                const boite = toile.getBoundingClientRect();
+                const x = c.scales.x.getPixelForValue(__JOUR__) + boite.left;
+                const y = c.scales.y.getPixelForValue(c.data.datasets.find((d) => d.cle === 'valeur').data[0].y) + boite.top;
+                toile.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }));
+                terminer([...document.getElementById('frise-infobulle').children].map((p) => p.textContent));
+            });
+            JS));
+
+        self::assertSame(['30/11/2026', 'Valeur actuelle : 130,00 €'], $lignes);
+        self::assertNotContains('cw8', self::tableau($this->graphique('c.data.datasets.map((d) => d.cle)')));
+    }
+
+    #[TestDox('RG-168 — Souris qui quitte la frise : l\'infobulle se ferme (C5)')]
+    public function testRG168FermetureQuandLaSourisQuitteLaFrise(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise(self::SANOFI);
+
+        self::assertSame(['01/03/2024', 'Vente de 30 actions : 2 696,50 €'], $this->pointer('2024-03-01', 'operations'));
+        self::assertFalse($this->script('return document.getElementById("frise-infobulle").hidden'), 'Infobulle ouverte.');
+
+        $ferme = $this->script('document.querySelector("#frise canvas").dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse", bubbles: true })); return document.getElementById("frise-infobulle").hidden');
+
+        self::assertTrue($ferme, 'La souris quitte la frise : l\'infobulle disparaît.');
+    }
+
     // RG-173 — Infobulle des courbes
 
     #[TestDox('RG-173 — LVMH : jour coté, jour non coté (cours du dernier jour coté), après la fin de la courbe (argent net seul), rangée des points hors d\'un point (CA : Survol d\'un jour entre deux opérations)')]

@@ -319,6 +319,10 @@ final class FriseLigneTest extends TestFonctionnel
 
         self::assertNotSame($format->pourcentage($tousLesFlux), $format->pourcentage($boutDeLaCourbe));
         self::assertSame($format->pourcentage($tousLesFlux), $panneau->filter('#ligne-cw8 .valeur')->text());
+        // Valeur actuelle 2,5 × 520 = 1 300 € : performance de la ligne sur tous les flux, gain (1 300 + 1 200 - 2 250), écart au CW8 en points.
+        self::assertSame($format->pourcentage($boutDeLaCourbe), $panneau->filter('#ligne-performance .valeur')->text());
+        self::assertSame($format->gain(F::nombre('250')), $panneau->filter('#ligne-gain .valeur')->text());
+        self::assertSame('Écart : '.$format->ecart(($boutDeLaCourbe - $tousLesFlux) * 100).' pts', $panneau->filter('#ligne-cw8 .ecart')->text());
         self::assertSame(130000, array_last(self::tableau(self::tableau(self::donnees($panneau)['cw8'])['c'])));
         self::assertSame('Total investi : '.$format->montant(F::nombre('2250')), $panneau->filter('#ligne-rendement .total-investi')->text());
         self::assertSame($format->montant(F::nombre('1200')), $panneau->filter('#ligne-percu .valeur')->text());

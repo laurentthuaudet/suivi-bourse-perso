@@ -827,9 +827,44 @@ abstract class NavigateurTestCase extends PantherTestCase
             const fondReel = (element) => {
                 for (let e = element; e; e = e.parentElement) {
                     const c = canaux(getComputedStyle(e).backgroundColor);
-                    if ((c.length < 4 ? 1 : c[3]) > 0.99) { return c.slice(0, 3); }
+                    if ((c.length < 4 ? 1 : c[3]) > 0.99) { return { couleur: c.slice(0, 3), source: e }; }
                 }
-                return [255, 255, 255];
+                return { couleur: [255, 255, 255], source: null };
+            };
+            // Propriété CSS « filter » : seuls les filtres simples sont pris en compte ; un autre fait échouer la mesure plutôt que d'être ignoré.
+            const limiter = (v) => Math.min(255, Math.max(0, v));
+            const valeurFiltre = (texte) => {
+                const nombre = parseFloat(texte);
+                if (Number.isNaN(nombre)) { throw new Error('Argument de filtre illisible : ' + texte); }
+                return texte.trim().endsWith(String.fromCharCode(37)) ? nombre / 100 : nombre;
+            };
+            const filtres = (element) => {
+                const css = getComputedStyle(element).filter;
+                if (css === 'none' || css === '') { return []; }
+                const liste = [...css.matchAll(/([a-z-]+)\(([^)]*)\)/g)];
+                if (liste.map((m) => m[0]).join(' ') !== css.trim().replace(/\s+/g, ' ')) {
+                    throw new Error('Filtre CSS non géré par la mesure du contraste : ' + css);
+                }
+                return liste.map((m) => {
+                    if (!['brightness', 'contrast', 'invert', 'opacity', 'grayscale'].includes(m[1])) {
+                        throw new Error('Filtre CSS non géré par la mesure du contraste : ' + m[0]);
+                    }
+                    return [m[1], m[2].trim() === '' ? 1 : valeurFiltre(m[2])];
+                });
+            };
+            const appliquer = ([nom, x], [r, g, b]) => {
+                if (nom === 'brightness') { return [r, g, b].map((c) => limiter(c * x)); }
+                if (nom === 'contrast') { return [r, g, b].map((c) => limiter((c - 127.5) * x + 127.5)); }
+                if (nom === 'invert') { const k = Math.min(1, x); return [r, g, b].map((c) => c * (1 - k) + (255 - c) * k); }
+                if (nom === 'grayscale') {
+                    const k = 1 - Math.min(1, x);
+                    return [
+                        (0.2126 + 0.7874 * k) * r + (0.7152 - 0.7152 * k) * g + (0.0722 - 0.0722 * k) * b,
+                        (0.2126 - 0.2126 * k) * r + (0.7152 + 0.2848 * k) * g + (0.0722 - 0.0722 * k) * b,
+                        (0.2126 - 0.2126 * k) * r + (0.7152 - 0.7152 * k) * g + (0.0722 + 0.9278 * k) * b,
+                    ];
+                }
+                return [r, g, b];
             };
             const faibles = [];
             for (const selecteur of %s) {
@@ -839,8 +874,17 @@ abstract class NavigateurTestCase extends PantherTestCase
                     // L'estompage (opacité de l'élément et de ses ancêtres) compte dans la mesure : le texte est mélangé au fond.
                     let opacite = 1;
                     for (let e = element; e; e = e.parentElement) { opacite *= Number(getComputedStyle(e).opacity); }
-                    const fond = fondReel(element);
-                    const brut = canaux(getComputedStyle(element).color).slice(0, 3);
+                    const reel = fondReel(element);
+                    let fond = reel.couleur;
+                    let brut = canaux(getComputedStyle(element).color).slice(0, 3);
+                    // Un filtre s'applique au texte de l'élément qui le porte et de ses descendants, et au fond s'il est dans cet élément.
+                    for (let e = element; e; e = e.parentElement) {
+                        for (const filtre of filtres(e)) {
+                            if (filtre[0] === 'opacity') { opacite *= Math.min(1, filtre[1]); continue; }
+                            brut = appliquer(filtre, brut);
+                            if (reel.source && e.contains(reel.source)) { fond = appliquer(filtre, fond); }
+                        }
+                    }
                     const texte = brut.map((v, i) => opacite * v + (1 - opacite) * fond[i]);
                     const [a, b] = [luminance(texte), luminance(fond)];
                     const rapport = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

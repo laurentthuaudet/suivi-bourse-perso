@@ -906,6 +906,18 @@ final class ObjectifsCoursTest extends TestObjectifs
         self::assertLessThan((int) strpos($html, 'id="objectifs"'), (int) strpos($html, 'id="chiffres-cles"'));
     }
 
+    #[TestDox('RG-150 / RG-148 / RG-62 — Potentiel moyen pondéré négatif : « -20,00 % » avec la classe « negatif » (rouge), comme l\'écart de la ligne ; positif : classe « positif » (C4)')]
+    public function testRG150PotentielNegatifEnRouge(): void
+    {
+        $this->objectifs($this->detenue('NVIDIA Corp.', self::NVIDIA, '60', quantite: '10'), null, '48', null);
+
+        $page = $this->ouvrir();
+
+        self::assertSame('-20,00 %', self::chiffre($page, 'chiffre-potentiel'));
+        self::assertSame('negatif', $page->filter('#chiffre-potentiel dd')->attr('class'));
+        self::assertSame('negatif', $page->filter('tr[data-isin="'.self::NVIDIA.'"] td.ecart span')->attr('class'));
+    }
+
     #[TestDox('RG-151 — Trois lignes dont une « N/A » : « 1 / 2 » (CA : Une ligne non applicable)')]
     public function testRG151UneLigneNonApplicable(): void
     {
