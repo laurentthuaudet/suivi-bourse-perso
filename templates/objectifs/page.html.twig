@@ -47,6 +47,8 @@
 
         {# Saisie directement dans le tableau, sans boîte de dialogue (RG-41, RG-144). #}
         {{ form_start(formulaire, {attr: {id: 'formulaire-objectifs', novalidate: 'novalidate'}}) }}
+            {# Jeton avant les saisies : le témoin anti-troncature, en dernier, ferme l'envoi (form_end n'affiche que ce qui reste). #}
+            {{ form_widget(formulaire._token) }}
             <div class="tableau-defilant" data-controller="objectifs">
                 <table id="objectifs">
                     <thead>
