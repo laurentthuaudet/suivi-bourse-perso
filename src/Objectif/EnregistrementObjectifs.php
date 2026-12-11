@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Objectif;
 
+use App\Entity\Ligne;
 use App\Entity\ObjectifCours;
 use App\Portefeuille\EcritureOperations;
 use App\Repository\LigneRepository;
@@ -32,10 +33,12 @@ final readonly class EnregistrementObjectifs
     {
         $this->ecriture->executer(function () use ($saisies): void {
             $existants = $this->objectifs->parLigne();
+            // Lecture en base, pas `find()` : une ligne supprimée entre-temps reste dans l'entity manager (RG-146).
+            $presentes = $this->presentes(array_keys(array_diff_key($saisies, $existants)));
             foreach ($saisies as $idLigne => $saisie) {
                 $objectif = $existants[$idLigne] ?? null;
                 if (null === $objectif) {
-                    $ligne = $this->lignes->find($idLigne);
+                    $ligne = $presentes[$idLigne] ?? null;
                     if (null === $ligne) {
                         continue;
                     }
@@ -52,5 +55,23 @@ final readonly class EnregistrementObjectifs
                 }
             }
         });
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return array<int, Ligne> lignes encore en base, par identifiant
+     */
+    private function presentes(array $ids): array
+    {
+        $presentes = [];
+        foreach ($this->lignes->parIds($ids) as $ligne) {
+            $id = $ligne->getId();
+            if (null !== $id) {
+                $presentes[$id] = $ligne;
+            }
+        }
+
+        return $presentes;
     }
 }
