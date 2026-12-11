@@ -12,8 +12,8 @@ use BcMath\Number;
 /**
  * Historique du CW8, piloté par le test ; sans cours défini, ou en mode « indisponible », la source ne répond pas (RG-107).
  *
- * Il rend tous les cours définis, quelle que soit la période demandée, et enregistre les périodes demandées. Un scénario donne, à la place,
- * une réponse par demande, dans l'ordre où l'actualisation les lance : rechargement complet ou cours du présent, remontée vers le passé,
+ * Il ne rend que les cours définis dans la période demandée (du jour de début inclus au jour de fin exclu, jusqu'au jour même sans fin),
+ * comme la source, et enregistre les périodes demandées. Un scénario donne, à la place, une réponse par demande, telle quelle, dans l'ordre où l'actualisation les lance : rechargement complet ou cours du présent, remontée vers le passé,
  * puis rechargement déclenché par une rupture (RG-160). L'état est statique pour survivre aux redémarrages du noyau entre deux requêtes ;
  * il est remis à zéro par chaque test.
  */
@@ -80,8 +80,21 @@ final class HistoriqueCw8EnMemoire implements FournisseurHistoriqueCw8
         self::$demandes[] = [$du->format('Y-m-d'), $au?->format('Y-m-d')];
         $reponse = \array_key_exists($rang, self::$scenario)
             ? self::$scenario[$rang]
-            : (self::$indisponible || [] === self::$cours ? null : self::$cours);
+            : (self::$indisponible || [] === self::$cours ? null : self::de($du, $au));
 
         return new HistoriqueCw8Attendu(static fn (): ?array => $reponse);
+    }
+
+    /**
+     * Cours définis dans la période : du jour de début (inclus) au jour de fin (exclu), sans limite de fin si `$au` est nul.
+     *
+     * @return array<string, Number>
+     */
+    private static function de(\DateTimeImmutable $du, ?\DateTimeImmutable $au): array
+    {
+        $debut = $du->format('Y-m-d');
+        $fin = $au?->format('Y-m-d');
+
+        return array_filter(self::$cours, static fn (string $jour): bool => $jour >= $debut && (null === $fin || $jour < $fin), \ARRAY_FILTER_USE_KEY);
     }
 }

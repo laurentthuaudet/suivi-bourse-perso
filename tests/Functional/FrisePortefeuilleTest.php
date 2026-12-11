@@ -10,7 +10,9 @@ use App\Entity\Ligne;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
 use App\Tests\Double\HistoriqueCw8EnMemoire;
+use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\Fabrique as F;
+use App\Tests\Support\JeuDEssai as Jeu;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bridge\Doctrine\DataCollector\DoctrineDataCollector;
@@ -109,6 +111,24 @@ final class FrisePortefeuilleTest extends TestFonctionnel
 
         $this->supprimerImport($this->dernierImport());
         self::assertCount(0, $this->client->request('GET', '/')->filter('#frise-portefeuille'));
+    }
+
+    #[TestDox('RG-196 — Import d\'un fichier par la route d\'import : la liste affichée en redirection a une frise recalculée, avec le dividende importé (cas limite « import », C3)')]
+    public function testRG196MiseAJourApresImport(): void
+    {
+        $this->sanofiEtLvmh();
+        $avant = $this->client->request('GET', '/');
+        self::assertNotContains('15/06/2023', array_column(self::tableau(self::donnees($avant)['operations']), 'd'));
+        $dividende = Classeur::titre('15/06/2023', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'Dividende en espèces', 50.5);
+
+        $apres = $this->importer(Classeur::titres([$dividende]));
+
+        self::assertSame(['1 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], $apres->filter('#messages .message')->each(static fn (Crawler $m): string => $m->text()));
+        $donnees = self::donnees($apres);
+        self::assertContains('15/06/2023', array_column(self::tableau($donnees['operations']), 'd'), 'Le dividende importé est sur la frise.');
+        self::assertNotSame(self::donnees($avant)['operations'], $donnees['operations']);
+        self::assertSame(self::jour('2021-01-05'), $donnees['debut']);
+        self::assertSame(self::jour('2026-12-10'), $donnees['fin']);
     }
 
     #[TestDox('RG-205 — Division sans ratio : ligne écartée et nommée ; ratio enregistré : plus de message, ligne prise en compte')]

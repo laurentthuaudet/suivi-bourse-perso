@@ -7,6 +7,7 @@ namespace App\Tests\Navigateur;
 use App\Entity\Import;
 use App\Enum\TypeImport;
 use App\Tests\Support\Fabrique as F;
+use Facebook\WebDriver\Interactions\WebDriverActions;
 use Facebook\WebDriver\WebDriverBy;
 use Facebook\WebDriver\WebDriverKeys;
 use Facebook\WebDriver\WebDriverSelect;
@@ -37,6 +38,7 @@ final class MenuLateralTest extends NavigateurTestCase
     protected function tearDown(): void
     {
         $this->cdp('Emulation.setScriptExecutionDisabled', ['value' => false]);
+        $this->cdp('Emulation.setTouchEmulationEnabled', ['enabled' => false]);
         $this->cdp('Emulation.clearDeviceMetricsOverride', []);
         $this->cdp('Emulation.setEmulatedMedia', ['features' => []]);
         parent::tearDown();
@@ -202,6 +204,78 @@ final class MenuLateralTest extends NavigateurTestCase
         $this->echap();
         $this->attendre(fn (): bool => true === $this->script('return document.querySelector("dialog.panneau[open]") === null'), 'Le panneau ne se ferme pas.');
         self::assertTrue($this->menuOuvert(), 'Le menu reste ouvert.');
+    }
+
+    #[TestDox('RG-161 — Panneau d\'un import ouvert puis fermé : le menu est dans l\'état où il était, ouvert ou fermé (C3)')]
+    #[DataProvider('etatsRetenus')]
+    public function testRG161MenuApresLePanneauDUnImport(string $etat): void
+    {
+        $this->script('localStorage.setItem("menu", "'.$etat.'")');
+        $this->enregistrerImport('menu.xlsx');
+        $this->navigateur->request('GET', '/imports');
+        $this->attendrePage();
+        $this->attendre(fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null && document.querySelector("#imports tbody.cliquable") !== null'), 'Le panneau n\'est pas prêt.');
+        self::assertSame('ouvert' === $etat, $this->menuOuvert());
+
+        $this->cliquer('tr.import td.export');
+        $this->attendre(fn (): bool => true === $this->script('return document.querySelector("dialog.panneau[open]") !== null'), 'Le panneau de l\'import ne s\'est pas ouvert.');
+        self::assertSame('ouvert' === $etat, $this->menuOuvert(), 'Panneau ouvert : le menu garde son état.');
+
+        $this->cliquer('#fermer-panneau');
+        $this->attendre(fn (): bool => true === $this->script('return document.querySelector("dialog.panneau[open]") === null'), 'Le panneau ne se ferme pas.');
+        $this->attendreMenuStable();
+
+        self::assertSame('ouvert' === $etat, $this->menuOuvert(), 'Panneau fermé : le menu est dans l\'état où il était.');
+        self::assertSame('ouvert' === $etat, !$this->menuEstHorsDeLaFenetre());
+        self::assertSame($etat, $this->script('return localStorage.getItem("menu")'), 'L\'état retenu n\'a pas changé.');
+    }
+
+    #[TestDox('RG-161 / RG-68 — Icône du bouton du menu (repos et survol) et contour de sélection des liens (clavier) : contraste d\'au moins 3 pour 1 avec leur fond, dans les deux thèmes (C6)')]
+    #[DataProvider('themes')]
+    public function testRG161ContrasteDeLIconeEtDuContourDeSelection(string $appareil): void
+    {
+        $this->theme($appareil);
+        $this->navigateur->request('GET', '/imports');
+        $this->attendrePage();
+        $icone = <<<'JS'
+            const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+                .reduce((somme, c, i) => somme + [0.2126, 0.7152, 0.0722][i] * c, 0);
+            const rapport = (a, b) => { const [x, y] = [luminance(a), luminance(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+            const canaux = (css) => css.match(/[\d.]+/g).map(Number);
+            const bouton = document.querySelector('.menu-bouton-menu');
+            const fond = canaux(getComputedStyle(bouton).backgroundColor);
+            if (fond.length > 3 && fond[3] < 1) { throw new Error('Fond du bouton non opaque : ' + getComputedStyle(bouton).backgroundColor); }
+            return rapport(canaux(getComputedStyle(bouton.querySelector('path')).stroke), fond.slice(0, 3));
+            JS;
+
+        self::assertGreaterThanOrEqual(3, $this->script($icone), 'Icône du bouton au repos.');
+        new WebDriverActions($this->pilote())->moveToElement($this->pilote()->findElement(WebDriverBy::cssSelector('.menu-bouton-menu')))->perform();
+        self::assertTrue((bool) $this->script('return document.querySelector(".menu-bouton-menu").matches(":hover")'), 'Le bouton est survolé.');
+        self::assertGreaterThanOrEqual(3, $this->script($icone), 'Icône du bouton survolé.');
+
+        // Sélection au clavier : Tab depuis le bouton atteint chaque lien, le contour est mesuré contre le fond du menu.
+        $this->script('document.querySelector(".menu-bouton-menu").focus()');
+        $clavier = $this->pilote()->getKeyboard();
+        $rapports = [];
+        for ($i = 0; $i < 4; ++$i) {
+            $clavier->sendKeys(WebDriverKeys::TAB);
+            $rapports[] = $this->script(<<<'JS'
+                const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+                    .reduce((somme, c, i) => somme + [0.2126, 0.7152, 0.0722][i] * c, 0);
+                const canaux = (css) => css.match(/[\d.]+/g).map(Number);
+                const lien = document.activeElement;
+                if (lien.tagName !== 'A' || !lien.closest('#menu-lateral') || !lien.matches(':focus-visible')) { return 'pas un lien du menu sélectionné au clavier : ' + lien.tagName + '#' + lien.id; }
+                const style = getComputedStyle(lien);
+                if (style.outlineStyle === 'none' || parseFloat(style.outlineWidth) < 2) { return 'contour absent : ' + style.outline; }
+                const [x, y] = [luminance(canaux(style.outlineColor)), luminance(canaux(getComputedStyle(document.querySelector('#menu-lateral')).backgroundColor))];
+                return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+                JS);
+        }
+
+        foreach ($rapports as $rang => $rapport) {
+            self::assertIsNumeric($rapport, 'Lien '.$rang.' : '.(\is_string($rapport) ? $rapport : ''));
+            self::assertGreaterThanOrEqual(3, $rapport, 'Contour de sélection du lien '.$rang);
+        }
     }
 
     #[TestDox('RG-161 — Scripts désactivés : bouton absent, menu affiché ouvert (à côté de la page sur fenêtre large, en tête de page sur fenêtre étroite), liens utilisables, champ « Thème » masqué')]
@@ -484,6 +558,60 @@ final class MenuLateralTest extends NavigateurTestCase
 
         $this->fermerLeMenu();
         self::assertSame(60, $this->defilement(), 'Position conservée à la fermeture.');
+    }
+
+    #[TestDox('RG-163 — Menu ouvert : la page derrière ne défile pas au doigt (événements tactiles), sur le voile comme sur le menu ; sans menu, le même geste la fait défiler (C4)')]
+    public function testRG163PageDerriereNeDefilePasAuDoigt(): void
+    {
+        $this->portefeuille();
+        $this->redimensionner(360, 300);
+        $this->cdp('Emulation.setTouchEmulationEnabled', ['enabled' => true, 'maxTouchPoints' => 1]);
+        $this->ouvrirLaListe();
+        $this->script('window.scrollTo(0, 60)');
+        $this->attendre(fn (): bool => 60 === $this->defilement(), 'La page n\'est pas défilée.');
+
+        // Témoin : menu fermé, le geste (doigt qui monte, page qui descend) fait défiler la page.
+        $this->glisserAuDoigt(320, 250, -100);
+        $this->attendre(fn (): bool => $this->defilement() > 60, 'Le témoin : le geste tactile ne fait pas défiler la page menu fermé.');
+        $this->attendreFinDuDefilement(); // L'élan du geste (fling) se poursuit un moment après le relâchement.
+        $this->script('window.scrollTo(0, 60)');
+        $this->attendre(fn (): bool => 60 === $this->defilement(), 'La page n\'est pas revenue à sa position.');
+
+        $this->ouvrirLeMenu();
+        foreach ([[320, -100], [320, 100], [100, -100], [100, 100]] as [$x, $distance]) {
+            $this->glisserAuDoigt($x, 150, $distance);
+            self::assertSame(60, $this->defilement(), \sprintf('Menu ouvert, geste en x=%d de %d pixels : la page ne défile pas.', $x, $distance));
+        }
+
+        $this->fermerLeMenu();
+        self::assertSame(60, $this->defilement(), 'Position conservée à la fermeture.');
+    }
+
+    #[TestDox('RG-163 / RG-164 — Retour depuis le cache du navigateur (événement « pageshow » persisté, simulé : bfcache non reproductible de façon fiable avec le pilote) : fenêtre étroite, menu fermé et page utilisable ; fenêtre large, état retenu ; événement non persisté sans effet (C7)')]
+    public function testRG164RetourDepuisLeCacheDuNavigateur(): void
+    {
+        $this->redimensionner(360, 800);
+        $this->navigateur->request('GET', '/imports');
+        $this->attendrePage();
+        $this->ouvrirLeMenu();
+        $evenement = static fn (bool $persiste): string => 'window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted: '.($persiste ? 'true' : 'false').'}))';
+
+        $this->script($evenement(false));
+        self::assertTrue($this->menuOuvert(), 'Un affichage ordinaire (non restauré du cache) ne change rien.');
+
+        // Page restaurée du cache avec le menu ouvert : fermé, sans animation, rien d'inerte.
+        $this->script($evenement(true));
+        $this->attendre(fn (): bool => $this->menuFerme() && $this->menuEstHorsDeLaFenetre(), 'Fenêtre étroite : la page restaurée s\'affiche menu fermé.');
+        self::assertFalse((bool) $this->script('return [...document.body.children].some((e) => e.inert)'), 'Rien n\'est resté inerte.');
+        self::assertSame('false', $this->script('return document.querySelector(".menu-bouton-page").getAttribute("aria-expanded")'));
+
+        // Fenêtre large : l'état retenu par un autre onglet pendant que la page était en cache est appliqué.
+        $this->redimensionner(1280, 800);
+        $this->attendre(fn (): bool => $this->menuOuvert(), 'Fenêtre large : ouvert par défaut.');
+        $this->script('localStorage.setItem("menu", "ferme")');
+        self::assertTrue($this->menuOuvert(), 'Pas de changement avant l\'événement.');
+        $this->script($evenement(true));
+        $this->attendre(fn (): bool => $this->menuFerme(), 'Fenêtre large : la page restaurée applique l\'état retenu (fermé).');
     }
 
     #[TestDox('RG-163 — Menu ouvert : la touche Tab reste dans le menu et son bouton')]
@@ -904,6 +1032,11 @@ final class MenuLateralTest extends NavigateurTestCase
         return $position;
     }
 
+    private function menuFerme(): bool
+    {
+        return 'ferme' === $this->script('return document.documentElement.dataset.menu ?? null');
+    }
+
     private function menuEstHorsDeLaFenetre(): bool
     {
         return true === $this->script('return document.querySelector("#menu-lateral").getBoundingClientRect().right <= 0');
@@ -931,6 +1064,37 @@ final class MenuLateralTest extends NavigateurTestCase
             const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
             return e === null || !b.contains(e);
             JS, json_encode($bouton, \JSON_THROW_ON_ERROR)));
+    }
+
+    /**
+     * Attend que la position de la page ne bouge plus (une demi-seconde d'immobilité).
+     */
+    private function attendreFinDuDefilement(): void
+    {
+        $derniere = null;
+        $immobile = 0;
+        $this->attendre(function () use (&$derniere, &$immobile): bool {
+            $position = $this->defilement();
+            $immobile = $position === $derniere ? $immobile + 1 : 0;
+            $derniere = $position;
+
+            return $immobile >= 10;
+        }, 'La page défile encore.');
+    }
+
+    /**
+     * Glissement d'un doigt (événements tactiles) : distance négative = le doigt monte, la page descend.
+     */
+    private function glisserAuDoigt(int $x, int $y, int $distance): void
+    {
+        // Le doigt se pose, glisse par petits pas (verticalement, de $distance pixels vers le haut si négatif) puis se relève.
+        $point = static fn (int $position): array => [['x' => $x, 'y' => $position, 'id' => 1]];
+        $this->cdp('Input.dispatchTouchEvent', ['type' => 'touchStart', 'touchPoints' => $point($y)]);
+        $pas = 10;
+        for ($i = 1; $i <= $pas; ++$i) {
+            $this->cdp('Input.dispatchTouchEvent', ['type' => 'touchMove', 'touchPoints' => $point($y + (int) round($distance * $i / $pas))]);
+        }
+        $this->cdp('Input.dispatchTouchEvent', ['type' => 'touchEnd', 'touchPoints' => []]);
     }
 
     private function cliquerAuPoint(int $x, int $y): void

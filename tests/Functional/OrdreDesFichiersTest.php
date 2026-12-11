@@ -231,23 +231,44 @@ final class OrdreDesFichiersTest extends TestFonctionnel
 
     // RG-04, RG-05, RG-36, RG-39, RG-40 — équivalence avec des imports successifs
 
+    /**
+     * Le dernier fichier traité fixe seul le nom et le symbole finaux de la ligne : comparer le seul état final masquerait RG-39 et RG-40.
+     * Chaque préfixe de la liste (dans l'ordre de traitement) est donc envoyé en une fois, puis comparé aux mêmes fichiers importés un à un.
+     *
+     * @return iterable<string, array{int, array{string, string}}>
+     */
+    public static function prefixes(): iterable
+    {
+        yield '1 fichier : RG-36 et RG-39 (opération la plus récente sans symbole)' => [1, ['Sanofi début', 'S20:xpar']];
+        yield '2 fichiers : RG-40 (opération plus récente, avec symbole)' => [2, ['Sanofi', 'SAN:xpar']];
+        yield '3 fichiers : RG-40 (même date, dividendes)' => [3, ['Sanofi', 'SAN:xpar']];
+        yield '4 fichiers : RG-40 (opération plus ancienne ou de même nom ignorée)' => [4, ['Sanofi', 'SAN:xpar']];
+        yield '5 fichiers : RG-40 (opération plus récente, nom et symbole)' => [5, ['Sanofi renommé', 'SANR:xpar']];
+    }
+
+    /**
+     * @param array{string, string} $nomEtSymbole
+     */
+    #[DataProvider('prefixes')]
     #[TestDox('RG-04, RG-05, RG-36, RG-39, RG-40 — Envoi groupé et imports successifs dans le même ordre : mêmes opérations, lignes et nombres')]
-    public function testEquivalenceAvecDesImportsSuccessifs(): void
+    public function testEquivalenceAvecDesImportsSuccessifs(int $nombre, array $nomEtSymbole): void
     {
         $dividende = Classeur::titre('10/05/2022', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'Dividende en espèces', 100.8);
-        // Dans l'ordre de traitement (RG-54) : dates les plus récentes 2022, 2024, 2026, 2027.
+        // Dans l'ordre de traitement (RG-54) : dates les plus récentes 2021, 2022, 2024, 2026, 2027.
         $fichiers = [
+            '0-debut.xlsx' => Classeur::operations([self::achatNomme('S3', '01/06/2021', 'Sanofi début', ''), self::achatNomme('S4', '01/06/2020', 'Sanofi 2020', 'S20:xpar')]),
             '3-titres-bis.xlsx' => Classeur::titres([$dividende, $dividende]),
             '2-titres.xlsx' => Classeur::titres([...Jeu::titres(), $dividende]),
             '1-operations.xlsx' => Classeur::operations([...Jeu::operations(), self::achatNomme('S1', '01/02/2022', 'Sanofi ancien', '')]),
             '4-operations-bis.xlsx' => Classeur::operations([...\array_slice(Jeu::operations(), 4), self::achatNomme('S2', '01/02/2027', 'Sanofi renommé', 'SANR:xpar')]),
         ];
+        $fichiers = \array_slice($fichiers, 0, $nombre, true);
 
         // Une ligne dont le nom est à remplacer (RG-36) avant l'envoi : RG-36, RG-39 et RG-40 sont exercées.
         $this->ligneConservee();
         $this->envoyer($fichiers, true);
         $groupe = $this->etat();
-        self::assertSame(['Sanofi renommé', 'SANR:xpar'], $this->nomEtSymbole());
+        self::assertSame($nomEtSymbole, $this->nomEtSymbole());
         $this->vider();
         $this->ligneConservee();
         foreach ($fichiers as $nom => $chemin) {
@@ -255,6 +276,7 @@ final class OrdreDesFichiersTest extends TestFonctionnel
         }
 
         self::assertSame($groupe, $this->etat());
+        self::assertSame($nomEtSymbole, $this->nomEtSymbole());
     }
 
     // Aides

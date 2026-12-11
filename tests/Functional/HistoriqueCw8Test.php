@@ -96,11 +96,14 @@ final class HistoriqueCw8Test extends TestFonctionnel
         $ligne = F::ligne('Sanofi', self::SANOFI);
         $this->enregistrer($ligne, [F::achat($ligne, '2021-01-05', '30', '-2400', self::nouvelImport()), F::vente($ligne, '2024-03-01', '30', '2696.50', self::nouvelImport())]);
 
+        // La source ne rend que les cours de la période demandée : celui-ci est le seul dedans, celui de 2000 est hors période.
+        HistoriqueCw8EnMemoire::definir('2021-01-05', '100');
+
         $crawler = $this->actualiserLesCours();
 
         self::assertSame(['Cours actualisés : 0 sur 0.'], self::messages($crawler));
         self::assertSame([['2020-12-22', null]], HistoriqueCw8EnMemoire::demandes());
-        self::assertSame(['2000-01-03' => '100.0000'], $this->coursCw8Conserves());
+        self::assertSame(['2021-01-05' => '100.0000'], $this->coursCw8Conserves());
     }
 
     #[TestDox('RG-106 — Aucune opération importée, cours du CW8 déjà conservés : rien n\'est récupéré, les cours conservés restent, aucun message')]
@@ -531,6 +534,7 @@ final class HistoriqueCw8Test extends TestFonctionnel
     public function testRG159PremiereActualisationDate(): void
     {
         $this->detenue('2020-02-01');
+        HistoriqueCw8EnMemoire::definir('2020-01-31', '100');
         self::assertNull($this->dateRechargement());
 
         $this->actualiserLesCours();
