@@ -651,8 +651,17 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->attendreLignes([self::SANOFI, self::LVMH, self::AIR_LIQUIDE]);
         $this->script('window.__clics = 0; document.addEventListener("click", () => { window.__clics++; }, true);');
 
-        $retablir = 'document.getElementById("retablir-ordre").dispatchEvent(new %s("%s", {key: " ", bubbles: true, cancelable: true}));';
-        $this->script(\sprintf($retablir, 'KeyboardEvent', 'keydown').\sprintf($retablir, 'FocusEvent', 'blur').\sprintf($retablir, 'KeyboardEvent', 'keyup'));
+        // Vraies touches : Espace enfoncé sur « Rétablir », Tab (le focus part), retour par Maj+Tab, puis Espace relâché.
+        $this->script('document.getElementById("retablir-ordre").focus();');
+        $clavier = $this->pilote()->getKeyboard();
+        $clavier->pressKey(WebDriverKeys::SPACE);
+        $clavier->sendKeys(WebDriverKeys::TAB);
+        self::assertNotSame('retablir-ordre', $this->script('return document.activeElement.id'), 'Tab a fait perdre le focus à « Rétablir ».');
+        $clavier->pressKey(WebDriverKeys::SHIFT);
+        $clavier->sendKeys(WebDriverKeys::TAB);
+        $clavier->releaseKey(WebDriverKeys::SHIFT);
+        self::assertSame('retablir-ordre', $this->script('return document.activeElement.id'), 'Maj+Tab a rendu le focus à « Rétablir ».');
+        $clavier->releaseKey(WebDriverKeys::SPACE);
         usleep(300_000);
 
         self::assertSame(0, $this->script('return window.__clics'), 'Le relâchement après la perte du focus n\'active rien.');
