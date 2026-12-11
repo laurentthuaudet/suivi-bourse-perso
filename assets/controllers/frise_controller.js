@@ -55,6 +55,7 @@ export default class extends Controller {
             this.#Chart = await this.#charger();
         } catch {
             this.#echec();
+            this.dispatch('prete');
 
             return;
         }
@@ -62,6 +63,8 @@ export default class extends Controller {
             return;
         }
         this.#dessiner();
+        // La frise change la hauteur de la page en apparaissant : ce qui retient une position de défilement attend ce signal.
+        this.dispatch('prete');
     }
 
     disconnect() {

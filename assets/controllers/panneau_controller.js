@@ -14,7 +14,7 @@ import * as Turbo from '@hotwired/turbo';
  *   par le panneau à jour ; la sélection clavier va sur le bouton marqué data-panneau-focus, et une panne ou une erreur interne de l'envoi
  *   affiche son message dans le panneau resté ouvert.
  *   La page est remplacée par Turbo, qui la fait défiler en haut : la position de la liste est gardée en sessionStorage à l'envoi et rétablie
- *   à l'arrivée ; le message d'action est recopié, après l'ouverture, dans une région d'annonce vide (une région insérée remplie n'est pas lue).
+ *   à l'arrivée, puis une fois la frise du portefeuille dessinée (elle allonge la page) ; le message d'action est recopié, après l'ouverture, dans une région d'annonce vide (une région insérée remplie n'est pas lue).
  * Sans <dialog> ou sans JavaScript, l'attribut data-secours laisse le panneau affiché comme une page (RG-82).
  * Le contrôleur sert les deux pages : l'adresse d'un panneau (expression régulière, un groupe pour l'identifiant) vient de la valeur
  * data-panneau-adresse-value, et le lien à refocaliser à la fermeture porte le même identifiant dans data-panneau-id.
@@ -199,6 +199,10 @@ export default class extends Controller {
         const retablir = () => window.scrollTo(0, Number(position));
         retablir();
         document.addEventListener('turbo:load', retablir, { once: true });
+        // La frise du portefeuille, cachée jusqu'à son dessin, allonge la page au-dessus de la liste : sans elle la position est ramenée en bas de la page raccourcie.
+        if (document.querySelector('#frise-portefeuille [data-frise-target="graphique"][hidden]')) {
+            document.addEventListener('frise:prete', retablir, { once: true });
+        }
     }
 
     // Le message d'action du panneau est lu par les lecteurs d'écran : copié après l'ouverture dans la région d'annonce, vide jusque-là.

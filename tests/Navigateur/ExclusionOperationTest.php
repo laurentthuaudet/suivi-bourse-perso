@@ -76,6 +76,8 @@ final class ExclusionOperationTest extends NavigateurTestCase
             fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null'),
             'Le panneau n\'est pas prêt.',
         );
+        // La frise du portefeuille, au-dessus de la liste, est dessinée à la demande : sa hauteur doit être acquise avant de mesurer la position.
+        $this->attendreFrisePortefeuille();
         $this->script('document.querySelector("tr.ligne[data-isin=\\"'.self::SANOFI.'\\"]").scrollIntoView({block: "center"})');
         $position = $this->script('return Math.round(window.scrollY)');
         self::assertGreaterThan(0, $position, 'La page défile : la position est vérifiable.');
