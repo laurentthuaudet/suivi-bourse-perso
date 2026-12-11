@@ -35,8 +35,12 @@ export default class extends Controller {
     #minuteur = null;
     #annonce = null;
     #texteAnnonce = '';
+    // Cible de l'Espace enfoncé : seul le relâchement sur la même cible active (un bouton natif ne s'active pas si l'on a pressé ailleurs).
+    #espaceEnfonce = null;
 
     connect() {
+        // Sans JavaScript, Espace n'active pas ces liens : ils ne sont annoncés comme des boutons que lorsque le contrôleur les active.
+        [this.effacerTarget, this.retablirTarget].forEach((lien) => lien.setAttribute('role', 'button'));
         this.corpsTarget.classList.add('cliquable');
         const trie = this.enteteTargets.find((bouton) => bouton.closest('th').hasAttribute('aria-sort'));
         if (trie) {
@@ -105,9 +109,21 @@ export default class extends Controller {
             return;
         }
         event.preventDefault();
-        if (event.type === 'keyup') {
-            event.currentTarget.click();
+        if (event.type === 'keydown') {
+            this.#espaceEnfonce = event.currentTarget;
+
+            return;
         }
+        const pressee = this.#espaceEnfonce;
+        this.#espaceEnfonce = null;
+        if (pressee === event.currentTarget) {
+            pressee.click();
+        }
+    }
+
+    // Le focus quitte le lien pendant l'appui (Tab) : l'Espace enfoncé est oublié, un relâchement ultérieur n'active rien.
+    oublierEspace() {
+        this.#espaceEnfonce = null;
     }
 
     // RG-113 : un clic n'importe où sur la ligne a l'effet d'un clic sur le nom ; le nom lui-même, les autres liens et boutons agissent seuls,
@@ -119,7 +135,8 @@ export default class extends Controller {
         }
         if (sansModificateur(event)) {
             lien.click();
-        } else if (event.button === 0) {
+        } else if (event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+            // Alt + clic : sur le nom, le navigateur télécharge le lien ; sur la ligne, rien ne s'ouvre.
             window.open(lien.href, '_blank', 'noopener');
         }
     }

@@ -25,6 +25,8 @@ final class ClicSurLaLigneTest extends NavigateurTestCase
     private const string SANOFI = 'FR0000120578';
     private const int CTRL = 2;
     private const int META = 4;
+    private const int ALT = 1;
+    private const int MAJ = 8;
 
     protected function tearDown(): void
     {
@@ -140,11 +142,12 @@ final class ClicSurLaLigneTest extends NavigateurTestCase
     {
         yield 'RG-113 — Ctrl + clic' => ['left', self::CTRL];
         yield 'RG-113 — Cmd + clic' => ['left', self::META];
+        yield 'RG-113 — Maj + clic' => ['left', self::MAJ];
         yield 'RG-113 — clic du milieu' => ['middle', 0];
     }
 
     #[DataProvider('clicsHorsDuNom')]
-    #[TestDox('RG-113 — Ctrl + clic, Cmd + clic ou clic du milieu ailleurs que sur le nom : l\'adresse du panneau s\'ouvre dans un nouvel onglet, la liste reste telle quelle')]
+    #[TestDox('RG-113 — Ctrl + clic, Cmd + clic, Maj + clic ou clic du milieu ailleurs que sur le nom : l\'adresse du panneau s\'ouvre dans un nouvel onglet, la liste reste telle quelle')]
     public function testRG113NouvelOnglet(string $bouton, int $modificateurs): void
     {
         $ids = $this->portefeuille();
@@ -158,6 +161,21 @@ final class ClicSurLaLigneTest extends NavigateurTestCase
         self::assertIsString($origine);
         self::assertSame([$origine.'/ligne/'.$ids[self::LVMH].'?tri=gain.desc'], $this->script('return window.__ouvertures'));
         usleep(300_000);
+        self::assertFalse($this->panneauOuvert());
+        self::assertSame('/?tri=gain.desc', $this->adresse());
+    }
+
+    #[TestDox('RG-113 (C4) — Alt + clic ailleurs que sur le nom : aucun nouvel onglet, aucun panneau (sur le nom, le navigateur télécharge le lien)')]
+    public function testRG113AltClicNeFaitRien(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaListe('/?tri=gain.desc');
+        $this->script('window.__ouvertures = []; window.open = (...arguments_) => { window.__ouvertures.push(arguments_[0]); return null; };');
+
+        $this->clic('tr.ligne[data-isin="'.self::LVMH.'"] td.gain', 'centre', 'left', self::ALT);
+
+        usleep(500_000);
+        self::assertSame([], $this->script('return window.__ouvertures'));
         self::assertFalse($this->panneauOuvert());
         self::assertSame('/?tri=gain.desc', $this->adresse());
     }

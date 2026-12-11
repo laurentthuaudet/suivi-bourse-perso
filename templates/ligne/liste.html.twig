@@ -92,12 +92,12 @@
                 <div class="recherche-champ">
                     <input id="recherche-texte" type="text" name="q" value="{{ etat.recherche }}" maxlength="100" placeholder="Nom ou code ISIN" autocomplete="off" spellcheck="false" enterkeyhint="search"
                         data-liste-target="champ" data-action="input->liste#saisie keydown->liste#touche">
-                    <a id="effacer-recherche" class="bouton" role="button" href="{{ path('ligne_liste', etat.sansRecherche.parametres) }}"
-                        data-liste-target="effacer" data-action="click->liste#effacer keydown->liste#espace keyup->liste#espace"{% if '' == etat.recherche %} hidden{% endif %}>Effacer la recherche</a>
+                    <a id="effacer-recherche" class="bouton" href="{{ path('ligne_liste', etat.sansRecherche.parametres) }}"
+                        data-liste-target="effacer" data-action="click->liste#effacer keydown->liste#espace keyup->liste#espace blur->liste#oublierEspace"{% if '' == etat.recherche %} hidden{% endif %}>Effacer la recherche</a>
                 </div>
                 <div class="recherche-etat" data-liste-target="etat"{% if not compte and not etat.estTrie %} hidden{% endif %}>
                     <p id="compte-lignes" class="compte" data-liste-target="compte"{% if not compte %} hidden{% endif %}>{{ compte }}</p>
-                    <a id="retablir-ordre" class="bouton" role="button" href="{{ path('ligne_liste', etat.sansTri.parametres) }}" data-liste-target="retablir" data-action="click->liste#retablir keydown->liste#espace keyup->liste#espace"{% if not etat.estTrie %} hidden{% endif %}>Rétablir l'ordre par défaut</a>
+                    <a id="retablir-ordre" class="bouton" href="{{ path('ligne_liste', etat.sansTri.parametres) }}" data-liste-target="retablir" data-action="click->liste#retablir keydown->liste#espace keyup->liste#espace blur->liste#oublierEspace"{% if not etat.estTrie %} hidden{% endif %}>Rétablir l'ordre par défaut</a>
                 </div>
                 <p id="annonce-liste" class="sr-only" role="status" data-liste-target="annonce"></p>
             </form>
