@@ -211,6 +211,19 @@ final class HistoriqueCw8Test extends TestFonctionnel
         self::assertSame(['2020-01-31' => '100.0000', '2025-06-02' => '120.0000', '2026-12-02' => '150.0000'], $this->coursCw8Conserves());
     }
 
+    #[TestDox('RG-107 — Réponse du présent ne contenant que des jours antérieurs au dernier jour conservé : cours conservés inchangés et message de RG-107 (les cours n\'ont pas été obtenus jusqu\'au jour même)')]
+    public function testRG107ReponseDuPresentSeulementAnterieure(): void
+    {
+        $this->detenue('2020-02-01');
+        $this->etat(['2020-01-31' => '100', '2025-06-02' => '120', '2026-12-02' => '150']);
+        HistoriqueCw8EnMemoire::scenario([['2026-11-20' => '140']]);
+
+        $crawler = $this->actualiserLesCours();
+
+        self::assertSame([self::MESSAGE_LIGNES, self::AVERTISSEMENT_DERNIER_COURS], self::messages($crawler));
+        self::assertSame(['2020-01-31' => '100.0000', '2025-06-02' => '120.0000', '2026-12-02' => '150.0000'], $this->coursCw8Conserves());
+    }
+
     #[TestDox('RG-106 — Cours déjà conservé pour un jour et de nouveau obtenu : remplacé par le nouveau, sans doublon')]
     public function testRG106CoursRemplace(): void
     {
