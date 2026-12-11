@@ -50,9 +50,22 @@ final class HistoriqueCw8EnMemoireTest extends TestCase
      */
     public static function periodes(): iterable
     {
-        yield 'sans fin : tout à partir du début, jusqu\'au jour même (le lendemain exclu)' => ['2020-01-03', null, ['2020-01-03', '2020-02-03', '2026-12-07', '2026-12-08']];
+        yield 'sans fin : tout à partir du début, jusqu\'à « maintenant » + 1 jour (un cours date de minuit à Paris)' => ['2020-01-03', null, ['2020-01-03', '2020-02-03', '2026-12-07', '2026-12-08', '2026-12-09']];
         yield 'le jour de début est inclus' => ['2020-02-03', '2026-12-08', ['2020-02-03', '2026-12-07']];
         yield 'le jour de fin est exclu' => ['2020-01-01', '2020-02-03', ['2020-01-02', '2020-01-03']];
-        yield 'période sans cours : tableau vide' => ['2021-01-01', '2021-02-01', []];
+        yield 'période sans cours : aucune réponse, comme la source' => ['2021-01-01', '2021-02-01', null];
+    }
+
+    #[TestDox('RG-106 — Doublure : à 23:30 UTC (déjà le lendemain à Paris), les cours des jours UTC et Paris restent dans la période sans fin, comme à la source')]
+    public function testRG106CoursDuJourUtcApresMinuitAParis(): void
+    {
+        Clock::set(new MockClock('2026-12-08 23:30:00', 'UTC'));
+        HistoriqueCw8EnMemoire::reinitialiser();
+        HistoriqueCw8EnMemoire::definir('2026-12-08', '100');
+        HistoriqueCw8EnMemoire::definir('2026-12-09', '101');
+
+        $reponse = new HistoriqueCw8EnMemoire()->demander(new \DateTimeImmutable('2026-12-08'))->cours();
+
+        self::assertSame(['2026-12-08', '2026-12-09'], null === $reponse ? null : array_keys($reponse));
     }
 }

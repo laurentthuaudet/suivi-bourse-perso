@@ -11,7 +11,7 @@ use BcMath\Number;
 use Symfony\Component\Clock\Clock;
 
 /**
- * Historique du CW8, piloté par le test ; sans cours défini, ou en mode « indisponible », la source ne répond pas (RG-107).
+ * Historique du CW8, piloté par le test ; sans cours défini dans la période, ou en mode « indisponible », la source ne répond pas (RG-107).
  *
  * Il ne rend que les cours définis dans la période demandée (du jour de début inclus au jour de fin exclu, jusqu'au jour même, d'après l'horloge, sans fin),
  * comme la source, et enregistre les périodes demandées. Un scénario donne, à la place, une réponse par demande, telle quelle, dans l'ordre où l'actualisation les lance : rechargement complet ou cours du présent, remontée vers le passé,
@@ -81,22 +81,31 @@ final class HistoriqueCw8EnMemoire implements FournisseurHistoriqueCw8
         self::$demandes[] = [$du->format('Y-m-d'), $au?->format('Y-m-d')];
         $reponse = \array_key_exists($rang, self::$scenario)
             ? self::$scenario[$rang]
-            : (self::$indisponible || [] === self::$cours ? null : self::de($du, $au));
+            : (self::$indisponible ? null : self::de($du, $au));
 
         return new HistoriqueCw8Attendu(static fn (): ?array => $reponse);
     }
 
     /**
-     * Cours définis dans la période : du jour de début (inclus) au jour de fin (exclu) ; sans fin demandée, jusqu'au jour même de l'horloge
-     * (comme la source, dont la fin est le lendemain de « maintenant »).
+     * Cours définis dans la période : du jour de début (inclus) au jour de fin (exclu) ; sans fin demandée, jusqu'à l'instant « maintenant » + 1 jour
+     * (comme la source, qui date un cours à minuit de Paris).
      *
-     * @return array<string, Number>
+     * @return array<string, Number>|null `null` quand aucun cours n'est défini dans la période, comme la source
      */
-    private static function de(\DateTimeImmutable $du, ?\DateTimeImmutable $au): array
+    private static function de(\DateTimeImmutable $du, ?\DateTimeImmutable $au): ?array
     {
-        $debut = $du->format('Y-m-d');
-        $fin = ($au ?? Clock::get()->now()->modify('+1 day'))->format('Y-m-d');
+        // Comme la source : les bornes sont des instants (minuit de Paris du jour de début et de fin, ou « maintenant » + 1 jour sans fin),
+        // et un cours du jour est daté de minuit à Paris.
+        $paris = new \DateTimeZone('Europe/Paris');
+        $debut = new \DateTimeImmutable($du->format('Y-m-d'), $paris);
+        $fin = null === $au ? Clock::get()->now()->modify('+1 day') : new \DateTimeImmutable($au->format('Y-m-d'), $paris);
 
-        return array_filter(self::$cours, static fn (string $jour): bool => $jour >= $debut && $jour < $fin, \ARRAY_FILTER_USE_KEY);
+        $cours = array_filter(self::$cours, static function (string $jour) use ($paris, $debut, $fin): bool {
+            $instant = new \DateTimeImmutable($jour, $paris);
+
+            return $instant >= $debut && $instant < $fin;
+        }, \ARRAY_FILTER_USE_KEY);
+
+        return [] === $cours ? null : $cours;
     }
 }

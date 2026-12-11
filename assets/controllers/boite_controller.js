@@ -132,7 +132,7 @@ export default class extends Controller {
             // Réponse coupée à l'ouverture (RG-43) : Turbo n'émet pas d'erreur, la page de secours prend le relais.
             // Ce catch pourrait réagir à une requête annulée par Turbo (autre bouton d'ouverture cliqué pendant la réception). Cela ne se produit
             // pas avec Turbo 8.0.23 : FormSubmission.stop() n'annule que si l'état n'est ni « stopping » ni « stopped », or requestFinished passe
-            // l'état à « stopped » dans le finally de perform(), juste après turbo:before-fetch-response, sans attendre receive() ; une requête
+            // l'état à « stopped » dans le finally de perform(), juste après turbo:before-fetch-response, sans attendre la lecture du corps ; une requête
             // annulée l'est donc toujours avant la pose du catch. À revérifier à chaque mise à jour de Turbo.
             const formulaire = event.target;
             reponse.responseHTML.catch(() => window.location.assign(formulaire.action));

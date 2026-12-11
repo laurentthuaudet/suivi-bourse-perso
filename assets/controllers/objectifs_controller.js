@@ -8,7 +8,8 @@ import { Controller } from '@hotwired/stimulus';
  * et effacerait des objectifs que « N/A » doit conserver. L'écart, la fourchette et les chiffres clés ne changent qu'à l'enregistrement (RG-146).
  */
 export default class extends Controller {
-    static targets = ['ligne', 'champ'];
+    // La ligne (`data-objectifs-target="ligne"`) se retrouve par closest() depuis la case cochée : elle n'est donc pas déclarée comme cible.
+    static targets = ['champ'];
 
     // Marque le cadre une fois connecté : les tests attendent ce signal avant de cocher (le code du contrôleur est chargé à la demande).
     connect() {

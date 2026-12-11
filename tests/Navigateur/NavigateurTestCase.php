@@ -583,7 +583,7 @@ abstract class NavigateurTestCase extends PantherTestCase
     protected function cliquerAction(string $selecteur): void
     {
         $this->reseau->acquitter();
-        // Un envoi n'est refait que si le serveur n'a rien reçu (délai de connexion dépassé), jamais après une connexion réinitialisée ou fermée.
+        // Un envoi n'est refait que si le serveur n'a rien reçu sur l'envoi lui-même (délai de connexion dépassé sur la requête d'envoi), jamais après une connexion réinitialisée ou fermée.
         $this->repriseEnvoi = true;
         // Connexion perdue pendant l'envoi : le formulaire est resté tel quel (Turbo rend la main), le clic est refait.
         $this->reprise = function () use ($selecteur): void {
@@ -609,7 +609,7 @@ abstract class NavigateurTestCase extends PantherTestCase
      * parfois une connexion (net::ERR_CONNECTION_TIMED_OUT ou net::ERR_CONNECTION_RESET) alors que le serveur est disponible, ce qui fait
      * charger la page de secours à l'ouverture d'une boîte ou afficher « L'application ne répond pas » à un envoi. Le geste en cours
      * (ouverture ou action) est alors refait, au plus REPRISES fois par test ; une erreur vers un autre serveur (pannes simulées) n'est pas concernée.
-     * Une ouverture (GET) est refaite après toute connexion perdue ; un envoi (POST) seulement après net::ERR_CONNECTION_TIMED_OUT, la seule erreur
+     * Une ouverture (GET) est refaite après toute connexion perdue ; un envoi (POST) seulement après net::ERR_CONNECTION_TIMED_OUT sur l'envoi lui-même (pas sur un GET qui le suit), la seule erreur
      * qui garantit que le serveur n'a rien reçu : après un RESET, un CLOSED ou une réponse vide il a pu traiter l'envoi, et le refaire créerait un doublon.
      */
     private function reprendreSiConnexionPerdue(): void

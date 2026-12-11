@@ -21,6 +21,7 @@ use App\Tests\Support\Fabrique;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\Clock;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -36,8 +37,10 @@ abstract class TestFonctionnel extends WebTestCase
         $this->client = static::createClient();
         CoursEnMemoire::reinitialiser();
         HistoriqueCw8EnMemoire::reinitialiser();
-        // Source disponible par défaut : un test de RG-107 la rend indisponible.
+        // Source disponible par défaut, avec un cours du jour même (sans cours sur la période demandée, elle ne répond pas, comme la vraie) :
+        // un test de RG-107 la rend indisponible.
         HistoriqueCw8EnMemoire::definir('2000-01-03', '100');
+        HistoriqueCw8EnMemoire::definir(Clock::get()->now()->format('Y-m-d'), '100');
         TauxChangeEnMemoire::reinitialiser();
         HistoriqueLigneEnMemoire::reinitialiser();
         HistoriqueTauxEnMemoire::reinitialiser();

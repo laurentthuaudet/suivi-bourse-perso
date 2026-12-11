@@ -14,6 +14,7 @@ use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
 use App\Repository\TauxChangeRepository;
 use App\Tests\Double\CoursEnMemoire;
+use App\Tests\Double\HistoriqueCw8EnMemoire;
 use App\Tests\Double\HistoriqueLigneEnMemoire;
 use App\Tests\Double\HistoriqueTauxEnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
@@ -765,6 +766,8 @@ final class HistoriqueLigneTest extends TestFonctionnel
     private function horloge(string $heure): void
     {
         Clock::set(new MockClock($heure, 'UTC'));
+        // Le CW8 a un cours du jour même : sans cours sur la période demandée, la source ne répond pas (RG-107).
+        HistoriqueCw8EnMemoire::definir(substr($heure, 0, 10), '100');
     }
 
     /**

@@ -19,24 +19,24 @@ final class JournalReseauTest extends TestCase
     private const string ORIGINE = 'http://127.0.0.1:9080/';
 
     /**
-     * @return iterable<string, array{string, bool, bool, bool}>
+     * @return iterable<string, array{string, bool, bool}>
      */
     public static function echecs(): iterable
     {
-        yield 'délai dépassé' => ['net::ERR_CONNECTION_TIMED_OUT', false, true, false];
-        yield 'connexion réinitialisée' => ['net::ERR_CONNECTION_RESET', false, true, false];
-        yield 'connexion fermée' => ['net::ERR_CONNECTION_CLOSED', false, true, false];
-        yield 'connexion interrompue' => ['net::ERR_CONNECTION_ABORTED', false, true, false];
-        yield 'réponse vide' => ['net::ERR_EMPTY_RESPONSE', false, true, false];
-        yield 'requête annulée par la page' => ['net::ERR_CONNECTION_RESET', true, false, false];
-        yield 'délai annulé par la page' => ['net::ERR_CONNECTION_TIMED_OUT', true, false, false];
-        yield 'autre erreur' => ['net::ERR_FAILED', false, false, false];
-        yield 'serveur absent (panne simulée)' => ['net::ERR_CONNECTION_REFUSED', false, false, false];
+        yield 'délai dépassé' => ['net::ERR_CONNECTION_TIMED_OUT', false, true];
+        yield 'connexion réinitialisée' => ['net::ERR_CONNECTION_RESET', false, true];
+        yield 'connexion fermée' => ['net::ERR_CONNECTION_CLOSED', false, true];
+        yield 'connexion interrompue' => ['net::ERR_CONNECTION_ABORTED', false, true];
+        yield 'réponse vide' => ['net::ERR_EMPTY_RESPONSE', false, true];
+        yield 'requête annulée par la page' => ['net::ERR_CONNECTION_RESET', true, false];
+        yield 'délai annulé par la page' => ['net::ERR_CONNECTION_TIMED_OUT', true, false];
+        yield 'autre erreur' => ['net::ERR_FAILED', false, false];
+        yield 'serveur absent (panne simulée)' => ['net::ERR_CONNECTION_REFUSED', false, false];
     }
 
     #[DataProvider('echecs')]
     #[TestDox('Une connexion perdue vers l\'application est reconnue (l\'envoi, lui, relève de testEnvoiRefaisableSelonLaMethode), pas les autres échecs')]
-    public function testConnexionPerdueVersLApplication(string $erreur, bool $annulee, bool $attendu, bool $envoiRefaisable): void
+    public function testConnexionPerdueVersLApplication(string $erreur, bool $annulee, bool $attendu): void
     {
         $journal = $this->journal([
             $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => 'GET', 'url' => self::ORIGINE.'import']]),
@@ -44,7 +44,6 @@ final class JournalReseauTest extends TestCase
         ]);
 
         self::assertSame($attendu, $journal->connexionPerdue());
-        self::assertSame($envoiRefaisable, $journal->delaiDeConnexionDepasse());
     }
 
     /**
@@ -71,16 +70,20 @@ final class JournalReseauTest extends TestCase
         self::assertTrue($journal->connexionPerdue());
     }
 
-    #[TestDox('Un GET perdu après un POST traité ne fait pas refaire l\'envoi, mais une perte du POST le fait (C8)')]
-    public function testGetApresPost(): void
+    #[TestDox('Un GET perdu après la redirection d\'un POST (même requête dans CDP : requestWillBeSent avec redirectResponse) ne fait pas refaire l\'envoi (C8)')]
+    public function testGetApresRedirectionDuPost(): void
     {
         $journal = $this->journal([
             $this->evenement('Network.requestWillBeSent', ['requestId' => '1', 'request' => ['method' => 'POST', 'url' => self::ORIGINE.'import']]),
-            $this->evenement('Network.responseReceived', ['requestId' => '1', 'response' => ['status' => 303]]),
-            $this->evenement('Network.requestWillBeSent', ['requestId' => '2', 'request' => ['method' => 'GET', 'url' => self::ORIGINE.'portefeuille']]),
-            $this->evenement('Network.loadingFailed', ['requestId' => '2', 'errorText' => 'net::ERR_CONNECTION_TIMED_OUT', 'canceled' => false]),
+            $this->evenement('Network.requestWillBeSent', [
+                'requestId' => '1',
+                'request' => ['method' => 'GET', 'url' => self::ORIGINE.'portefeuille'],
+                'redirectResponse' => ['status' => 303],
+            ]),
+            $this->evenement('Network.loadingFailed', ['requestId' => '1', 'errorText' => 'net::ERR_CONNECTION_TIMED_OUT', 'canceled' => false]),
         ]);
 
+        self::assertTrue($journal->connexionPerdue());
         self::assertFalse($journal->delaiDeConnexionDepasse());
     }
 
