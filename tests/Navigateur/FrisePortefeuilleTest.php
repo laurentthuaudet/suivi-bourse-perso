@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\TestDox;
  *
  * Cours du CW8 : un cours chaque lundi du 04/01/2021 au 07/12/2026, à 100 € puis 130 € à partir de 2026. Lignes : Sanofi (soldée, transfert du 05/01/2021,
  * vente totale du 01/03/2024), LVMH et NVIDIA Corp. (achats le même jour, le 03/02/2025, détenues).
+ * Variante « nom long » : portefeuille() accepte un autre nom pour NVIDIA (255 caractères sans espace dans testRG67RG199InfobulleNomLongSurTelephone).
  */
 final class FrisePortefeuilleTest extends NavigateurTestCase
 {

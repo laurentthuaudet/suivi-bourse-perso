@@ -319,6 +319,9 @@ export default class extends Controller {
         });
         this.infobulleTarget.replaceChildren(date, ...lignes);
         this.infobulleTarget.hidden = false;
+        // La largeur de l'infobulle dépend de sa position (elle est absolue) : mesurée depuis l'origine, pas depuis celle du survol précédent.
+        this.infobulleTarget.style.left = '0px';
+        this.infobulleTarget.style.top = '0px';
         const largeur = this.canvasTarget.clientWidth;
         const gauche = Math.min(Math.max(x + 12, 0), Math.max(largeur - this.infobulleTarget.offsetWidth, 0));
         const haut = y - this.infobulleTarget.offsetHeight - 12 >= 0 ? y - this.infobulleTarget.offsetHeight - 12 : y + 16;
