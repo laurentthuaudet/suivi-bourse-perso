@@ -91,7 +91,8 @@ final readonly class ActualisationCw8
     }
 
     /**
-     * RG-106 : seuls les jours à partir du dernier jour conservé sont gardés, les cours antérieurs ne sont jamais modifiés ici.
+     * RG-106 : seuls les jours à partir du dernier jour conservé sont gardés, les cours antérieurs ne sont jamais modifiés ici. Une réponse
+     * qui n'en contient aucun n'est pas une réponse jusqu'au jour même : elle vaut un échec du présent (RG-107).
      *
      * @return array<string, Number>|null
      */
@@ -104,7 +105,9 @@ final readonly class ActualisationCw8
 
         $dernier = $enCours->bornes->dernierJour->format('Y-m-d');
 
-        return array_filter($cours, static fn (string $jour): bool => $jour >= $dernier, \ARRAY_FILTER_USE_KEY);
+        $gardes = array_filter($cours, static fn (string $jour): bool => $jour >= $dernier, \ARRAY_FILTER_USE_KEY);
+
+        return [] === $gardes && [] !== $cours ? null : $gardes;
     }
 
     /**

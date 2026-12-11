@@ -94,7 +94,7 @@ final class TriLignes
                 default => [self::PRESENTE, $ligne->valeurActuelle->round(2)],
             },
             ColonneTri::Gain => null === $ligne->gain ? [self::NON_CALCULABLE, null] : [self::PRESENTE, $ligne->gain->round(2)],
-            ColonneTri::RendementTotal => self::arrondie($ligne->rendementTotal(), 2),
+            ColonneTri::RendementTotal => self::cleDeTri($ligne->rendementTotal(), 2),
             // RG-111 : « — » (division sans ratio) puis case vide (aucune période) ; sinon la durée telle qu'affichée.
             ColonneTri::Duree => match (true) {
                 !$ligne->periodes->calculable => [self::NON_CALCULABLE, null],
@@ -102,14 +102,14 @@ final class TriLignes
                 default => [self::PRESENTE, DureeDetention::cleDeTri($ligne->joursDetention())],
             },
             ColonneTri::Performance => null === $ligne->performance ? [self::NON_CALCULABLE, null] : [self::PRESENTE, round($ligne->performance * 100, 2)],
-            ColonneTri::EcartCw8 => self::arrondie($ligne->ecartCw8(), 1),
+            ColonneTri::EcartCw8 => self::cleDeTri($ligne->ecartCw8(), 1),
         };
     }
 
     /**
      * @return array{int, Number|float|null}
      */
-    private static function arrondie(Number|float|null $valeur, int $precision): array
+    private static function cleDeTri(Number|float|null $valeur, int $precision): array
     {
         return match (true) {
             null === $valeur => [self::NON_CALCULABLE, null],

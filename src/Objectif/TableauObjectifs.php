@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Objectif;
 
 use App\Entity\ObjectifCours;
+use App\Format\FormatNombres;
 use App\Portefeuille\Commun\OrdreParValeur;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
-use App\Twig\FormatExtension;
 use BcMath\Number;
 
 /**
@@ -139,6 +139,6 @@ final readonly class TableauObjectifs
 
     private static function coursAffiche(Number $cours, ?string $devise): string
     {
-        return new FormatExtension()->nombre($cours, 2).' '.$devise;
+        return new FormatNombres()->nombre($cours, 2).' '.$devise;
     }
 }

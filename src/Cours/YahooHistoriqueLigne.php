@@ -54,12 +54,13 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
                 return $this->depuisRecherche($premiere, $periode, $fin);
             }
 
-            $reponse = self::lireChart($premiere, $periode);
+            $reponse = self::lireChart($premiere);
 
-            // Symbole sans cours chez Yahoo : le code ISIN en secours, comme pour le dernier cours.
+            // Symbole sans cours chez Yahoo : le code ISIN en secours, comme pour le dernier cours. Des cours hors de la période demandée
+            // ne comptent pas : le secours retrouverait la même action et ferait deux demandes de plus pour rien.
             return IssueHistorique::SansResultat === $reponse->issue
                 ? $this->depuisRecherche($this->rechercher($ligne->isin, $fin), $periode, $fin)
-                : $reponse;
+                : self::dansLaPeriode($reponse, $periode);
         });
     }
 
@@ -76,7 +77,7 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
 
         $ticker = TickerYahoo::depuisRecherche($donnees);
 
-        return null === $ticker ? ReponseHistorique::sansResultat() : self::lireChart($this->chart($ticker, $periode, $fin), $periode);
+        return null === $ticker ? ReponseHistorique::sansResultat() : self::dansLaPeriode(self::lireChart($this->chart($ticker, $periode, $fin)), $periode);
     }
 
     private function rechercher(string $isin, float $fin): ?ResponseInterface
@@ -113,7 +114,7 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
         }
     }
 
-    private static function lireChart(?ResponseInterface $reponse, PeriodeHistorique $periode): ReponseHistorique
+    private static function lireChart(?ResponseInterface $reponse): ReponseHistorique
     {
         if (null === $reponse) {
             return ReponseHistorique::echec();
@@ -163,15 +164,27 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
             return ReponseHistorique::sansResultat();
         }
 
+        return ReponseHistorique::obtenu(TickerYahoo::devise($devise), $cours, $divisions);
+    }
+
+    /**
+     * Ne garde que la période du plan : les cours de ses jours et les divisions à partir de son début ; sans cours, sans résultat.
+     */
+    private static function dansLaPeriode(ReponseHistorique $reponse, PeriodeHistorique $periode): ReponseHistorique
+    {
+        if (!$reponse->estObtenu()) {
+            return $reponse;
+        }
+
         $debut = $periode->du->format('Y-m-d');
         $fin = $periode->au?->format('Y-m-d');
-        $cours = array_filter($cours, static fn (Number $valeur, string $jour): bool => $jour >= $debut && (null === $fin || $jour < $fin), \ARRAY_FILTER_USE_BOTH);
+        $cours = array_filter($reponse->cours, static fn (Number $valeur, string $jour): bool => $jour >= $debut && (null === $fin || $jour < $fin), \ARRAY_FILTER_USE_BOTH);
         if ([] === $cours) {
             return ReponseHistorique::sansResultat();
         }
-        $divisions = array_values(array_filter($divisions, static fn (DivisionPubliee $d): bool => $d->jour >= $debut));
+        $divisions = array_values(array_filter($reponse->divisions, static fn (DivisionPubliee $d): bool => $d->jour >= $debut));
 
-        return ReponseHistorique::obtenu(TickerYahoo::devise($devise), $cours, $divisions);
+        return ReponseHistorique::obtenu($reponse->devise ?? throw new \LogicException('Devise absente.'), $cours, $divisions);
     }
 
     /**

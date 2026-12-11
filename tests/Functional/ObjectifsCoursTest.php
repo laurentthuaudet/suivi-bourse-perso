@@ -6,6 +6,8 @@ namespace App\Tests\Functional;
 
 use App\Entity\Ligne;
 use App\Form\PageExpiree;
+use App\Objectif\EnregistrementObjectifs;
+use App\Objectif\SaisieLigne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -547,6 +549,29 @@ final class ObjectifsCoursTest extends TestObjectifs
         self::assertSame(['NVIDIA Corp.'], self::instruments($page));
         self::assertNull($this->enBase(self::LVMH));
         self::assertSame('48.0000', $this->enBase(self::NVIDIA)['central'] ?? null);
+    }
+
+    #[TestDox('RG-146 — Ligne supprimée entre l\'ouverture et l\'enregistrement (suppression d\'import) : sa saisie est ignorée, les autres lignes sont enregistrées, sans erreur')]
+    public function testRG146LigneSupprimeeEntreTemps(): void
+    {
+        $this->detenue('LVMH', self::LVMH, '700');
+        $disparue = $this->detenue('NVIDIA Corp.', self::NVIDIA, '60');
+        $idLvmh = $this->ligne(self::LVMH)->getId();
+        $idDisparue = $disparue->getId();
+        self::assertNotNull($idLvmh);
+        self::assertNotNull($idDisparue);
+        // La ligne est connue de l'entity manager (chargée en début de requête) puis supprimée par une autre requête.
+        $this->entityManager()->getConnection()->executeStatement('DELETE FROM operation WHERE ligne_id = :id', ['id' => $idDisparue]);
+        $this->entityManager()->getConnection()->executeStatement('DELETE FROM ligne WHERE id = :id', ['id' => $idDisparue]);
+
+        static::getContainer()->get(EnregistrementObjectifs::class)->enregistrer([
+            $idDisparue => new SaisieLigne(null, F::nombre('48'), null, false),
+            $idLvmh => new SaisieLigne(null, F::nombre('800'), null, false),
+        ]);
+
+        $this->entityManager()->clear();
+        self::assertSame('800.0000', $this->enBase(self::LVMH)['central'] ?? null);
+        self::assertSame(1, $this->nombreDeRangees());
     }
 
     #[TestDox('RG-146 — Ligne soldée puis de nouveau détenue entre l\'ouverture et l\'enregistrement : ses saisies affichées sont enregistrées')]

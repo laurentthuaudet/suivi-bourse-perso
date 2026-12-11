@@ -191,6 +191,43 @@ final class YahooHistoriqueLigneTest extends TestCase
         yield 'aucun cours dans la période demandée' => [new MockHttpClient(static fn (string $m, string $url): MockResponse => str_contains($url, '/v1/finance/search') ? new JsonMockResponse(['quotes' => []]) : new MockResponse((string) file_get_contents(self::FIXTURES.'nvda-sans-evenements.json')), 'https://yahoo.test'), 'NVDA:xnas', '2030-01-01'];
     }
 
+    #[TestDox('RG-186 — Cours reçus mais aucun dans la période demandée : sans résultat après une seule demande, sans recherche par code ISIN ni second historique')]
+    public function testRG186PeriodeSansCoursUneSeuleDemande(): void
+    {
+        $urls = [];
+        $client = new MockHttpClient(static function (string $methode, string $url) use (&$urls): MockResponse {
+            $urls[] = $url;
+
+            return new MockResponse((string) file_get_contents(self::FIXTURES.'nvda-sans-evenements.json'));
+        }, 'https://yahoo.test');
+
+        $reponse = self::lire($client, '2030-01-01');
+
+        self::assertSame(IssueHistorique::SansResultat, $reponse->issue);
+        self::assertCount(1, $urls);
+        self::assertStringContainsString('/v8/finance/chart/NVDA?', $urls[0]);
+    }
+
+    #[TestDox('RG-186 — Symbole sans cours chez Yahoo (404) : le code ISIN reste le secours, deux demandes de plus')]
+    public function testRG186SymboleIntrouvableSecoursParIsin(): void
+    {
+        $urls = [];
+        $client = new MockHttpClient(static function (string $methode, string $url) use (&$urls): MockResponse {
+            $urls[] = $url;
+
+            return str_contains($url, '/v1/finance/search')
+                ? new JsonMockResponse(['quotes' => [['quoteType' => 'EQUITY', 'symbol' => 'NVDA']]])
+                : (1 === \count($urls)
+                    ? new MockResponse((string) file_get_contents(self::FIXTURES.'introuvable.json'), ['http_code' => 404])
+                    : new MockResponse((string) file_get_contents(self::FIXTURES.'nvda-sans-evenements.json')));
+        }, 'https://yahoo.test');
+
+        $reponse = self::lire($client, '2024-06-03');
+
+        self::assertSame(IssueHistorique::Obtenu, $reponse->issue);
+        self::assertCount(3, $urls);
+    }
+
     // RG-183 — Échec
 
     #[TestDox('RG-183 — Échec : source injoignable, délai dépassé, HTTP 429 ou 500, JSON illisible, devise absente')]

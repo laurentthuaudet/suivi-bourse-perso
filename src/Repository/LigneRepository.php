@@ -15,6 +15,9 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class LigneRepository extends ServiceEntityRepository
 {
+    /** Codes ISIN par requête : PostgreSQL accepte 65 535 paramètres au plus. */
+    public const int PAQUET_ISIN = 10_000;
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Ligne::class);
@@ -22,18 +25,17 @@ class LigneRepository extends ServiceEntityRepository
 
     /**
      * @param list<string> $isins
+     * @param positive-int $taillePaquet
      *
      * @return array<string, Ligne> lignes indexées par code ISIN
      */
-    public function parIsin(array $isins): array
+    public function parIsin(array $isins, int $taillePaquet = self::PAQUET_ISIN): array
     {
-        if ([] === $isins) {
-            return [];
-        }
-
         $parIsin = [];
-        foreach ($this->findBy(['isin' => $isins]) as $ligne) {
-            $parIsin[$ligne->isin] = $ligne;
+        foreach (array_chunk($isins, $taillePaquet) as $paquet) {
+            foreach ($this->findBy(['isin' => $paquet]) as $ligne) {
+                $parIsin[$ligne->isin] = $ligne;
+            }
         }
 
         return $parIsin;
