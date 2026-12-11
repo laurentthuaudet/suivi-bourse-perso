@@ -32,7 +32,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
 
     public function coursDes(array $lignes): array
     {
-        $fin = $this->maintenant() + self::DUREE_MAX;
+        $fin = HorlogeEnSecondes::maintenant($this->horloge) + self::DUREE_MAX;
 
         // 1. Par symbole et place de cotation.
         $tickers = [];
@@ -99,7 +99,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
      */
     private function lancer(string $chemin, array $parametres, float $fin): ?ResponseInterface
     {
-        $reste = $fin - $this->maintenant();
+        $reste = $fin - HorlogeEnSecondes::maintenant($this->horloge);
         if ($reste <= 0) {
             return null;
         }
@@ -141,10 +141,5 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         }
 
         return new CoursObtenu($valeur, $devise, new \DateTimeImmutable($date->format('Y-m-d')));
-    }
-
-    private function maintenant(): float
-    {
-        return (float) $this->horloge->now()->format('U.u');
     }
 }
