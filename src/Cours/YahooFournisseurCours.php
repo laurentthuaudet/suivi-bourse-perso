@@ -6,6 +6,7 @@ namespace App\Cours;
 
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -25,12 +26,13 @@ final readonly class YahooFournisseurCours implements FournisseurCours
 
     public function __construct(
         private HttpClientInterface $yahooClient,
+        private ClockInterface $horloge,
     ) {
     }
 
     public function coursDes(array $lignes): array
     {
-        $fin = microtime(true) + self::DUREE_MAX;
+        $fin = $this->maintenant() + self::DUREE_MAX;
 
         // 1. Par symbole et place de cotation.
         $tickers = [];
@@ -97,7 +99,7 @@ final readonly class YahooFournisseurCours implements FournisseurCours
      */
     private function lancer(string $chemin, array $parametres, float $fin): ?ResponseInterface
     {
-        $reste = $fin - microtime(true);
+        $reste = $fin - $this->maintenant();
         if ($reste <= 0) {
             return null;
         }
@@ -139,5 +141,10 @@ final readonly class YahooFournisseurCours implements FournisseurCours
         }
 
         return new CoursObtenu($valeur, $devise, new \DateTimeImmutable($date->format('Y-m-d')));
+    }
+
+    private function maintenant(): float
+    {
+        return (float) $this->horloge->now()->format('U.u');
     }
 }

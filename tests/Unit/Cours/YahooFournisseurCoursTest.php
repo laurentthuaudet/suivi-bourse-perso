@@ -10,6 +10,7 @@ use App\Entity\Ligne;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -86,7 +87,7 @@ final class YahooFournisseurCoursTest extends TestCase
             self::chart(180.0, 'EUR', 'Europe/Paris', '2026-11-30 17:35:00'),
         ], 'https://yahoo.test');
 
-        $cours = new YahooFournisseurCours($client)->coursDes([
+        $cours = new YahooFournisseurCours($client, new MockClock('2026-12-09 10:00:00', 'UTC'))->coursDes([
             new Ligne('US67066G1040', 'NVIDIA Corp.', 'NVDA:xnas', new \DateTimeImmutable('2026-01-01')),
             new Ligne(self::ISIN, 'Air Liquide SA', 'AI:xpar', new \DateTimeImmutable('2026-01-01')),
         ]);
@@ -120,16 +121,17 @@ final class YahooFournisseurCoursTest extends TestCase
     public function testRG16RG17ActualisationBornee(): void
     {
         $restes = [];
-        $client = new MockHttpClient(static function (string $methode, string $url, array $options) use (&$restes): MockResponse {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $client = new MockHttpClient(static function (string $methode, string $url, array $options) use (&$restes, $horloge): MockResponse {
             self::assertIsFloat($options['max_duration']);
             self::assertIsFloat($options['timeout']);
             $restes[] = [$options['max_duration'], $options['timeout']];
-            usleep(100_000);
+            $horloge->sleep(0.1);
 
             return new MockResponse('', ['http_code' => 404]);
         }, 'https://yahoo.test');
 
-        self::assertNull(self::coursDe($client, 'NVDA:xnas'));
+        self::assertNull(self::coursDe($client, 'NVDA:xnas', $horloge));
 
         // 1. « chart » par symbole, 2. recherche par code ISIN : les deux partagent le même délai.
         self::assertCount(2, $restes);
@@ -141,9 +143,25 @@ final class YahooFournisseurCoursTest extends TestCase
         self::assertLessThan($restes[0][0] - 0.09, $restes[1][0], 'Le second temps restant tient compte de l\'attente de la première étape.');
     }
 
-    private static function coursDe(MockHttpClient $client, string $symbole): ?CoursObtenu
+    #[TestDox('RG-16 / RG-17 — Borne de 10 s atteinte après la première étape : la recherche par code ISIN n\'est pas lancée')]
+    public function testRG16RG17BorneAtteinte(): void
     {
-        return new YahooFournisseurCours($client)->coursDes([new Ligne(self::ISIN, 'Action fictive', $symbole, new \DateTimeImmutable('2026-01-01'))])[self::ISIN] ?? null;
+        $demandes = 0;
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $client = new MockHttpClient(static function () use (&$demandes, $horloge): MockResponse {
+            ++$demandes;
+            $horloge->sleep(10.5);
+
+            return new MockResponse('', ['http_code' => 404]);
+        }, 'https://yahoo.test');
+
+        self::assertNull(self::coursDe($client, 'NVDA:xnas', $horloge));
+        self::assertSame(1, $demandes);
+    }
+
+    private static function coursDe(MockHttpClient $client, string $symbole, ?MockClock $horloge = null): ?CoursObtenu
+    {
+        return new YahooFournisseurCours($client, $horloge ?? new MockClock('2026-12-09 10:00:00', 'UTC'))->coursDes([new Ligne(self::ISIN, 'Action fictive', $symbole, new \DateTimeImmutable('2026-01-01'))])[self::ISIN] ?? null;
     }
 
     private static function chart(float $prix, string $devise, string $fuseau, string $heureLocale): JsonMockResponse
