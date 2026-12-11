@@ -13,7 +13,7 @@ use Facebook\WebDriver\Remote\RemoteWebDriver;
  * et le serveur de l'application (serveur PHP intégré, un seul processus, sous Windows : la connexion échoue parfois en net::ERR_CONNECTION_TIMED_OUT
  * ou net::ERR_CONNECTION_RESET sans que l'application ait reçu quoi que ce soit). Les erreurs vers un autre serveur (celui des pannes simulées) ne comptent pas.
  *
- * Deux niveaux de certitude : toute connexion perdue suffit à refaire une lecture (GET), mais seul net::ERR_CONNECTION_TIMED_OUT (la connexion
+ * Deux niveaux de certitude : toute connexion perdue suffit à refaire une lecture (GET), mais seul net::ERR_CONNECTION_TIMED_OUT sur une requête autre que GET (la connexion
  * n'a jamais été établie) garantit que le serveur n'a rien reçu : avec RESET, CLOSED, ABORTED ou EMPTY_RESPONSE, un envoi (POST) a pu être traité,
  * et le refaire créerait un doublon.
  */
@@ -58,8 +58,9 @@ final class JournalReseau
     }
 
     /**
-     * Une connexion à l'application n'a pas pu être établie (délai dépassé) depuis le dernier appel à acquitter() : le serveur n'a rien reçu,
-     * même un envoi peut être refait.
+     * Une requête d'envoi (autre que GET) vers l'application n'a pas pu établir sa connexion (délai dépassé) depuis le dernier appel à acquitter() :
+     * le serveur n'a rien reçu, l'envoi peut être refait. Un délai dépassé sur un GET (fichier, page suivant une redirection) n'est pas compté :
+     * il ne prouve rien sur l'envoi, que le serveur a pu traiter.
      */
     public function delaiDeConnexionDepasse(): bool
     {
@@ -117,7 +118,7 @@ final class JournalReseau
                     $resume = 'ÉCHEC '.$erreur.($annulee ? ' (annulée)' : '').' '.$adresse;
                     if (!$annulee && 1 === preg_match(self::PERTE, $erreur) && str_contains($adresse, ' '.$this->origine)) {
                         ++$this->pertes;
-                        if ('net::ERR_CONNECTION_TIMED_OUT' === $erreur) {
+                        if ('net::ERR_CONNECTION_TIMED_OUT' === $erreur && !str_starts_with($adresse, 'GET ')) {
                             ++$this->delaisDepasses;
                         }
                     }
