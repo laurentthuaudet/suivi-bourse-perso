@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Twig;
 
-use App\Decimal\Decimal;
+use App\Format\FormatNombres;
 use BcMath\Number;
 use Twig\Attribute\AsTwigFilter;
 
@@ -15,13 +15,17 @@ final class FormatExtension
 {
     public const string NON_CALCULABLE = '—';
 
+    public function __construct(private readonly FormatNombres $nombres = new FormatNombres())
+    {
+    }
+
     /**
      * Montant en euros à 2 décimales ; vide si absent.
      */
     #[AsTwigFilter('montant')]
     public function montant(?Number $montant): string
     {
-        return null === $montant ? '' : self::grouper($montant->round(2)->value).' €';
+        return $this->nombres->montant($montant);
     }
 
     /**
@@ -106,7 +110,7 @@ final class FormatExtension
     #[AsTwigFilter('rendement')]
     public function rendement(?Number $pourcentage): string
     {
-        return null === $pourcentage ? self::NON_CALCULABLE : self::grouper($pourcentage->round(2)->value).' %';
+        return null === $pourcentage ? self::NON_CALCULABLE : $this->nombres->grouper($pourcentage->round(2)->value).' %';
     }
 
     /**
@@ -129,17 +133,7 @@ final class FormatExtension
     #[AsTwigFilter('nombre')]
     public function nombre(?Number $nombre, int $decimalesMin = 0): string
     {
-        if (null === $nombre) {
-            return '';
-        }
-
-        $texte = Decimal::compact($nombre);
-        $decimales = str_contains($texte, '.') ? \strlen(substr($texte, strpos($texte, '.') + 1)) : 0;
-        if ($decimales < $decimalesMin) {
-            $texte = $nombre->round($decimalesMin)->value;
-        }
-
-        return self::grouper($texte);
+        return $this->nombres->nombre($nombre, $decimalesMin);
     }
 
     /**
@@ -148,7 +142,7 @@ final class FormatExtension
     #[AsTwigFilter('actions')]
     public function actions(Number $quantite): string
     {
-        return $this->nombre($quantite).' '.($quantite->compare(2) < 0 ? 'action' : 'actions');
+        return $this->nombres->actions($quantite);
     }
 
     /**
@@ -158,20 +152,5 @@ final class FormatExtension
     public function dateParis(\DateTimeImmutable $date): string
     {
         return $date->setTimezone(new \DateTimeZone('Europe/Paris'))->format('d/m/Y H:i');
-    }
-
-    /**
-     * Sépare les milliers par une espace et remplace le point décimal par une virgule.
-     */
-    private static function grouper(string $nombre): string
-    {
-        $signe = str_starts_with($nombre, '-') ? '-' : '';
-        $parties = explode('.', ltrim($nombre, '-'), 2);
-        $entier = $parties[0];
-        $decimales = $parties[1] ?? null;
-        $entier = ltrim(strrev(chunk_split(strrev($entier), 3, ' ')), ' ');
-        $texte = $signe.$entier.(null === $decimales ? '' : ','.$decimales);
-
-        return \in_array($texte, ['-0', '-0,00'], true) ? ltrim($texte, '-') : $texte;
     }
 }

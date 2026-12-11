@@ -7,6 +7,7 @@ namespace App\Portefeuille\Panneau\Frise;
 use App\Decimal\Decimal;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
+use App\Format\FormatNombres;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Panneau\ElementHistorique;
@@ -14,7 +15,6 @@ use App\Portefeuille\Performance\Flux;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\PlacementCw8;
 use App\Portefeuille\Performance\SerieCw8;
-use App\Twig\FormatExtension;
 use BcMath\Number;
 
 /**
@@ -205,7 +205,7 @@ final readonly class FriseLigne
      */
     private static function operationsParJour(array $retenues): array
     {
-        $format = new FormatExtension();
+        $format = new FormatNombres();
         $parJour = [];
         foreach ($retenues as $operation) {
             $cle = $operation->date->format('Y-m-d');
@@ -230,7 +230,7 @@ final readonly class FriseLigne
      * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « Dividende : <montant> » ou le libellé de la division ; avec `$instrument`,
      * l'instrument est nommé (RG-199) : « Achat de 2 actions Sanofi : <montant> », « Dividende de Sanofi : <montant> ».
      */
-    public static function texte(Operation $operation, FormatExtension $format, ?string $instrument = null): string
+    public static function texte(Operation $operation, FormatNombres $format, ?string $instrument = null): string
     {
         $montant = $format->montant($operation->montantEur());
         $nomme = null === $instrument ? '' : ' '.$instrument;

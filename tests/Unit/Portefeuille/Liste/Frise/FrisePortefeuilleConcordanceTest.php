@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Portefeuille\Liste\Frise;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Format\FormatNombres;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
@@ -17,7 +18,6 @@ use App\Portefeuille\Performance\PlacementCw8;
 use App\Portefeuille\Performance\SerieCw8;
 use App\Tests\Support\Fabrique as F;
 use App\Tests\Support\FriseDuPortefeuille as P;
-use App\Twig\FormatExtension;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
@@ -108,7 +108,7 @@ final class FrisePortefeuilleConcordanceTest extends TestCase
     public function testTexteSansInstrument(): void
     {
         $ligne = F::ligne('Sanofi', 'FR0000120578');
-        $format = new FormatExtension();
+        $format = new FormatNombres();
 
         self::assertSame('Achat de 2 actions : -200,00 €', FriseLigne::texte(F::achat($ligne, '2025-01-02', '2', '-200'), $format));
         self::assertSame('Dividende : 5,00 €', FriseLigne::texte(F::dividende($ligne, '2025-01-02', '5'), $format));

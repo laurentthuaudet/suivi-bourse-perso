@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Liste\Frise;
 
 use App\Enum\TypeOperation;
+use App\Format\FormatNombres;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
@@ -13,7 +14,6 @@ use App\Portefeuille\Performance\Flux;
 use App\Portefeuille\Performance\PerformancePortefeuille;
 use App\Portefeuille\Performance\PlacementCw8;
 use App\Portefeuille\Performance\SerieCw8;
-use App\Twig\FormatExtension;
 
 /**
  * Frise du portefeuille de la liste des lignes (RG-196 à RG-213) : axe, bandes des périodes de détention du portefeuille, points des
@@ -393,7 +393,7 @@ final readonly class FrisePortefeuille
         ksort($parJour);
 
         $collator = new \Collator('fr_FR');
-        $format = new FormatExtension();
+        $format = new FormatNombres();
         $jours = [];
         foreach ($parJour as $jour) {
             $entrees = $jour['entrees'];

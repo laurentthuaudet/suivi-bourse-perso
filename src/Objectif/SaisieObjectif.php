@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Objectif;
 
 use App\Decimal\Decimal;
-use App\Twig\FormatExtension;
+use App\Format\FormatNombres;
 use BcMath\Number;
 
 /**
@@ -67,7 +67,7 @@ final class SaisieObjectif
      */
     public static function afficher(?Number $objectif): string
     {
-        return new FormatExtension()->nombre($objectif);
+        return new FormatNombres()->nombre($objectif);
     }
 
     private static function sansEspaces(?string $saisie): string
