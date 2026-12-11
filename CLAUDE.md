@@ -129,6 +129,8 @@ Elle enchaîne, et chaque étape peut être lancée seule :
 
 La suite complète dure 15 à 20 minutes : elle est **hors des circuits** `/besoin` et `/feature`.
 
+Pendant `composer test:navigateur`, un PowerShell compagnon (`tests/Support/EmpecheurDeVeille.php`, lancé par `tests/bootstrap.php`) empêche la veille de Windows et s'arrête seul avec PHP ; sans effet hors Windows.
+
 - **Dans un circuit**, le développeur et le contrôleur ne lancent que les tests navigateur que le changement crée ou modifie, et ceux des pages ou des contrôleurs Stimulus qu'il touche : `composer test:navigateur -- --filter '<motif>'` (par exemple `'PanneauImportTest|PanneauLigneTest'`). Le motif lancé et le résultat figurent dans le rapport et dans `controle.md`.
 - **Suite complète, à part** : lancée par le coordinateur, sur `main` à jour, après 4 ou 5 changements mergés depuis la dernière suite complète (compteur dans `suivi.md`), ou plus tôt à la demande du donneur d'ordre. Une seule suite à la fois. Un échec y ouvre un `/feature` (ou un `/besoin` si le comportement attendu n'est pas décrit).
 
