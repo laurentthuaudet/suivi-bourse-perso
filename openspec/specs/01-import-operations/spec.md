@@ -50,11 +50,15 @@ Chaque opération importée SHALL être rattachée à la ligne de son code ISIN 
 - **THEN** ils sont rattachés à la même ligne « Air Liquide SA »
 
 ### Requirement: RG-06 Montant d'un flux
-Le montant de chaque achat, vente et dividende SHALL être le montant en euros indiqué dans le fichier (colonne « Quantité (EUR) »), frais inclus, avec son signe : négatif pour un achat, positif pour une vente ou un dividende. Une division d'actions n'est pas un flux d'argent.
+Le montant de chaque achat, vente et dividende SHALL être le montant en euros indiqué dans le fichier (colonne « Quantité (EUR) » ou, si elle est absente, « Montant comptabilisé (EUR) »), frais inclus, avec son signe : négatif pour un achat, positif pour une vente ou un dividende. Une division d'actions n'est pas un flux d'argent.
 
 #### Scenario: Achat d'une action en dollars
 - **WHEN** l'utilisateur importe l'achat de 5 NVIDIA Corp. à 200,00 USD avec un montant de -925,30 EUR
 - **THEN** le flux de la ligne est de -925,30 €
+
+#### Scenario: Dividende d'un export du PEA
+- **WHEN** l'utilisateur importe un export « Opérations sur titres » sans colonne « Quantité (EUR) », dont un dividende a 100,80 dans la colonne « Montant comptabilisé (EUR) »
+- **THEN** le fichier est accepté et le flux de la ligne est de 100,80 €
 
 ### Requirement: RG-07 Montant d'un transfert entrant
 Un « Transfert entrant » SHALL constituer un flux négatif égal à la quantité multipliée par le cours indiqué, à la date du transfert. Si le cours est dans une autre devise que l'euro, il est converti en euros au taux de change récupéré en ligne : celui du jour du transfert ou, s'il n'est pas publié ce jour-là, le dernier publié avant.
@@ -323,3 +327,10 @@ Si l'utilisateur ouvre le panneau d'un import qui n'existe plus, l'application S
 #### Scenario: Panneau rechargé après suppression
 - **WHEN** le panneau de l'import « operations.xlsx » est ouvert, l'import a été supprimé dans un autre onglet et l'utilisateur recharge la page
 - **THEN** la page « Imports » est affichée, sans panneau, avec le message « Cet import n'existe plus. Consultez la liste des imports. »
+
+### Requirement: RG-214 Deux colonnes de montant : fichier refusé
+L'application MUST refuser, sans rien importer, un export « Opérations » ou « Opérations sur titres » qui contient à la fois les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) », avec le message « Import refusé : le fichier contient à la fois les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) ». Gardez-en une seule. Aucune opération n'a été importée. »
+
+#### Scenario: Export avec les deux colonnes
+- **WHEN** l'utilisateur importe un export « Opérations » contenant les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) »
+- **THEN** le message « Import refusé : le fichier contient à la fois les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) ». Gardez-en une seule. Aucune opération n'a été importée. » est affiché et aucune opération n'est enregistrée
