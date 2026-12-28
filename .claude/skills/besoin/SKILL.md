@@ -70,7 +70,7 @@ Verdict CONFORME : relis le diff (`git status`, rien d'inattendu : fichiers temp
 
 Si le changement a un effet visible à l'écran (sinon, annonce que la recette métier est sans objet et passe à H) :
 
-1. Contrôleur en mode « guide de recette métier » → `recette-metier.md`.
+1. Contrôleur en mode « guide de recette métier » → `recette-metier.md` : trois scénarios au plus, sinon renvoie-le-lui.
 2. Présente le guide ; demande OK / KO scénario par scénario ; écris le verdict dans la section « Résultats ».
 3. KO :
    - le livrable ne respecte pas les deltas → **anomalie** : retour en E.2 ;

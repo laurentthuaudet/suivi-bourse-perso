@@ -44,7 +44,7 @@ Elle se mène dans la conversation principale, sans sous-agent, avec le modèle 
    ▼
 [F] controleur ► controle.md  (CONFORME / À CORRIGER)  ✗ → retour [E]
    ▼
-[G] Donneur d'ordre : recette métier ► recette-metier.md
+[G] Donneur d'ordre : recette métier (3 scénarios au plus) ► recette-metier.md
    │   KO conformité → retour [E] ; KO besoin mal exprimé → retour [B]
    ▼
 [H] openspec archive ► deltas fusionnés dans openspec/specs/

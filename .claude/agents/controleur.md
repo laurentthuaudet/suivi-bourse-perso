@@ -66,7 +66,8 @@ Est bloquant (⇒ À CORRIGER) : une preuve en échec, une tâche non cochée, u
 Écris `openspec/changes/<change>/recette-metier.md`, pour le donneur d'ordre (non technique) :
 
 - **Préparer** : commandes pour lancer l'application (voir « Environnement local » dans `CLAUDE.md`) et les fichiers de test à importer ;
-- **Scénarios** : 12 au plus, chacun regroupant plusieurs règles visibles à l'écran, scénarios marqués « recette manuelle » compris ; étapes numérotées et **résultat attendu** (avec RG et CA) ;
+- **Scénarios** : **trois au plus**, qui couvrent ensemble l'essentiel du besoin (`besoin.md`). Chacun est un usage réel de bout en bout, pas une liste de règles : quelques étapes numérotées et un **résultat attendu** (avec RG et CA). Un petit changement peut n'en demander qu'un. Les cas limites restent aux tests automatiques ;
+- **Non couvert par ces scénarios** : une ligne par point visuel (« recette manuelle ») qu'aucun test automatique ne prouve et qui n'entre dans aucun des trois, ou « Rien ». C'est une information, pas une étape à faire ;
 - **Choix par défaut** : la liste de la proposition, rappelée en une ligne chacun, avec ceux ajoutés depuis la validation signalés : le donneur d'ordre peut encore les refuser ;
 - **Résultats** : tableau Scénario / OK-KO / Commentaire du donneur d'ordre, vide.
 
