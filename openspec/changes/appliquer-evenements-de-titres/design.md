@@ -12,7 +12,7 @@ Voir `proposal.md`. Ce qui oriente la solution :
 
 ## Goals / Non-Goals
 
-**Goals:** une opération n'est jamais modifiée ni déplacée ; un seul endroit décide qui fait partie d'une ligne ; un seul parcours des quantités ; une requête de plus par page, aucune par ligne.
+**Goals:** une opération n'est jamais modifiée ni déplacée ; un seul endroit décide qui fait partie d'une ligne ; un seul parcours des quantités ; un nombre constant de lectures en plus par page (une à trois), aucune par ligne.
 
 **Non-Goals:** les actions reçues lors d'une scission et le rattachement à un titre sans ligne. Aucune colonne, aucun type ni aucune méthode en prévision (voir D8).
 
@@ -107,7 +107,7 @@ La quantité de la ligne est la somme des soldes distincts. Les règles de RG-22
 
 Une division du nouveau titre datée **du jour** du rattachement ne s'applique pas aux actions venues de l'ancien, comme le dit l'aide de RG-227.
 
-Le parcours renvoie, pour chaque jour, la quantité après l'étape 2, après les achats et après les ventes ; et, pour chaque effet, la quantité avant, le nombre obtenu et « à vérifier ».
+Le parcours renvoie, pour chaque jour, la quantité après les achats et après les ventes ; et, pour chaque effet, la quantité avant, le nombre obtenu et « à vérifier ».
 
 ### D6 — Nombre obtenu exact, proportion seulement si l'avant a changé
 

@@ -147,7 +147,7 @@ Si l'utilisateur ouvre le panneau d'une ligne qui n'existe plus, ou y enregistre
 - **THEN** la liste des lignes est affichée, sans panneau, avec le message « Cette ligne n'existe plus. Consultez la liste des lignes. »
 
 ### Requirement: RG-73 Recherche par nom ou code ISIN
-Au-dessus du tableau, le champ « Rechercher une ligne » SHALL n'afficher que les lignes dont le nom d'instrument ou le code ISIN, ou ceux d'un de leurs anciens titres (RG-228), contient chacun des mots saisis, sans distinction de casse ni d'accents, dans l'ordre en cours. Le filtre s'applique dès la saisie ; un champ vide affiche toutes les lignes.
+Au-dessus du tableau, le champ « Rechercher une ligne » SHALL n'afficher que les lignes dont le nom d'instrument, le code ISIN et ceux de leurs anciens titres (RG-228), pris ensemble, contiennent chacun des mots saisis, sans distinction de casse ni d'accents, dans l'ordre en cours. Le filtre s'applique dès la saisie ; un champ vide affiche toutes les lignes.
 
 #### Scenario: Recherche sans accent
 - **WHEN** l'utilisateur saisit « moet » dans le champ « Rechercher une ligne »

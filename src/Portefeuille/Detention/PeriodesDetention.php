@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
-use App\Entity\Operation;
 use App\Enum\FamilleOperation;
 use BcMath\Number;
 
@@ -37,11 +36,10 @@ final readonly class PeriodesDetention
     }
 
     /**
-     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
+     * Périodes et capital max d'un parcours.
      */
-    public static function calculer(array $operations): self
+    public static function depuis(ParcoursQuantites $parcours): self
     {
-        $parcours = ParcoursQuantites::parcourir($operations);
         $calculable = !$parcours->divisionARenseigner;
         $periodes = [];
         $debut = null;

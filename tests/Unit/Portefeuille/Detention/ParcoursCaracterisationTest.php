@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
 use App\Entity\Operation;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Detention\QuantiteDetenue;
@@ -87,10 +88,10 @@ final class ParcoursCaracterisationTest extends TestCase
             default => F::division($ligne, $d[1], $d[2]),
         }, $definitions);
 
-        $quantite = QuantiteDetenue::calculer($operations);
-        $detention = PeriodesDetention::calculer($operations);
+        $quantite = QuantiteDetenue::depuis(ParcoursQuantites::parcourir($operations));
+        $detention = PeriodesDetention::depuis(ParcoursQuantites::parcourir($operations));
 
-        self::assertSame($quantites, array_map(static fn (Number $q): string => Decimal::compact($q), QuantiteDetenue::parJour($operations)));
+        self::assertSame($quantites, array_map(static fn (Number $q): string => Decimal::compact($q), ParcoursQuantites::parcourir($operations)->quantitesParJour()));
         self::assertSame(array_last($quantites), Decimal::compact($quantite->quantite));
         self::assertSame($divisionARenseigner, $quantite->divisionARenseigner);
         self::assertSame(!$divisionARenseigner, $detention->calculable);

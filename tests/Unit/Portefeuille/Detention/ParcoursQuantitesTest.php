@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ParcoursQuantitesTest extends TestCase
 {
-    #[TestDox('RG-09 / RG-87 — Chaque jour : quantité après les divisions, après les achats, puis après les ventes')]
+    #[TestDox('RG-09 / RG-87 — Chaque jour : quantité après les achats (division comprise), puis après les ventes')]
     public function testRG09QuantitesDeChaqueEtape(): void
     {
         $ligne = F::ligne();
@@ -26,8 +26,8 @@ final class ParcoursQuantitesTest extends TestCase
 
         self::assertFalse($parcours->divisionARenseigner);
         self::assertSame(
-            ['2025-01-02' => ['0', '10', '10'], '2025-02-03' => ['30', '32', '28']],
-            array_map(static fn (JourDeParcours $j): array => array_map(Decimal::compact(...), [$j->apresDivisions, $j->apresAchats, $j->apresVentes]), $parcours->jours),
+            ['2025-01-02' => ['10', '10'], '2025-02-03' => ['32', '28']],
+            array_map(static fn (JourDeParcours $j): array => array_map(Decimal::compact(...), [$j->apresAchats, $j->apresVentes]), $parcours->jours),
         );
         self::assertSame('2025-02-03', $parcours->jours['2025-02-03']->date->format('Y-m-d'));
         self::assertSame([$vente, $achat, $division], $parcours->jours['2025-02-03']->operations);
@@ -41,7 +41,7 @@ final class ParcoursQuantitesTest extends TestCase
         $parcours = ParcoursQuantites::parcourir([F::achat($ligne, '2025-01-02', '10', '-1000'), F::division($ligne, '2025-02-03', null)]);
 
         self::assertTrue($parcours->divisionARenseigner);
-        self::assertSame('10', Decimal::compact($parcours->jours['2025-02-03']->apresDivisions));
+        self::assertSame('10', Decimal::compact($parcours->jours['2025-02-03']->apresAchats));
     }
 
     #[TestDox('RG-09 — Sans opération : aucun jour')]

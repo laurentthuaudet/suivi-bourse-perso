@@ -65,6 +65,12 @@ final class LigneController extends AbstractController
             return $this->ligneSupprimee();
         }
 
+        // RG-228 : l'adresse d'un ancien titre ouvre le panneau de sa ligne.
+        $affichee = $this->portefeuille->chaines()->racine($ligne);
+        if ($affichee !== $ligne) {
+            return $this->redirectToRoute('ligne_panneau', ['id' => $affichee->getId()] + EtatListe::depuisRequete($request)->parametres());
+        }
+
         return $this->afficherLePanneau($ligne, $request);
     }
 
@@ -89,7 +95,7 @@ final class LigneController extends AbstractController
             return $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + EtatListe::depuisRequete($request)->parametres());
         }
 
-        if ($division->ligne !== $ligne || TypeOperation::Division !== $division->type) {
+        if (!$this->estDeLaLigne($division, $ligne) || TypeOperation::Division !== $division->type) {
             throw $this->createNotFoundException();
         }
 
@@ -145,6 +151,19 @@ final class LigneController extends AbstractController
     }
 
     /**
+     * L'opération et la ligne de l'adresse font partie de la même ligne affichée, anciens titres compris (RG-228).
+     */
+    private function estDeLaLigne(Operation $operation, Ligne $ligne): bool
+    {
+        if ($operation->ligne === $ligne) {
+            return true;
+        }
+        $chaines = $this->portefeuille->chaines();
+
+        return $chaines->racine($operation->ligne) === $chaines->racine($ligne);
+    }
+
+    /**
      * Page restée ouverte sur une ligne supprimée avec son import (RG-37).
      */
     private function ligneSupprimee(): Response
@@ -172,7 +191,7 @@ final class LigneController extends AbstractController
             return $retour();
         }
 
-        if ($operation->ligne !== $ligne) {
+        if (!$this->estDeLaLigne($operation, $ligne)) {
             throw $this->createNotFoundException();
         }
 

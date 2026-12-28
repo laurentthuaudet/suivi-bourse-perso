@@ -5,67 +5,156 @@ declare(strict_types=1);
 namespace App\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
+use App\Entity\EffetTitres;
 use App\Entity\Operation;
 use App\Enum\FamilleOperation;
 use App\Enum\TypeOperation;
 use BcMath\Number;
 
 /**
- * Seul parcours des quantités (RG-09, RG-87), jour par jour : les divisions avec ratio multiplient la quantité, puis les achats et
- * transferts entrants du jour s'ajoutent, puis les ventes se retranchent. Une division sans ratio est ignorée et signalée. La quantité
- * peut être négative ou nulle.
+ * Seul parcours des quantités (RG-09, RG-87, RG-225, RG-229), jour par jour :
+ * 1. les divisions avec ratio multiplient le solde de leur titre ; une division sans ratio est ignorée et signalée ;
+ * 2. les effets et rattachements s'appliquent, dans l'ordre reçu : le solde du titre devient le nombre obtenu, ajouté au solde du nouveau
+ *    titre s'il est rattaché, les deux n'en faisant plus qu'un ;
+ * 3. les achats et transferts entrants s'ajoutent au solde courant de leur titre, puis les ventes s'en retranchent.
+ *
+ * Seuls les titres rattachés ont un solde à part jusqu'à leur rattachement ; tous les autres partagent celui de la ligne. La quantité de la
+ * ligne est la somme des soldes ; elle peut être négative ou nulle.
  */
 final readonly class ParcoursQuantites
 {
+    private const int DECIMALES = 6;
+
+    private const int ECHELLE = 12;
+
+    /** Solde de la ligne elle-même, et des titres qui n'en ont pas de séparé. */
+    private const int LIGNE = 0;
+
     /**
-     * @param array<string, JourDeParcours> $jours par jour « AAAA-MM-JJ », par ordre croissant
+     * @param array<string, JourDeParcours> $jours  par jour « AAAA-MM-JJ », par ordre croissant
+     * @param list<EffetApplique>           $effets effets et rattachements, dans l'ordre d'application
      */
     private function __construct(
         public array $jours,
+        public array $effets,
         public bool $divisionARenseigner,
     ) {
     }
 
     /**
-     * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
+     * @param list<Operation>   $operations opérations retenues pour le calcul (RG-95)
+     * @param list<EffetTitres> $effets     effets et rattachements de la ligne ; ceux d'un même jour dans l'ordre d'application
      */
-    public static function parcourir(array $operations): self
+    public static function parcourir(array $operations, array $effets = []): self
     {
-        $parJour = [];
+        $operationsParJour = [];
         foreach ($operations as $operation) {
-            $parJour[$operation->date->format('Y-m-d')][] = $operation;
+            $operationsParJour[$operation->date->format('Y-m-d')][] = $operation;
         }
-        ksort($parJour);
 
-        $quantite = new Number(0);
+        $effetsParJour = [];
+        $groupes = [];
+        foreach ($effets as $effet) {
+            $effetsParJour[$effet->date->format('Y-m-d')][] = $effet;
+            if (null !== $effet->ligneCible) {
+                $groupes[spl_object_id($effet->ligne)] = spl_object_id($effet->ligne);
+            }
+        }
+
+        $dates = array_keys($operationsParJour + $effetsParJour);
+        sort($dates);
+
+        $soldes = [self::LIGNE => new Number(0)];
         $divisionARenseigner = false;
         $jours = [];
-        foreach ($parJour as $jour => $operationsDuJour) {
-            $achats = new Number(0);
-            $ventes = new Number(0);
+        $appliques = [];
+        foreach ($dates as $jour) {
+            $operationsDuJour = $operationsParJour[$jour] ?? [];
+            $effetsDuJour = $effetsParJour[$jour] ?? [];
+
             foreach ($operationsDuJour as $operation) {
-                if (TypeOperation::Division === $operation->type) {
-                    $ratio = $operation->ratioDivision();
-                    if (null === $ratio) {
-                        $divisionARenseigner = true;
-                    } else {
-                        $quantite = $quantite->mul($ratio);
-                    }
+                if (TypeOperation::Division !== $operation->type) {
+                    continue;
                 }
-                match ($operation->type->famille()) {
-                    FamilleOperation::Acquisition => $achats = $achats->add(self::quantite($operation)),
-                    FamilleOperation::Vente => $ventes = $ventes->add(self::quantite($operation)),
-                    FamilleOperation::SommePercue, FamilleOperation::Division, FamilleOperation::EvenementDeTitres => null,
-                };
+                $ratio = $operation->ratioDivision();
+                if (null === $ratio) {
+                    $divisionARenseigner = true;
+                } else {
+                    $groupe = $groupes[spl_object_id($operation->ligne)] ?? self::LIGNE;
+                    $soldes[$groupe] = ($soldes[$groupe] ?? new Number(0))->mul($ratio);
+                }
             }
 
-            $apresDivisions = $quantite;
-            $apresAchats = $apresDivisions->add($achats);
-            $quantite = $apresAchats->sub($ventes);
-            $jours[$jour] = new JourDeParcours($operationsDuJour[0]->date, $operationsDuJour, $apresDivisions, $apresAchats, $quantite);
+            foreach ($effetsDuJour as $effet) {
+                $groupe = $groupes[spl_object_id($effet->ligne)] ?? self::LIGNE;
+                $applique = self::appliquer($effet, $soldes[$groupe] ?? new Number(0));
+                $appliques[] = $applique;
+                $soldes[$groupe] = $applique->apres;
+
+                if (null === $effet->ligneCible) {
+                    continue;
+                }
+                $cible = $groupes[spl_object_id($effet->ligneCible)] ?? self::LIGNE;
+                if ($cible !== $groupe) {
+                    $soldes[$cible] = ($soldes[$cible] ?? new Number(0))->add($soldes[$groupe]);
+                    unset($soldes[$groupe]);
+                    $groupes = array_map(static fn (int $g): int => $g === $groupe ? $cible : $g, $groupes);
+                }
+            }
+
+            foreach ($operationsDuJour as $operation) {
+                if (FamilleOperation::Acquisition === $operation->type->famille()) {
+                    $groupe = $groupes[spl_object_id($operation->ligne)] ?? self::LIGNE;
+                    $soldes[$groupe] = ($soldes[$groupe] ?? new Number(0))->add(self::quantite($operation));
+                }
+            }
+            $apresAchats = self::somme($soldes);
+            foreach ($operationsDuJour as $operation) {
+                if (FamilleOperation::Vente === $operation->type->famille()) {
+                    $groupe = $groupes[spl_object_id($operation->ligne)] ?? self::LIGNE;
+                    $soldes[$groupe] = ($soldes[$groupe] ?? new Number(0))->sub(self::quantite($operation));
+                }
+            }
+
+            $date = $operationsDuJour[0]->date ?? $effetsDuJour[0]->date;
+            $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $apresAchats, self::somme($soldes));
         }
 
-        return new self($jours, $divisionARenseigner);
+        return new self($jours, $appliques, $divisionARenseigner);
+    }
+
+    /**
+     * Quantité détenue à la fin de chaque jour du parcours (RG-09, RG-177). Elle peut être négative ou nulle ; l'appelant
+     * la ramène à zéro hors période de détention (RG-87).
+     *
+     * @return array<string, Number> par jour « AAAA-MM-JJ », par ordre croissant
+     */
+    public function quantitesParJour(): array
+    {
+        return array_map(static fn (JourDeParcours $jour): Number => $jour->apresVentes, $this->jours);
+    }
+
+    /**
+     * RG-231 : le nombre saisi, tel quel tant que la quantité d'avant est celle du jour de la saisie, sinon recalculé en proportion.
+     */
+    private static function appliquer(EffetTitres $effet, Number $avant): EffetApplique
+    {
+        $arrondi = $avant->round(self::DECIMALES);
+        if (0 === $arrondi->compare($effet->quantiteAvant())) {
+            return new EffetApplique($effet, $avant, $effet->quantiteApres(), false);
+        }
+
+        $apres = $effet->quantiteApres()->mul($arrondi)->div($effet->quantiteAvant(), self::ECHELLE)->round(self::DECIMALES);
+
+        return new EffetApplique($effet, $avant, $apres, true);
+    }
+
+    /**
+     * @param array<int, Number> $soldes
+     */
+    private static function somme(array $soldes): Number
+    {
+        return array_reduce($soldes, static fn (Number $somme, Number $solde): Number => $somme->add($solde), new Number(0));
     }
 
     private static function quantite(Operation $operation): Number

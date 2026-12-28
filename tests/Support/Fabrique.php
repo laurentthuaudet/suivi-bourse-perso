@@ -107,6 +107,16 @@ final class Fabrique
         return $operation;
     }
 
+    /**
+     * Marque l'événement de titres comme traité (RG-232) ; en base, seule une requête du dépôt écrit cet état.
+     */
+    public static function traite(Operation $operation): Operation
+    {
+        new \ReflectionProperty(Operation::class, 'evenementTraite')->setValue($operation, true);
+
+        return $operation;
+    }
+
     public static function operation(Ligne $ligne, TypeOperation $type, string $date, ?string $quantite, ?string $montant, ?Import $import = null): Operation
     {
         return new Operation(

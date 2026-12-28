@@ -48,6 +48,12 @@ class Operation
     #[ORM\Column(options: ['default' => false])]
     public private(set) bool $exclueDuCalcul = false;
 
+    /**
+     * Événement de titres marqué comme traité (RG-232) : écrit par une requête d'état cible, jamais par l'entité.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    public private(set) bool $evenementTraite = false;
+
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false)]

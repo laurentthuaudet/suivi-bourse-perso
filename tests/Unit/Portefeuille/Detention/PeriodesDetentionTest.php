@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Portefeuille\Detention;
 
 use App\Entity\Operation;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,7 +24,7 @@ final class PeriodesDetentionTest extends TestCase
     #[DataProvider('capitaux')]
     public function testRG84CapitalMaxEngage(array $operations, ?string $attendu): void
     {
-        $periodes = PeriodesDetention::calculer(self::operations($operations));
+        $periodes = PeriodesDetention::depuis(ParcoursQuantites::parcourir(self::operations($operations)));
 
         self::assertSame($attendu, $periodes->calculable ? $periodes->capitalMax->round(2)->value : null);
     }
@@ -89,7 +90,7 @@ final class PeriodesDetentionTest extends TestCase
     #[DataProvider('periodes')]
     public function testRG87Periodes(array $operations, array $attendues): void
     {
-        $periodes = PeriodesDetention::calculer(self::operations($operations));
+        $periodes = PeriodesDetention::depuis(ParcoursQuantites::parcourir(self::operations($operations)));
 
         self::assertTrue($periodes->calculable);
         self::assertSame($attendues, array_map(
@@ -138,7 +139,7 @@ final class PeriodesDetentionTest extends TestCase
     #[TestDox('RG-89 — Division sans ratio : périodes non calculables')]
     public function testRG89DivisionSansRatio(): void
     {
-        $periodes = PeriodesDetention::calculer(self::operations([['achat', '2025-01-01', '10', '-1000'], ['division', '2025-02-01', null, null]]));
+        $periodes = PeriodesDetention::depuis(ParcoursQuantites::parcourir(self::operations([['achat', '2025-01-01', '10', '-1000'], ['division', '2025-02-01', null, null]])));
 
         self::assertFalse($periodes->calculable);
         self::assertSame([], $periodes->periodes);

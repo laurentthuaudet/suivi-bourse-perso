@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Panneau\Frise;
 
-use App\Decimal\Decimal;
-use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
-use App\Portefeuille\Detention\QuantiteDetenue;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Performance\PerformanceLigne;
 use BcMath\Number;
 
@@ -75,7 +73,7 @@ final readonly class ValeurDeLaLigne
             return new self(null, CourbeLigneAbsente::divisionIntrouvable(new \DateTimeImmutable($concordance->courtierSansPaire[0])), null);
         }
 
-        $courbe = self::courbe($performance, $operations->retenues, $historique, $concordance, $dernierFlux);
+        $courbe = self::courbe($performance, $operations->parcours, $historique, $concordance, $dernierFlux);
 
         // RG-189 : une division de la source des cours datée pendant une période de détention, absente des opérations.
         $finAxeJour = $finAxe->format('Y-m-d');
@@ -104,13 +102,11 @@ final readonly class ValeurDeLaLigne
     /**
      * RG-191 : un tronçon par période de détention, séparés par un marqueur de coupure (`c = null`, au lendemain de la fin du tronçon précédent).
      *
-     * @param list<Operation> $retenues
-     *
      * @return array{j: list<int>, c: list<int|null>}
      */
-    private static function courbe(PerformanceLigne $performance, array $retenues, CoursDeLaLigne $historique, ConcordanceDivisions $concordance, \DateTimeImmutable $dernierFlux): array
+    private static function courbe(PerformanceLigne $performance, ParcoursQuantites $parcours, CoursDeLaLigne $historique, ConcordanceDivisions $concordance, \DateTimeImmutable $dernierFlux): array
     {
-        $quantites = QuantiteDetenue::parJour($retenues);
+        $quantites = $parcours->quantitesParJour();
 
         // RG-187 : intervalles où le cours coté est ramené à l'unité de la quantité détenue ce jour-là.
         $intervalles = [];
@@ -136,7 +132,7 @@ final readonly class ValeurDeLaLigne
             }
             $enCours = null === $periode->fin;
             $fin = $periode->fin ?? self::finEnCours($performance, $historique, $dernierFlux, $periode->debut);
-            $points = self::periode($periode->debut, $fin, $enCours ? null : self::quantiteAvantLesVentes($retenues, $quantites, $fin), $quantites, $historique, $intervalles);
+            $points = self::periode($periode->debut, $fin, $enCours ? null : $parcours->jours[$fin->format('Y-m-d')]->apresAchats, $quantites, $historique, $intervalles);
 
             // RG-177 : le dernier jour d'une ligne détenue vaut exactement sa valeur actuelle (RG-11).
             if ($enCours && null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
@@ -191,26 +187,6 @@ final readonly class ValeurDeLaLigne
         }
 
         return $points;
-    }
-
-    /**
-     * RG-192 : quantité détenue à la fin du jour qui clôt une période, plus celle des ventes de ce jour ; positive même si les ventes
-     * dépassaient la quantité détenue (RG-09).
-     *
-     * @param list<Operation>       $retenues
-     * @param array<string, Number> $quantites
-     */
-    private static function quantiteAvantLesVentes(array $retenues, array $quantites, \DateTimeImmutable $jour): Number
-    {
-        $cle = $jour->format('Y-m-d');
-        $quantite = $quantites[$cle] ?? new Number(0);
-        foreach ($retenues as $operation) {
-            if (TypeOperation::Vente === $operation->type && $operation->date->format('Y-m-d') === $cle) {
-                $quantite = $quantite->add(Decimal::abs($operation->quantite() ?? new Number(0)));
-            }
-        }
-
-        return $quantite;
     }
 
     /**

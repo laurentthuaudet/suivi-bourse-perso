@@ -40,11 +40,15 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Opérations des titres d'une ligne, dans le même ordre, en une requête.
+     *
+     * @param list<Ligne> $titres
+     *
      * @return list<Operation>
      */
-    public function deLaLigne(Ligne $ligne): array
+    public function deTitres(array $titres): array
     {
-        return $this->findBy(['ligne' => $ligne], self::ORDRE);
+        return $this->findBy(['ligne' => $titres], self::ORDRE);
     }
 
     /**

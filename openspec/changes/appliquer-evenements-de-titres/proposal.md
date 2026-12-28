@@ -98,6 +98,7 @@ Rattachements :
 - RG-228, RG-97, RG-219 — opérations exclues et événements en attente de l'ancien titre : comptés dans les mentions de la ligne.
 - RG-228, RG-74 — l'ancien titre n'est pas compté dans le nombre de lignes.
 - RG-73 — recherche du nom ou du code ISIN de l'ancien titre : trouve la ligne.
+- RG-73 — mots venant de titres différents (« alpha beta », Alpha étant rattachée à Beta) : trouvent la ligne, comme un mot du nom et un morceau du code ISIN.
 - RG-228, RG-132 — panneau d'un import : l'opération garde le nom et le code ISIN de l'ancien titre.
 - RG-228, RG-123 — masquage du portefeuille actuel : celui du code ISIN de la ligne s'applique.
 - RG-230 — opérations de même date : celles de l'ancien titre avant celles du nouveau, à type égal (RG-90).
@@ -173,3 +174,4 @@ Aucune.
 - 28/12/2026 — proposition validée, choix par défaut compris (donneur d'ordre)
 - 28/12/2026 — RG-231 : préremplissage par le nombre recalculé, un seul message par date ; RG-227, RG-243 : messages de succès ; RG-242 : le titre nommé est celui choisi dans la saisie ; RG-230, RG-236 : ordre à date égale ; noms des boutons pour les lecteurs d'écran (analyste)
 - 28/12/2026 — RG-236 : « remplacé par un autre titre » au lieu de « par ce titre », faux dans une chaîne de rattachements (analyste)
+- 28/12/2026 — RG-73 : les mots cherchés peuvent venir de titres différents d'une même ligne (analyste)
