@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { oublierLeDepliage } from './lignes_a_corriger_controller.js';
 
 /*
  * Menu latéral (RG-161 à RG-165). L'état « ouvert » ou « ferme » est l'attribut data-menu de <html> : il est posé par un script de <head>
@@ -10,6 +11,8 @@ import { Controller } from '@hotwired/stimulus';
  * - Fenêtre étroite (RG-163) : chaque page s'affiche menu fermé ; ouvert, le menu est par-dessus la page, rendue inerte (Tab reste dans le menu).
  *   Un lien, Échap, un clic sur le voile ou le bouton le ferment ; le clic sur le voile n'atteint pas la page. Cet état n'est jamais retenu.
  * Aucun rechargement : la page garde son tri, sa recherche, sa saisie, son message et sa position.
+ * Le menu dit aussi quand la liste des lignes est quittée (une autre de ses pages s'affiche, ou clic sur « Lignes ») : le message des lignes à
+ * corriger est alors de nouveau replié (RG-251).
  */
 const CLE = 'menu';
 const LARGE = '(min-width: 1024px)';
@@ -77,6 +80,10 @@ export default class extends Controller {
         this.#observateur.observe(racine, { attributes: true, attributeFilter: ['data-menu'] });
         // Une page qui s'affiche menu ouvert sur fenêtre étroite (retour par l'historique) est ramenée à l'état fermé.
         this.#synchroniser();
+        const courante = this.element.querySelector('nav a[aria-current="page"]');
+        if (courante && courante.id !== 'menu-lignes') {
+            oublierLeDepliage();
+        }
         // Le premier affichage, comme tout affichage de page, se fait sans animation.
         requestAnimationFrame(() => requestAnimationFrame(() => delete racine.dataset.menuInstantane));
     }
@@ -98,6 +105,10 @@ export default class extends Controller {
 
     // Clic sur un lien du menu : sur fenêtre étroite, le menu se ferme et la page demandée s'affiche menu fermé (RG-163).
     lien(event) {
+        // RG-251 : « Lignes » réaffiche le message replié ; un clic qui ouvre un autre onglet ne touche pas à la page en cours.
+        if (event.target.closest('#menu-lignes') && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            oublierLeDepliage();
+        }
         if (!large() && event.target.closest('a')) {
             poser('ferme');
             this.#refleter();

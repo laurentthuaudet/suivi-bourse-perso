@@ -253,7 +253,6 @@ final class UneSeuleLigneTest extends TestFonctionnel
         self::assertSame('2 100,00 €', self::cellule($liste, self::ALPHA_SE, 'valeur-actuelle'));
         self::assertSame('6 100,00 €', $liste->filter('#chiffre-total-investi dd')->text());
         self::assertSame('2 100,00 €', $liste->filter('#chiffre-valeur-actuelle dd')->text());
-        self::assertCount(1, $liste->filter('#frise-portefeuille'));
 
         foreach ([$alpha, $nv] as $ancien) {
             $this->client->request('GET', '/ligne/'.$ancien->getId(), server: ['HTTP_TURBO_FRAME' => 'panneau']);

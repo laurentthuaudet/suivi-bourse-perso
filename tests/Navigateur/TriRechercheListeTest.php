@@ -581,7 +581,6 @@ final class TriRechercheListeTest extends NavigateurTestCase
         $this->portefeuille();
         $this->ecran(900, 250);
         $this->navigateur->request('GET', $adresse);
-        $this->attendreFrisePortefeuille();
         $this->champ()->click();
         $this->pilote()->switchTo()->activeElement()->sendKeys(WebDriverKeys::TAB);
         self::assertSame(substr($bouton, 1), $this->elementActif(), 'Tab atteint le bouton.');

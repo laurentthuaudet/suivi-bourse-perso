@@ -90,7 +90,7 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertSame('Sanofi', $crawler->filter('tr.ligne:not([hidden]) td.instrument a')->text());
     }
 
-    #[TestDox('RG-61 — Six chiffres clés au-dessus du tableau, dans l\'ordre : investi, perçu, valeur actuelle, gain total, performance, CW8 à flux identiques')]
+    #[TestDox('RG-61 — Sept chiffres clés au-dessus du tableau, dans l\'ordre : investi, perçu, argent net engagé, valeur actuelle, gain total, performance, CW8 à flux identiques')]
     public function testRG61ChiffresCles(): void
     {
         $this->sanofiSoldee();
@@ -99,16 +99,47 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Total investi', 'Total perçu', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'],
+            ['Total investi', 'Total perçu', 'Argent net engagé', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'],
             $crawler->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
         self::assertSame('3 700,00 €', self::chiffre($crawler, 'total-investi'));
         self::assertSame('2 797,30 €', self::chiffre($crawler, 'total-percu'));
+        self::assertSame('902,70 €', self::chiffre($crawler, 'argent-net-engage'));
         self::assertSame('1 400,00 €', self::chiffre($crawler, 'valeur-actuelle'));
         self::assertSame('+497,30 €', self::chiffre($crawler, 'gain-total'));
         self::assertMatchesRegularExpression('/^-?\d+,\d{2} %$/', self::chiffre($crawler, 'performance'));
         $position = static fn (string $selecteur): int => (int) strpos($crawler->html(), $selecteur);
         self::assertLessThan($position('id="lignes"'), $position('id="chiffres-cles"'));
+    }
+
+    #[TestDox('RG-244 — Une ligne soldée et une ligne détenue : « 1 400,00 € », suivi de « Total investi moins total perçu » (scénario)')]
+    public function testRG244LigneSoldeeEtLigneDetenue(): void
+    {
+        $alpha = F::ligne('Alpha', 'FR0000000001');
+        $beta = F::ligne('Beta', 'FR0000000002');
+        $import = self::nouvelImport();
+        $this->enregistrer($alpha, [F::achat($alpha, '2025-01-02', '10', '-1000', $import), F::vente($alpha, '2025-06-02', '10', '1500', $import)]);
+        $this->enregistrer($beta, [F::achat($beta, '2025-01-02', '10', '-2000', $import), F::dividende($beta, '2025-06-02', '100', $import)]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('1 400,00 €', self::chiffre($crawler, 'argent-net-engage'));
+        self::assertSame('Argent net engagé 1 400,00 € Total investi moins total perçu', $crawler->filter('#chiffre-argent-net-engage')->text());
+        // C01 : Beta est détenue sans cours, la valeur actuelle manque, pas l'argent net engagé.
+        self::assertSame('—', self::chiffre($crawler, 'valeur-actuelle'));
+    }
+
+    #[TestDox('RG-244 — Plus d\'argent revenu que sorti : « -500,00 € », sans couleur (scénario)')]
+    public function testRG244MontantNegatifSansCouleur(): void
+    {
+        $alpha = F::ligne('Alpha', 'FR0000000001');
+        $import = self::nouvelImport();
+        $this->enregistrer($alpha, [F::achat($alpha, '2025-01-02', '10', '-1000', $import), F::vente($alpha, '2025-06-02', '10', '1500', $import)]);
+
+        $crawler = $this->client->request('GET', '/');
+
+        self::assertSame('-500,00 €', self::chiffre($crawler, 'argent-net-engage'));
+        self::assertNull($crawler->filter('#chiffre-argent-net-engage dd')->first()->attr('class'));
     }
 
     #[TestDox('RG-09 / RG-109 — Division d\'actions renseignée : pastille « 50 actions »')]

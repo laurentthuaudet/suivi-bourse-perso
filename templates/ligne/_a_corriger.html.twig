@@ -1,0 +1,14 @@
+{# RG-245 à RG-251 : lignes dont un chiffre est faux ou absent. Toutes sont rendues ; au-delà de 5, la feuille de style masque les suivantes tant que le
+   bloc n'est pas déplié (RG-250), et seulement si les scripts sont actifs : sans JavaScript tout est visible et le bouton ne l'est pas. #}
+{% set nombre = aCorriger|length %}
+<section id="lignes-a-corriger" class="a-corriger" aria-label="Lignes à corriger" data-controller="lignes-a-corriger" data-action="panneau:montrer->lignes-a-corriger#deplier">
+    <p>{{ 1 == nombre ? '1 ligne demande votre intervention. Ses chiffres et ceux du portefeuille peuvent être inexacts ou absents.' : nombre ~ ' lignes demandent votre intervention. Leurs chiffres et ceux du portefeuille peuvent être inexacts ou absents.' }}</p>
+    <ul>
+        {% for entree in aCorriger %}
+            <li><a href="{{ path('ligne_panneau', {id: entree.ligne.id}|merge(etat.parametres)) }}" data-panneau-id="{{ entree.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ entree.ligne.instrument }}</a> : {{ entree.motifs|join(' ; ') }}</li>
+        {% endfor %}
+    </ul>
+    {% if nombre > 5 %}
+        <button type="button" data-action="lignes-a-corriger#afficher">{{ 6 == nombre ? "Afficher l'autre ligne" : 'Afficher les ' ~ (nombre - 5) ~ ' autres lignes' }}</button>
+    {% endif %}
+</section>

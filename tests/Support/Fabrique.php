@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Cours\DivisionPubliee;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
+use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Performance\SerieCw8;
+use App\Portefeuille\Performance\SerieJournaliere;
 use BcMath\Number;
 
 /**
@@ -42,6 +45,28 @@ final class Fabrique
         ksort($cours);
 
         return new SerieCw8(array_keys($cours), array_values(array_map(self::nombre(...), $cours)));
+    }
+
+    /**
+     * Cours conservés d'une ligne, jour « AAAA-MM-JJ » => clôture ; devise étrangère, taux et divisions publiées facultatifs.
+     *
+     * @param array<string, string> $cours
+     * @param array<string, string> $taux
+     * @param list<DivisionPubliee> $divisions
+     */
+    public static function coursDeLaLigne(array $cours, ?string $devise = null, array $taux = [], array $divisions = []): CoursDeLaLigne
+    {
+        return new CoursDeLaLigne(self::serie($cours), $devise, [] === $taux ? null : self::serie($taux), $divisions);
+    }
+
+    /**
+     * @param array<string, string> $valeurs jour « AAAA-MM-JJ » => valeur
+     */
+    public static function serie(array $valeurs): SerieJournaliere
+    {
+        ksort($valeurs);
+
+        return new SerieJournaliere(array_keys($valeurs), array_values(array_map(self::nombre(...), $valeurs)));
     }
 
     public static function ligne(string $instrument = 'Action fictive', string $isin = 'FR0000000001', ?string $coursEur = null, ?string $coursDate = null, ?string $symbole = 'FIC:xpar'): Ligne
@@ -110,9 +135,9 @@ final class Fabrique
     /**
      * Marque l'événement de titres comme traité (RG-232) ; en base, seule une requête du dépôt écrit cet état.
      */
-    public static function traite(Operation $operation): Operation
+    public static function traite(Operation $operation, bool $traite = true): Operation
     {
-        new \ReflectionProperty(Operation::class, 'evenementTraite')->setValue($operation, true);
+        new \ReflectionProperty(Operation::class, 'evenementTraite')->setValue($operation, $traite);
 
         return $operation;
     }

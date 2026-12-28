@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Portefeuille\Performance;
 
+use App\Entity\EffetTitres;
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
+use App\Portefeuille\Titres\ChainesDeTitres;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Gain, chiffres clés, tri par statut, date des derniers cours (RG-59 à RG-64, RG-27, RG-15, RG-26, RG-28).
+ * Gain, chiffres clés, tri par statut, date des derniers cours (RG-59 à RG-64, RG-27, RG-15, RG-26, RG-28, RG-244).
  */
 final class ChiffresClesTest extends TestCase
 {
@@ -87,6 +90,72 @@ final class ChiffresClesTest extends TestCase
     {
         yield 'RG-59 — flux de même signe : dividende seul' => ['10.00'];
         yield 'RG-59 — calcul sans solution (+100, -300, +250)' => ['50.00'];
+    }
+
+    // RG-244 — Argent net engagé
+
+    /**
+     * @param list<callable(Ligne): Operation> $operations
+     */
+    #[TestDox('RG-244 — Total investi moins total perçu, toujours calculable')]
+    #[DataProvider('argentsEngages')]
+    public function testRG244ArgentNetEngage(?string $cours, array $operations, string $attendu): void
+    {
+        $ligne = F::ligne('Alpha', 'FR0000000001', $cours, null === $cours ? null : '2026-12-01');
+        $performance = CalculPerformance::ligne($ligne, OperationsLigne::depuis(array_map(static fn (callable $o): Operation => $o($ligne), $operations)));
+
+        $chiffres = CalculPerformance::portefeuille([$performance]);
+
+        self::assertSame($attendu, $chiffres->argentNetEngage()->round(2)->value);
+        // RG-60 : quand le gain total est calculable, il est la valeur actuelle moins l'argent net engagé.
+        if (null !== $chiffres->gainTotal && null !== $chiffres->valeurActuelle) {
+            self::assertSame($chiffres->gainTotal->round(2)->value, $chiffres->valeurActuelle->sub($chiffres->argentNetEngage())->round(2)->value);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{?string, list<callable(Ligne): Operation>, string}>
+     */
+    public static function argentsEngages(): iterable
+    {
+        $achat = static fn (Ligne $l): Operation => F::achat($l, '2025-01-02', '10', '-1000');
+        $vente = static fn (string $montant): \Closure => static fn (Ligne $l): Operation => F::vente($l, '2025-06-02', '10', $montant);
+        $somme = static fn (TypeOperation $type, string $montant): \Closure => static fn (Ligne $l): Operation => F::operation($l, $type, '2025-07-01', null, $montant);
+
+        yield 'détenue sans cours : le chiffre reste donné' => [null, [$achat], '1000.00'];
+        yield 'division sans ratio : le chiffre reste donné' => ['120', [$achat, static fn (Ligne $l): Operation => F::division($l, '2025-03-03', null)], '1000.00'];
+        yield 'détenue avec cours' => ['120', [$achat], '1000.00'];
+        yield 'perçu égal à investi' => [null, [$achat, $vente('1000')], '0.00'];
+        yield 'perçu supérieur à investi' => [null, [$achat, $vente('1500')], '-500.00'];
+        yield 'vente exclue : ne compte pas' => ['120', [$achat, static fn (Ligne $l): Operation => F::exclue(F::vente($l, '2025-06-02', '5', '900'))], '1000.00'];
+        yield 'toutes les opérations exclues' => [null, [
+            static fn (Ligne $l): Operation => F::exclue(F::achat($l, '2025-01-02', '10', '-1000')),
+            static fn (Ligne $l): Operation => F::exclue(F::dividende($l, '2025-02-03', '30')),
+        ], '0.00'];
+        yield 'transfert entrant compté comme un achat' => ['120', [static fn (Ligne $l): Operation => F::transfert($l, '2025-01-02', '10', '-800')], '800.00'];
+        yield 'événement en argent positif' => ['120', [$achat, $somme(TypeOperation::RemboursementCapital, '50')], '950.00'];
+        yield 'événement en argent négatif' => ['120', [$achat, $somme(TypeOperation::ContrePassationDividende, '-5')], '1005.00'];
+        yield 'part en argent d\'un événement de titres, positive' => ['120', [$achat, $somme(TypeOperation::Scission, '50')], '950.00'];
+        yield 'part en argent d\'un événement de titres, négative' => ['120', [$achat, $somme(TypeOperation::Scission, '-1')], '1001.00'];
+    }
+
+    #[TestDox('RG-244 / RG-228 — Rattachement d\'un ancien titre : argent net engagé inchangé')]
+    public function testRG244Rattachement(): void
+    {
+        $alpha = F::ligne('Alpha', 'FR0000000001');
+        $nv = F::ligne('Alpha NV', 'FR0000000002', '12', '2026-12-01');
+        $anciennes = [F::achat($alpha, '2024-01-02', '600', '-1000'), F::dividende($alpha, '2024-06-03', '30')];
+        $nouvelles = [F::achat($nv, '2025-01-02', '10', '-200')];
+        $separees = CalculPerformance::portefeuille([
+            CalculPerformance::ligne($alpha, OperationsLigne::depuis($anciennes)),
+            CalculPerformance::ligne($nv, OperationsLigne::depuis($nouvelles)),
+        ]);
+
+        $chaines = new ChainesDeTitres([EffetTitres::rattachement($alpha, $nv, new \DateTimeImmutable('2024-09-02'), F::nombre('600'), F::nombre('600'))]);
+        $reunies = CalculPerformance::portefeuille([CalculPerformance::ligne($nv, $chaines->operationsLigne($nv, [...$anciennes, ...$nouvelles]))]);
+
+        self::assertSame('1170.00', $separees->argentNetEngage()->round(2)->value);
+        self::assertSame('1170.00', $reunies->argentNetEngage()->round(2)->value);
     }
 
     // RG-60 — Gain total

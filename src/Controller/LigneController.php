@@ -242,7 +242,7 @@ final class LigneController extends AbstractController
             'colonnes' => ColonneTri::cases(),
             'chiffres' => $liste->chiffres,
             'cw8' => $liste->cw8,
-            'frise' => $liste->frise,
+            'aCorriger' => $liste->aCorriger,
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => $panneau,
             'focus' => null === $panneau ? null : $this->operationAFocaliser($request),

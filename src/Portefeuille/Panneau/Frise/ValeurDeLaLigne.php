@@ -15,7 +15,7 @@ use BcMath\Number;
  * Valeur de la ligne jour après jour pendant chaque période de détention (RG-177, RG-191) : quantité détenue × cours coté, en euros (RG-184),
  * divisions et effets recalés (RG-187, RG-237) ou contrôlés (RG-188, RG-189) ; une période close finit sur la valeur avant les ventes du jour
  * (RG-192). Elle n'est pas tracée pour une ligne qui a un ancien titre (RG-236).
- * Calcul pur : rien n'est stocké.
+ * Les contrôles précèdent le tracé : le message de la liste (RG-249) les reprend sans tracer. Calcul pur : rien n'est stocké.
  */
 final readonly class ValeurDeLaLigne
 {
@@ -37,6 +37,34 @@ final readonly class ValeurDeLaLigne
      */
     public static function calculer(PerformanceLigne $performance, OperationsLigne $operations, CoursDeLaLigne $historique, \DateTimeImmutable $finAxe, \DateTimeImmutable $dernierFlux): self
     {
+        $controle = self::controler($performance, $operations, $historique);
+        if (!$controle instanceof ConcordanceDivisions) {
+            return new self(null, $controle, null);
+        }
+        $courbe = self::courbe($performance, $operations->parcours, $historique, $controle, $dernierFlux);
+
+        return new self($courbe, null, self::premiereDivisionNonSuivie($performance, $controle, $finAxe));
+    }
+
+    /**
+     * RG-189, RG-249 : plus ancienne division publiée absente des opérations, ou `null` ; `null` aussi quand la courbe n'est pas tracée,
+     * le message n'est alors pas donné. La courbe n'est pas calculée.
+     *
+     * @param \DateTimeImmutable $finAxe fin de la période en cours : aujourd'hui pour une ligne détenue
+     */
+    public static function divisionNonSuivie(PerformanceLigne $performance, OperationsLigne $operations, CoursDeLaLigne $historique, \DateTimeImmutable $finAxe): ?\DateTimeImmutable
+    {
+        $controle = self::controler($performance, $operations, $historique);
+
+        return $controle instanceof ConcordanceDivisions ? self::premiereDivisionNonSuivie($performance, $controle, $finAxe) : null;
+    }
+
+    /**
+     * Ce qui doit être vrai pour tracer la courbe : la concordance des divisions si elle l'est, sinon la raison de son absence ;
+     * `null` sans période de détention, il n'y a alors rien à dire.
+     */
+    private static function controler(PerformanceLigne $performance, OperationsLigne $operations, CoursDeLaLigne $historique): ConcordanceDivisions|CourbeLigneAbsente|null
+    {
         // RG-179 : une division sans ratio.
         $divisionsCourtier = [];
         foreach ($operations->retenues as $operation) {
@@ -45,7 +73,7 @@ final readonly class ValeurDeLaLigne
             }
             $ratio = $operation->ratioDivision();
             if (null === $ratio) {
-                return new self(null, CourbeLigneAbsente::ratioManquant(), null);
+                return CourbeLigneAbsente::ratioManquant();
             }
             $jour = $operation->date->format('Y-m-d');
             $divisionsCourtier[$jour] = isset($divisionsCourtier[$jour]) ? $divisionsCourtier[$jour]->mul($ratio) : $ratio;
@@ -53,24 +81,24 @@ final readonly class ValeurDeLaLigne
 
         $periodes = $performance->periodes->periodes;
         if ([] === $periodes) {
-            return new self(null, null, null);
+            return null;
         }
         $debut = $periodes[0]->debut;
 
         // RG-236 : le plus ancien rattachement, les rattachements étant dans l'ordre de RG-230.
         $rattachement = array_first($operations->rattachements);
         if (null !== $rattachement) {
-            return new self(null, CourbeLigneAbsente::ancienTitre($rattachement->effet->ligne->instrument, $rattachement->effet->date), null);
+            return CourbeLigneAbsente::ancienTitre($rattachement->effet->ligne->instrument, $rattachement->effet->date);
         }
 
         // RG-178 : cours, puis taux de change, manquants au premier jour de détention.
         $jourCoursDebut = $historique->cours->jourAu($debut);
         if (null === $jourCoursDebut) {
-            return new self(null, CourbeLigneAbsente::coursInconnu($debut), null);
+            return CourbeLigneAbsente::coursInconnu($debut);
         }
         // RG-184 : le taux est celui du jour du cours retenu ; ce contrôle garantit un taux à tous les points suivants.
         if ($historique->convertit() && null === $historique->taux?->valeurAu($jourCoursDebut)) {
-            return new self(null, CourbeLigneAbsente::tauxInconnu($debut, $historique->devise ?? ''), null);
+            return CourbeLigneAbsente::tauxInconnu($debut, $historique->devise ?? '');
         }
 
         // RG-188, RG-237 : une division ou un effet sans équivalent chez la source des cours.
@@ -80,24 +108,29 @@ final readonly class ValeurDeLaLigne
         if (null !== $sansPaire) {
             $jour = new \DateTimeImmutable($sansPaire->jour);
 
-            return new self(null, null === $sansPaire->evenement
+            return null === $sansPaire->evenement
                 ? CourbeLigneAbsente::divisionIntrouvable($jour)
-                : CourbeLigneAbsente::effetIntrouvable($sansPaire->evenement, $jour), null);
+                : CourbeLigneAbsente::effetIntrouvable($sansPaire->evenement, $jour);
         }
 
-        $courbe = self::courbe($performance, $operations->parcours, $historique, $concordance, $dernierFlux);
+        return $concordance;
+    }
 
-        // RG-189 : une division de la source des cours datée pendant une période de détention, absente des opérations.
+    /**
+     * RG-189 : une division de la source des cours datée pendant une période de détention, absente des opérations.
+     */
+    private static function premiereDivisionNonSuivie(PerformanceLigne $performance, ConcordanceDivisions $concordance, \DateTimeImmutable $finAxe): ?\DateTimeImmutable
+    {
         $finAxeJour = $finAxe->format('Y-m-d');
         foreach ($concordance->sourceSansPaire as $jour) {
-            foreach ($periodes as $periode) {
+            foreach ($performance->periodes->periodes as $periode) {
                 if ($jour >= $periode->debut->format('Y-m-d') && $jour <= ($periode->fin?->format('Y-m-d') ?? $finAxeJour)) {
-                    return new self($courbe, null, new \DateTimeImmutable($jour));
+                    return new \DateTimeImmutable($jour);
                 }
             }
         }
 
-        return new self($courbe, null, null);
+        return null;
     }
 
     /**

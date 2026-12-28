@@ -1,11 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
-import { formaterEuros, graduations, infobulleDeLaValeur, infobulleDesOperations, infobulleDuJour, LIBELLE_LIGNE } from '../portefeuille/frise.js';
+import { formaterEuros, graduations, infobulleDeLaValeur, infobulleDesOperations, infobulleDuJour } from '../portefeuille/frise.js';
 
 /* stimulusFetch: 'lazy' */
 
 /*
- * Frise des opérations d'une ligne (RG-166 à RG-176), dans le panneau ou sa page de secours, et frise du portefeuille de la liste des lignes (RG-196 à RG-213) :
- * même contrôleur, même format de données ; seul le libellé de la courbe de valeur change (valeur Stimulus « libelle-valeur »).
+ * Frise des opérations d'une ligne (RG-166 à RG-176), dans le panneau ou sa page de secours.
  * Le serveur a tout calculé (data-frise-donnees-value) : numéros de jour entiers et centimes. Ici : (1) chargement de Chart.js à la demande,
  * (2) dessin des courbes, des points et des bandes, (3) infobulle HTML, (4) suivi du thème, (5) message de RG-175 si le dessin échoue.
  * Chart.js n'est pas importé statiquement : le panneau n'en dépend pas, et sans lui la frise est remplacée par son message.
@@ -29,9 +28,9 @@ function pointIsole(contexte) {
 
 export default class extends Controller {
     static targets = ['graphique', 'canvas', 'infobulle', 'indisponible'];
-    static values = { donnees: Object, libelleValeur: { type: String, default: LIBELLE_LIGNE } };
+    static values = { donnees: Object };
 
-    // Lues une seule fois : le getter d'une valeur Stimulus reparse le JSON à chaque lecture (jusqu'à plusieurs Mo pour la frise du portefeuille).
+    // Lues une seule fois : le getter d'une valeur Stimulus reparse le JSON à chaque lecture.
     #donnees = null;
     #Chart = null;
     #graphique = null;
@@ -55,7 +54,6 @@ export default class extends Controller {
             this.#Chart = await this.#charger();
         } catch {
             this.#echec();
-            this.dispatch('prete');
 
             return;
         }
@@ -63,8 +61,6 @@ export default class extends Controller {
             return;
         }
         this.#dessiner();
-        // La frise change la hauteur de la page en apparaissant : ce qui retient une position de défilement attend ce signal.
-        this.dispatch('prete');
     }
 
     disconnect() {
@@ -297,7 +293,7 @@ export default class extends Controller {
         const { chartArea, scales } = this.#graphique;
         let contenu = this.#pointTouche(x, y);
         if (contenu === null && x >= chartArea.left && x <= chartArea.right && y >= chartArea.top && y <= chartArea.bottom) {
-            contenu = infobulleDuJour(this.#donnees, Math.round(scales.x.getValueForPixel(x)), this.libelleValeurValue);
+            contenu = infobulleDuJour(this.#donnees, Math.round(scales.x.getValueForPixel(x)));
         }
         if (contenu === null) {
             this.#masquer();

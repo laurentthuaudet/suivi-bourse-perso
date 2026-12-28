@@ -59,7 +59,7 @@ final readonly class TronconDeFrise
      *
      * @return list<array{Operation, Flux}>
      */
-    public static function paires(array $retenues): array
+    private static function paires(array $retenues): array
     {
         $paires = [];
         foreach ($retenues as $operation) {
@@ -74,15 +74,15 @@ final readonly class TronconDeFrise
     }
 
     /**
-     * Un tronçon par période donnée, avec les flux datés de la période (sans ceux des ventes du jour qui clôt une période close, RG-192, RG-203) ;
-     * les flux hors de toute période n'y figurent pas. Les périodes sont celles d'une ligne (RG-191) ou du portefeuille (RG-197).
+     * Un tronçon par période donnée, avec les flux datés de la période (sans ceux des ventes du jour qui clôt une période close, RG-192) ;
+     * les flux hors de toute période n'y figurent pas (RG-191).
      *
      * @param list<PeriodeDetention>       $periodes
      * @param list<array{Operation, Flux}> $paires
      *
      * @return list<self>
      */
-    public static function pourPeriodes(array $periodes, array $paires, \DateTimeImmutable $finAxe): array
+    private static function pourPeriodes(array $periodes, array $paires, \DateTimeImmutable $finAxe): array
     {
         $troncons = [];
         foreach ($periodes as $periode) {

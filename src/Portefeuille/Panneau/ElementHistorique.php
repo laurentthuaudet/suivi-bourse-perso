@@ -66,15 +66,10 @@ final readonly class ElementHistorique
         return FamilleOperation::EvenementDeTitres === $this->operation->type->famille();
     }
 
-    /**
-     * @param string|null $instrument nom de l'instrument, quand le libellé doit le nommer (frise du portefeuille, RG-199)
-     */
-    public static function libelleDivision(?Number $ratio, ?string $instrument = null): string
+    public static function libelleDivision(?Number $ratio): string
     {
-        $de = null === $instrument ? '' : ' de '.$instrument;
-
         return null === $ratio
-            ? \sprintf('Division d\'actions%s (ratio à renseigner)', $de)
-            : \sprintf('Division d\'actions%s (ratio %s)', $de, str_replace('.', ',', Decimal::compact($ratio)));
+            ? 'Division d\'actions (ratio à renseigner)'
+            : \sprintf('Division d\'actions (ratio %s)', str_replace('.', ',', Decimal::compact($ratio)));
     }
 }

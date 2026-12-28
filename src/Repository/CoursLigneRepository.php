@@ -10,6 +10,7 @@ use App\Entity\CoursLigne;
 use App\Portefeuille\Performance\SerieJournaliere;
 use BcMath\Number;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -112,16 +113,23 @@ class CoursLigneRepository extends ServiceEntityRepository
     }
 
     /**
-     * Les cours conservés de toutes les lignes, triés par jour, en une seule requête (frise du portefeuille, RG-196) : la liste des lignes ne
-     * fait pas une requête par ligne. Les lignes sans cours n'ont pas d'entrée.
+     * Les cours conservés des lignes données, triés par jour, en une seule requête (RG-249) : la liste des lignes ne fait pas une requête
+     * par ligne. Une ligne sans cours n'a pas d'entrée.
+     *
+     * @param non-empty-list<int> $lignesIds
      *
      * @return array<int, SerieJournaliere> par identifiant de ligne
      */
-    public function series(): array
+    public function series(array $lignesIds): array
     {
         $jours = [];
         $clotures = [];
-        foreach ($this->getEntityManager()->getConnection()->executeQuery('SELECT ligne_id, jour, cloture FROM cours_ligne ORDER BY ligne_id, jour')->iterateNumeric() as [$ligne, $jour, $cloture]) {
+        $cours = $this->getEntityManager()->getConnection()->executeQuery(
+            'SELECT ligne_id, jour, cloture FROM cours_ligne WHERE ligne_id IN (:lignes) ORDER BY ligne_id, jour',
+            ['lignes' => $lignesIds],
+            ['lignes' => ArrayParameterType::INTEGER],
+        );
+        foreach ($cours->iterateNumeric() as [$ligne, $jour, $cloture]) {
             if (!\is_int($ligne) || !\is_string($jour) || !\is_string($cloture) || !is_numeric($cloture)) {
                 throw new \UnexpectedValueException('Cours de ligne illisible.');
             }

@@ -103,11 +103,10 @@ export function valeurDuJour(jours, valeurs, jour) {
 /**
  * Infobulle d'un jour sur les courbes (RG-173) : « Argent net engagé », puis, si ce jour est couvert par la courbe correspondante,
  * « Valeur de la ligne » (RG-177) et « CW8 à flux identiques » ; `null` hors d'une période de détention (RG-191).
- * Le libellé de la valeur est « Valeur du portefeuille » sur la frise du portefeuille (RG-208).
  *
  * @returns {{date: string, lignes: string[]}|null}
  */
-export function infobulleDuJour(donnees, jour, libelleValeur = LIBELLE_LIGNE) {
+export function infobulleDuJour(donnees, jour) {
     const { escalier, ligne, cw8 } = donnees;
     const argent = valeurDuJour(escalier.map((m) => m[0]), escalier.map((m) => m[1]), jour);
     if (argent === null) {
@@ -116,7 +115,7 @@ export function infobulleDuJour(donnees, jour, libelleValeur = LIBELLE_LIGNE) {
     const lignes = [`${LIBELLE_ARGENT} : ${formaterCentimes(argent)}`];
     const valeurLigne = ligne === null ? null : valeurDuJour(ligne.j, ligne.c, jour);
     if (valeurLigne !== null) {
-        lignes.push(`${libelleValeur} : ${formaterCentimes(valeurLigne)}`);
+        lignes.push(`${LIBELLE_LIGNE} : ${formaterCentimes(valeurLigne)}`);
     }
     const valeurCw8 = cw8 === null ? null : valeurDuJour(cw8.j, cw8.c, jour);
     if (valeurCw8 !== null) {

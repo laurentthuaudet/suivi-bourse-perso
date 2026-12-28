@@ -14,7 +14,6 @@ use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Tests\Support\Fabrique as F;
-use App\Tests\Support\FriseDuPortefeuille as P;
 use BcMath\Number;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -29,7 +28,14 @@ final class FriseEvenementsTest extends TestCase
     #[DataProvider('points')]
     public function testRG167TypeDePoint(TypeOperation $type, ?string $montant, string $point): void
     {
-        self::assertSame($point, FriseLigne::typeDePoint(F::operation(F::ligne(), $type, '2025-06-12', null, $montant)));
+        $ligne = F::ligne();
+
+        $frise = self::frise($ligne, [
+            F::achat($ligne, '2025-01-02', '1', '-100'),
+            F::operation($ligne, $type, '2025-06-12', null, $montant),
+        ]);
+
+        self::assertSame([['achat'], [$point]], array_column($frise->donnees()['operations'], 't'));
     }
 
     /**
@@ -160,7 +166,7 @@ final class FriseEvenementsTest extends TestCase
             F::operation($ligne, TypeOperation::Regroupement, '2025-06-02', null, null),
         ];
         $retenues = OperationsLigne::depuis($operations);
-        $cours = P::cours(['2025-01-02' => '5', '2025-12-31' => '5'], divisions: [new DivisionPubliee('2025-06-02', new Number(1), new Number(10))]);
+        $cours = F::coursDeLaLigne(['2025-01-02' => '5', '2025-12-31' => '5'], divisions: [new DivisionPubliee('2025-06-02', new Number(1), new Number(10))]);
 
         $frise = FriseLigne::calculer(CalculPerformance::ligne($ligne, $retenues), $retenues, F::serieCw8(['2000-01-03' => '100']), new \DateTimeImmutable('2026-01-02'), $cours);
 

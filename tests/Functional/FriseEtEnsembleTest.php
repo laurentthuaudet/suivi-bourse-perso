@@ -42,7 +42,7 @@ final class FriseEtEnsembleTest extends TestEffets
         parent::tearDown();
     }
 
-    #[TestDox('RG-236 / RG-204 / RG-167 — Ligne avec un ancien titre : valeur non tracée et écartée des courbes du portefeuille, points conservés, chiffres clés complets')]
+    #[TestDox('RG-236 / RG-167 — Ligne avec un ancien titre : valeur non tracée, points conservés, chiffres clés complets')]
     public function testRG236AncienTitre(): void
     {
         $alpha = $this->alpha('600');
@@ -59,13 +59,11 @@ final class FriseEtEnsembleTest extends TestEffets
         self::assertSame(intdiv(new \DateTimeImmutable('2021-01-05', new \DateTimeZone('UTC'))->getTimestamp(), 86_400), self::donnees($panneau, '#frise')['debut']);
         // Les deux achats restent affichés ; le rattachement sans événement n'a pas de point.
         self::assertCount(2, (array) self::donnees($panneau, '#frise')['operations']);
-        self::assertStringContainsString('Alpha NV', implode(' ', self::textes($liste, '#frise-portefeuille [id^="frise-portefeuille-ligne-ecartee"]')));
-        self::assertCount(2, (array) self::donnees($liste, '#frise-portefeuille')['operations']);
         self::assertSame('3 000,00 €', $liste->filter('#chiffre-total-investi dd')->text());
         self::assertSame('6 100,00 €', $liste->filter('#chiffre-valeur-actuelle dd')->text());
     }
 
-    #[TestDox('RG-236 / RG-194 — Ancien titre et flux sans période de détention : seul le message de RG-194, la ligne n\'est pas signalée comme écartée')]
+    #[TestDox('RG-236 / RG-194 — Ancien titre et flux sans période de détention : seul le message de RG-194')]
     public function testRG236SansPeriode(): void
     {
         $nv = $this->creer('Alpha NV', self::NV);
@@ -78,7 +76,6 @@ final class FriseEtEnsembleTest extends TestEffets
 
         self::assertCount(1, $panneau->filter('#frise-sans-periode'));
         self::assertCount(0, $panneau->filter('#frise-valeur-ligne-absente'));
-        self::assertCount(0, $this->liste()->filter('#frise-portefeuille [id^="frise-portefeuille-ligne-ecartee"]'));
     }
 
     #[TestDox('RG-237 / RG-167 — Effet au nombre inchangé : aucune division attendue, courbe tracée, point de l\'événement inchangé')]
@@ -97,7 +94,7 @@ final class FriseEtEnsembleTest extends TestEffets
         self::assertCount(\count((array) $points), (array) self::donnees($panneau, '#frise')['operations']);
     }
 
-    #[TestDox('RG-237 — Regroupement non publié par la source : « Regroupement d\'actions du 03/03/2025 introuvable… », aussi écartée de la frise du portefeuille')]
+    #[TestDox('RG-237 — Regroupement non publié par la source : « Regroupement d\'actions du 03/03/2025 introuvable… »')]
     public function testRG237Introuvable(): void
     {
         $alpha = $this->alpha();
@@ -110,7 +107,6 @@ final class FriseEtEnsembleTest extends TestEffets
             'Regroupement d\'actions du 03/03/2025 introuvable dans les cours en ligne : la valeur de la ligne n\'est pas tracée.',
             $this->panneau($alpha)->filter('#frise-valeur-ligne-absente')->text(),
         );
-        self::assertStringContainsString('Alpha', implode(' ', self::textes($this->liste(), '#frise-portefeuille [id^="frise-portefeuille-ligne-ecartee"]')));
     }
 
     #[TestDox('RG-189 / RG-237 — Regroupement en attente et publié par la source : message de RG-189, qui disparaît une fois l\'effet saisi, à un rompu près')]
@@ -129,7 +125,6 @@ final class FriseEtEnsembleTest extends TestEffets
         self::assertCount(0, $panneau->filter('#frise-division-non-suivie'));
         self::assertCount(0, $panneau->filter('#frise-valeur-ligne-absente'));
         self::assertArrayHasKey('j', (array) self::donnees($panneau, '#frise')['ligne']);
-        self::assertCount(0, $this->liste()->filter('#frise-portefeuille [id^="frise-portefeuille-division-non-suivie"], #frise-portefeuille [id^="frise-portefeuille-ligne-ecartee"]'));
     }
 
     #[TestDox('RG-237 — Regroupement à 7 pour 1 avec rompus, publié le même jour : courbe tracée, sans message (scénario)')]
@@ -270,7 +265,7 @@ final class FriseEtEnsembleTest extends TestEffets
         self::assertSame([], $this->entityManager()->getConnection()->fetchFirstColumn('SELECT central FROM objectif_cours'));
     }
 
-    #[TestDox('RG-228 / RG-236 — Chaîne de trois titres : liste, panneau (trois adresses), chiffres clés, portefeuille actuel, objectifs et frises montrent une seule ligne')]
+    #[TestDox('RG-228 / RG-236 — Chaîne de trois titres : liste, panneau (trois adresses), chiffres clés, portefeuille actuel, objectifs et frise montrent une seule ligne')]
     public function testRG228ChaineDeTroisTitres(): void
     {
         $a = $this->alpha('100');
@@ -284,8 +279,6 @@ final class FriseEtEnsembleTest extends TestEffets
         self::assertSame('31 actions', self::cellule($liste, self::GAMMA, 'statut'));
         self::assertSame('1 500,00 €', $liste->filter('#chiffre-total-investi dd')->text());
         self::assertSame('310,00 €', $liste->filter('#chiffre-valeur-actuelle dd')->text());
-        self::assertCount(3, (array) self::donnees($liste, '#frise-portefeuille')['operations']);
-        self::assertStringContainsString('Gamma', implode(' ', self::textes($liste, '#frise-portefeuille [id^="frise-portefeuille-ligne-ecartee"]')));
 
         $panneaux = [];
         foreach ([$a, $b, $c] as $titre) {
