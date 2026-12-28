@@ -40,6 +40,8 @@ final class LecteurExportCourtier
     private const string QUANTITE = 'Quantité';
     private const string COURS = 'Cours';
     private const string MONTANT = 'Quantité (EUR)';
+    /** Autre nom de la colonne du montant, dans les exports du PEA (RG-06). */
+    private const string MONTANT_COMPTABILISE = 'Montant comptabilisé (EUR)';
     private const string EVENEMENT = 'Événement';
 
     private const array ENTETES = [
@@ -151,10 +153,18 @@ final class LecteurExportCourtier
             }
         }
 
+        $montant = self::normaliser(self::MONTANT);
+        $montantComptabilise = self::normaliser(self::MONTANT_COMPTABILISE);
+        $deuxMontants = isset($colonnes[$montant], $colonnes[$montantComptabilise]);
+        if (isset($colonnes[$montantComptabilise])) {
+            $colonnes[$montant] ??= $colonnes[$montantComptabilise];
+        }
+
         foreach (self::ENTETES as $type => $attendues) {
             $attendues = array_map(self::normaliser(...), $attendues);
             if (array_all($attendues, static fn (string $nom): bool => isset($colonnes[$nom]))) {
-                return [TypeImport::from($type), $colonnes];
+                // Vérifié après les colonnes requises : un fichier non reconnu le reste (RG-02).
+                return $deuxMontants ? throw ImportRefuse::deuxColonnesDeMontant() : [TypeImport::from($type), $colonnes];
             }
         }
 

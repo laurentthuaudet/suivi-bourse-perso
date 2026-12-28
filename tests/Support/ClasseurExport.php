@@ -17,6 +17,10 @@ final class ClasseurExport
     public const array ENTETES_OPERATIONS = ['ID d\'opération', 'Date d\'opération', 'Instrument', 'Symbole', 'Code ISIN de l\'instrument', 'Devise de l\'instrument', 'Achat/Vente', 'Quantité', 'Cours', 'Quantité (EUR)'];
     public const array ENTETES_TITRES = ['Date de paiement', 'Instrument', 'Symbole', 'Code ISIN de l\'instrument', 'Événement', 'Quantité (EUR)'];
 
+    /** Mêmes en-têtes, montant sous son nom des exports du PEA (RG-06). */
+    public const array ENTETES_OPERATIONS_PEA = ['ID d\'opération', 'Date d\'opération', 'Instrument', 'Symbole', 'Code ISIN de l\'instrument', 'Devise de l\'instrument', 'Achat/Vente', 'Quantité', 'Cours', 'Montant comptabilisé (EUR)'];
+    public const array ENTETES_TITRES_PEA = ['Date de paiement', 'Instrument', 'Symbole', 'Code ISIN de l\'instrument', 'Événement', 'Montant comptabilisé (EUR)'];
+
     /** Ligne vide, conservée dans la numérotation Excel. */
     public const array LIGNE_VIDE = [];
 

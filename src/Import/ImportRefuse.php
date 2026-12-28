@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Import;
 
 /**
- * Fichier refusé en entier : son message est affiché tel quel à l'utilisateur (RG-02, RG-03, RG-07, RG-20, RG-21).
+ * Fichier refusé en entier : son message est affiché tel quel à l'utilisateur (RG-02, RG-03, RG-07, RG-20, RG-21, RG-214).
  */
 final class ImportRefuse extends \RuntimeException
 {
     public const string FICHIER_NON_RECONNU = 'Fichier non reconnu : seuls les exports « Opérations » et « Opérations sur titres » du courtier au format Excel sont acceptés.';
+    public const string DEUX_COLONNES_DE_MONTANT = 'Import refusé : le fichier contient à la fois les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) ». Gardez-en une seule. Aucune opération n\'a été importée.';
     public const string FICHIER_TROP_VOLUMINEUX = 'Import refusé : le fichier dépasse 2 Mo ou 10 000 lignes.';
     public const string FICHIER_MAL_RECU = 'Import refusé : le fichier n\'a pas pu être reçu. Recommencez l\'import. Aucune opération n\'a été importée.';
     public const string TROP_DE_FICHIERS = 'Import refusé : plus de 15 fichiers choisis. Choisissez 15 fichiers au maximum. Aucune opération n\'a été importée.';
@@ -24,6 +25,11 @@ final class ImportRefuse extends \RuntimeException
     public static function fichierNonReconnu(?\Throwable $cause = null): self
     {
         return new self(self::FICHIER_NON_RECONNU, 0, $cause);
+    }
+
+    public static function deuxColonnesDeMontant(): self
+    {
+        return new self(self::DEUX_COLONNES_DE_MONTANT);
     }
 
     public static function fichierTropVolumineux(): self

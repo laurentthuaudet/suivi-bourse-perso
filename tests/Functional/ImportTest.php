@@ -102,6 +102,58 @@ final class ImportTest extends TestFonctionnel
         self::assertSame('-925,30 €', $historique->filter('tr.element td.montant')->text());
     }
 
+    #[TestDox('RG-06 — Dividende d\'un export du PEA : accepté, flux de 100,80 € (scénario)')]
+    public function testRG06DividendeExportPea(): void
+    {
+        $crawler = $this->importer(Classeur::creer(Classeur::ENTETES_TITRES_PEA, [
+            Classeur::titre('10/05/2022', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'Dividende en espèces', 100.8),
+        ]));
+
+        self::assertSame(['1 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], self::messages($crawler));
+        $historique = $this->client->request('GET', '/ligne/'.$this->ligne(Jeu::SANOFI)->getId());
+        self::assertSame('100,80 €', $historique->filter('tr.element td.montant')->text());
+    }
+
+    #[TestDox('RG-214 — Export avec les deux colonnes de montant : message affiché, aucune opération enregistrée (scénario)')]
+    public function testRG214ExportAvecLesDeuxColonnes(): void
+    {
+        $crawler = $this->importer(Classeur::creer(
+            [...Classeur::ENTETES_OPERATIONS, 'Montant comptabilisé (EUR)'],
+            [[...Jeu::operations()[0], -1]],
+        ));
+
+        self::assertSame(['Import refusé : le fichier contient à la fois les colonnes « Quantité (EUR) » et « Montant comptabilisé (EUR) ». Gardez-en une seule. Aucune opération n\'a été importée.'], self::messages($crawler));
+        self::assertSame(0, $this->nombreOperations());
+    }
+
+    /**
+     * @param list<string>      $premiersEntetes
+     * @param list<string>      $seconds
+     * @param list<list<mixed>> $lignes
+     */
+    #[TestDox('RG-04 — Opération déjà importée avec une colonne de montant, puis présente avec l\'autre : ignorée')]
+    #[DataProvider('memesOperationsSousLAutreColonne')]
+    public function testRG04MemeOperationSousLAutreColonne(array $premiersEntetes, array $seconds, array $lignes): void
+    {
+        $this->importer(Classeur::creer($premiersEntetes, $lignes));
+
+        $crawler = $this->importer(Classeur::creer($seconds, $lignes));
+
+        self::assertSame([\sprintf('0 opération(s) importée(s), %d déjà présente(s) ignorée(s).', \count($lignes))], self::messages($crawler));
+        self::assertSame(\count($lignes), $this->nombreOperations());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>, list<list<mixed>>}>
+     */
+    public static function memesOperationsSousLAutreColonne(): iterable
+    {
+        yield 'RG-04 — Opérations, CTO puis PEA' => [Classeur::ENTETES_OPERATIONS, Classeur::ENTETES_OPERATIONS_PEA, Jeu::operations()];
+        yield 'RG-04 — Opérations, PEA puis CTO' => [Classeur::ENTETES_OPERATIONS_PEA, Classeur::ENTETES_OPERATIONS, Jeu::operations()];
+        yield 'RG-04 — Opérations sur titres, CTO puis PEA' => [Classeur::ENTETES_TITRES, Classeur::ENTETES_TITRES_PEA, Jeu::titres()];
+        yield 'RG-04 — Opérations sur titres, PEA puis CTO' => [Classeur::ENTETES_TITRES_PEA, Classeur::ENTETES_TITRES, Jeu::titres()];
+    }
+
     #[TestDox('RG-07 — Transfert entrant de 30 Sanofi au cours de 80,00 EUR le 05/01/2021 : flux de -2 400,00 €')]
     public function testRG07TransfertEntrant(): void
     {
