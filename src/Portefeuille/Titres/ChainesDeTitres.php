@@ -34,6 +34,38 @@ final readonly class ChainesDeTitres
     }
 
     /**
+     * Les mêmes chaînes avec une saisie de plus, ou à la place d'une autre, dont elle prend le rang.
+     */
+    public function avec(EffetTitres $saisie, ?EffetTitres $remplacee = null): self
+    {
+        $effets = $this->effets;
+        $rang = null === $remplacee ? false : array_search($remplacee, $effets, true);
+        if (false === $rang) {
+            $effets[] = $saisie;
+        } else {
+            $effets[$rang] = $saisie;
+        }
+
+        return new self(array_values($effets));
+    }
+
+    /**
+     * Effet ou rattachement enregistré sous cet identifiant.
+     */
+    public function effet(int $id): ?EffetTitres
+    {
+        return array_find($this->effets, static fn (EffetTitres $e): bool => $e->getId() === $id);
+    }
+
+    /**
+     * Effet saisi d'un événement.
+     */
+    public function effetDe(Operation $evenement): ?EffetTitres
+    {
+        return array_find($this->effets, static fn (EffetTitres $e): bool => $e->operation === $evenement);
+    }
+
+    /**
      * Ligne affichée d'un titre.
      */
     public function racine(Ligne $titre): Ligne

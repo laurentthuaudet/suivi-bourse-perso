@@ -11,6 +11,8 @@ use App\Enum\TypeOperation;
 use App\Format\FormatNombres;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\EffetApplique;
+use App\Portefeuille\Panneau\ComplementLibelle;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Performance\Flux;
 use App\Portefeuille\Performance\PerformanceLigne;
@@ -44,6 +46,8 @@ final readonly class FriseLigne
     public const string COURS_INCONNU = 'Cours de %s inconnu au %s : la valeur de la ligne n\'est pas tracée.';
     public const string TAUX_INCONNU = 'Taux de change %s inconnu au %s : la valeur de la ligne n\'est pas tracée.';
     public const string DIVISION_INTROUVABLE = 'Division d\'actions du %s introuvable dans les cours en ligne : la valeur de la ligne n\'est pas tracée.';
+    public const string EFFET_INTROUVABLE = '%s du %s introuvable dans les cours en ligne : la valeur de la ligne n\'est pas tracée.';
+    public const string ANCIEN_TITRE = 'Valeur de la ligne non tracée : %s a été remplacé par un autre titre le %s.';
     public const string DIVISION_NON_SUIVIE = 'Division d\'actions du %s présente dans les cours en ligne mais absente de vos opérations : la quantité détenue n\'en tient pas compte.';
     public const string INDISPONIBLE = 'La frise ne peut pas s\'afficher. Les opérations restent indiquées dans les flux retenus et les opérations importées.';
     public const string SANS_PERIODE = 'Aucune période de détention : les courbes ne sont pas tracées.';
@@ -97,7 +101,7 @@ final readonly class FriseLigne
             }
         }
 
-        $operationsDuJour = self::operationsParJour($operations->retenues);
+        $operationsDuJour = self::operationsParJour($operations);
         $dernierFlux = max(array_map(static fn (Flux $f): \DateTimeImmutable => $f->date, $flux));
         $troncons = TronconDeFrise::decouper($performance, $operations, $finAxe);
         $sansPeriode = [] === $troncons;
@@ -173,7 +177,7 @@ final readonly class FriseLigne
     }
 
     /**
-     * Message d'une valeur de la ligne non tracée (RG-178, RG-179, RG-188), ou `null` si elle l'est ou si rien n'est à dire.
+     * Message d'une valeur de la ligne non tracée (RG-178, RG-179, RG-188, RG-236, RG-237), ou `null` si elle l'est ou si rien n'est à dire.
      */
     public function texteCourbeLigneAbsente(string $instrument): ?string
     {
@@ -188,6 +192,8 @@ final readonly class FriseLigne
             TypeCourbeAbsente::Cours => \sprintf(self::COURS_INCONNU, $instrument, $jour),
             TypeCourbeAbsente::Taux => \sprintf(self::TAUX_INCONNU, $absente->devise ?? '', $jour),
             TypeCourbeAbsente::Division => \sprintf(self::DIVISION_INTROUVABLE, $jour),
+            TypeCourbeAbsente::Effet => \sprintf(self::EFFET_INTROUVABLE, $absente->nom ?? '', $jour),
+            TypeCourbeAbsente::AncienTitre => \sprintf(self::ANCIEN_TITRE, $absente->nom ?? '', $jour),
         };
     }
 
@@ -200,22 +206,20 @@ final readonly class FriseLigne
     }
 
     /**
-     * @param list<Operation> $retenues
-     *
      * @return list<array{j: int, d: string, t: list<string>, l: list<string>}>
      */
-    private static function operationsParJour(array $retenues): array
+    private static function operationsParJour(OperationsLigne $operations): array
     {
         $format = new FormatNombres();
         $parJour = [];
-        foreach ($retenues as $operation) {
+        foreach ($operations->retenues as $operation) {
             $cle = $operation->date->format('Y-m-d');
             $parJour[$cle] ??= ['j' => Jours::numero($operation->date), 'd' => $operation->date->format('d/m/Y'), 't' => [], 'l' => []];
             $type = self::typeDePoint($operation);
             if (!\in_array($type, $parJour[$cle]['t'], true)) {
                 $parJour[$cle]['t'][] = $type;
             }
-            $parJour[$cle]['l'][] = self::texte($operation, $format);
+            $parJour[$cle]['l'][] = self::texte($operation, $format, effet: $operations->effetDe($operation));
         }
         ksort($parJour);
 
@@ -242,16 +246,16 @@ final readonly class FriseLigne
     /**
      * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « <libellé> : <montant> » pour un événement, le libellé seul pour un événement sans
      * montant ou celui de la division ; avec `$instrument`, l'instrument est nommé (RG-199, RG-222) : « Achat de 2 actions Sanofi : <montant> »,
-     * « Dividende de Sanofi : <montant> », « Fusion · Sanofi ».
+     * « Dividende de Sanofi : <montant> », « Fusion · Sanofi ». Le libellé d'un événement porte son complément (RG-242).
      */
-    public static function texte(Operation $operation, FormatNombres $format, ?string $instrument = null): string
+    public static function texte(Operation $operation, FormatNombres $format, ?string $instrument = null, ?EffetApplique $effet = null): string
     {
         $famille = $operation->type->famille();
         if (FamilleOperation::Division === $famille) {
             return ElementHistorique::libelleDivision($operation->ratioDivision(), $instrument);
         }
 
-        $libelle = $operation->type->libelle();
+        $libelle = $operation->type->libelle().ComplementLibelle::de($operation, $effet);
         $montant = $operation->montantEur();
         if (FamilleOperation::Acquisition === $famille || FamilleOperation::Vente === $famille) {
             $nomme = null === $instrument ? '' : ' '.$instrument;

@@ -11,7 +11,8 @@ use App\Repository\OperationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Suppression tout ou rien d'un import, de ses opérations et de leurs ratios, des lignes devenues vides (RG-32, RG-33).
+ * Suppression tout ou rien d'un import, de ses opérations et de leurs ratios, des lignes devenues vides (RG-32, RG-33). Les clés étrangères
+ * suppriment avec elles les effets des événements et les rattachements d'un titre disparu (RG-240) ; la marque « traité » part avec l'opération.
  * Sérialisée avec les imports par le même verrou, par `EcritureOperations`, qui supprime ensuite les objectifs des lignes devenues non détenues (RG-153).
  * Le détail des opérations ignorées de l'import (RG-134) n'est pas supprimé ici : la clé étrangère `ON DELETE CASCADE` de `operation_ignoree`
  * le supprime avec l'import, dans la même transaction.

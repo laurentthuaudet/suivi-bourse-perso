@@ -381,7 +381,7 @@ final readonly class FrisePortefeuille
                 if (!\in_array($type, $parJour[$cle]['types'], true)) {
                     $parJour[$cle]['types'][] = $type;
                 }
-                $parJour[$cle]['entrees'][] = [$operation, $instrument, $isin, $ordre++];
+                $parJour[$cle]['entrees'][] = [$operation, $instrument, $isin, $ordre++, $ligne->operations->effetDe($operation)];
             }
         }
         ksort($parJour);
@@ -394,7 +394,7 @@ final readonly class FrisePortefeuille
             usort($entrees, static fn (array $a, array $b): int => ($collator->compare($a[1], $b[1]) ?: 0) ?: ($a[2] <=> $b[2]) ?: ($a[3] <=> $b[3]));
             $nombre = \count($entrees);
             $gardees = $nombre > self::OPERATIONS_PAR_INFOBULLE ? \array_slice($entrees, 0, self::OPERATIONS_PAR_INFOBULLE - 1) : $entrees;
-            $textes = array_map(static fn (array $e): string => FriseLigne::texte($e[0], $format, $e[1]), $gardees);
+            $textes = array_map(static fn (array $e): string => FriseLigne::texte($e[0], $format, $e[1], $e[4]), $gardees);
             if ($nombre > self::OPERATIONS_PAR_INFOBULLE) {
                 $textes[] = \sprintf('Et %d autres opérations.', $nombre - \count($gardees));
             }

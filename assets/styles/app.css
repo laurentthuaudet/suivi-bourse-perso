@@ -1020,7 +1020,67 @@ td.type .libelle {
 
 /* Colonne « Calcul » des opérations importées (RG-93, RG-94, RG-96) : pas d'opacité réduite, le contraste reste celui du texte courant. */
 td.calcul form {
-    display: inline;
+    display: block;
+}
+
+/* Le libellé d'un bouton tient sur une ligne (RG-67) : ce sont les boutons qui passent à la ligne. */
+td.calcul button {
+    padding: .35rem .6rem;
+    font-size: .875rem;
+    white-space: nowrap;
+}
+
+/* Six colonnes et leurs boutons tiennent dans la largeur du panneau, même avec des noms longs. */
+#historique {
+    font-size: .875rem;
+}
+
+#historique th,
+#historique td {
+    padding-inline: .45rem;
+}
+
+td.calcul form + form {
+    margin-top: .35rem;
+}
+
+/* « Tout réintégrer » (RG-235), séparé du tableau qui le suit. */
+#operations > form {
+    margin: 0 0 .75rem;
+}
+
+/* Anciens titres (RG-230) : le texte puis ses boutons, sur la même ligne s'il y a la place. */
+.anciens-titres {
+    padding: 0;
+    list-style: none;
+}
+
+.ancien-titre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .75rem;
+}
+
+.ancien-titre form {
+    margin: 0;
+}
+
+td.type .ancien {
+    display: block;
+    font-size: .85em;
+}
+
+/* Saisie d'un effet : chaque champ avec son aide et ses erreurs en dessous (RG-234). */
+.champ {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    margin-top: .75rem;
+}
+
+.erreurs-champ:not(:has(p)) {
+    display: none;
 }
 
 /* Panneau d'un import (RG-130 à RG-136) : nom de fichier long renvoyé à la ligne, sans défilement horizontal ; page « Imports » cliquable. */

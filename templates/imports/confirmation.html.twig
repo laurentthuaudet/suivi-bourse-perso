@@ -3,7 +3,7 @@
 {% block titre %}Supprimer un import{% endblock %}
 
 {% block contenu %}
-    <p id="confirmation">Supprimer l'import « {{ import.nomFichier }} » du {{ import.importeLe|date_paris }} ? Seront supprimés : {{ nb_operations }} opération(s), {{ nb_ratios }} ratio(s) de division saisi(s) et {{ nb_lignes }} ligne(s) sans autre opération. Cette suppression est définitive.</p>
+    <p id="confirmation">Supprimer l'import « {{ import.nomFichier }} » du {{ import.importeLe|date_paris }} ? Seront supprimés : {{ nb_operations }} opération(s), {{ nb_ratios }} ratio(s) de division saisi(s), {{ nb_effets }} effet(s) d'événement de titres saisi(s) et {{ nb_lignes }} ligne(s) sans autre opération. Cette suppression est définitive.</p>
 
     {% if nb_exclues > 0 %}
         <p id="avertissement-exclusions" class="message message-avertissement">Opération(s) exclue(s) du calcul : {{ nb_exclues }}. Si vous réimportez ce fichier, elles y seront de nouveau incluses.</p>

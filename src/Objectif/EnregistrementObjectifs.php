@@ -7,6 +7,7 @@ namespace App\Objectif;
 use App\Entity\Ligne;
 use App\Entity\ObjectifCours;
 use App\Portefeuille\EcritureOperations;
+use App\Portefeuille\Portefeuille;
 use App\Repository\LigneRepository;
 use App\Repository\ObjectifCoursRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,6 +24,7 @@ final readonly class EnregistrementObjectifs
         private EntityManagerInterface $entityManager,
         private ObjectifCoursRepository $objectifs,
         private LigneRepository $lignes,
+        private Portefeuille $portefeuille,
     ) {
     }
 
@@ -34,16 +36,15 @@ final readonly class EnregistrementObjectifs
         $this->ecriture->executer(function () use ($saisies): void {
             $existants = $this->objectifs->parLigne();
             // Lecture en base, pas `find()` : une ligne supprimée entre-temps reste dans l'entity manager (RG-146).
-            $presentes = $this->presentes(array_keys(array_diff_key($saisies, $existants)));
+            $presentes = $this->presentes(array_keys($saisies));
+            $chaines = $this->portefeuille->chaines();
             foreach ($saisies as $idLigne => $saisie) {
-                $objectif = $existants[$idLigne] ?? null;
-                if (null === $objectif) {
-                    $ligne = $presentes[$idLigne] ?? null;
-                    if (null === $ligne) {
-                        continue;
-                    }
-                    $objectif = new ObjectifCours($ligne);
+                $ligne = $presentes[$idLigne] ?? null;
+                // Ligne supprimée, ou titre rattaché entre-temps, qui n'est plus une ligne et dont les objectifs sont gardés tels quels (RG-241).
+                if (null === $ligne || $chaines->racine($ligne) !== $ligne) {
+                    continue;
                 }
+                $objectif = $existants[$idLigne] ?? new ObjectifCours($ligne);
 
                 $objectif->definir($saisie->bas, $saisie->central, $saisie->haut, $saisie->nonApplicable);
                 if ($objectif->estVide()) {

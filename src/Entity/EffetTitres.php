@@ -70,6 +70,25 @@ class EffetTitres
         return new self(null, $ancien, $cible, $date, $quantiteAvant, $quantiteApres);
     }
 
+    /**
+     * Effet non enregistré, qui ne sert qu'à lire dans le parcours la quantité détenue avant une saisie (RG-224, RG-234).
+     */
+    public static function provisoire(Ligne $titre, ?Operation $evenement, ?Ligne $cible, \DateTimeImmutable $date): self
+    {
+        return new self($evenement, $titre, $cible, $date, new Number(1), new Number(1));
+    }
+
+    /**
+     * La saisie est modifiée (RG-224, RG-243) : la quantité d'avant redevient celle du jour, ce qui retire la mention « à vérifier ».
+     */
+    public function modifier(?Ligne $cible, \DateTimeImmutable $date, Number $quantiteAvant, Number $quantiteApres): void
+    {
+        $this->ligneCible = $cible;
+        $this->date = $date;
+        $this->quantiteAvant = $quantiteAvant->round(6)->value;
+        $this->quantiteApres = $quantiteApres->round(6)->value;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

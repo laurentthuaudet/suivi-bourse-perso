@@ -20,16 +20,18 @@ use App\Portefeuille\Detention\ParcoursQuantites;
 final readonly class OperationsLigne
 {
     /**
-     * @param list<Operation> $toutes                   exclues comprises, dans l'ordre reçu
-     * @param list<Operation> $retenues                 les mêmes sans les opérations exclues
-     * @param int             $nombreEvenementsDeTitres événements de titres en attente (RG-223)
-     * @param list<Ligne>     $anciensTitres            titres rattachés à la ligne (RG-228)
+     * @param list<Operation>     $toutes                   exclues comprises, dans l'ordre reçu
+     * @param list<Operation>     $retenues                 les mêmes sans les opérations exclues
+     * @param int                 $nombreEvenementsDeTitres événements de titres en attente (RG-223)
+     * @param list<EffetApplique> $rattachements            ceux des anciens titres, par date, puis nom et code ISIN de l'ancien titre (RG-230)
+     * @param list<Ligne>         $anciensTitres            titres rattachés à la ligne (RG-228), dans le même ordre
      */
     private function __construct(
         public array $toutes,
         public array $retenues,
         public int $nombreExclues,
         public int $nombreEvenementsDeTitres,
+        public array $rattachements,
         public array $anciensTitres,
         public ParcoursQuantites $parcours,
     ) {
@@ -48,20 +50,28 @@ final readonly class OperationsLigne
         $effets = array_values(array_filter($effets, static fn (EffetTitres $e): bool => null === $e->operation || isset($identifiants[spl_object_id($e->operation)])));
 
         $pourvus = [];
-        $anciensTitres = [];
         foreach ($effets as $effet) {
             if (null !== $effet->operation) {
                 $pourvus[spl_object_id($effet->operation)] = true;
-            }
-            if (null !== $effet->ligneCible) {
-                $anciensTitres[] = $effet->ligne;
             }
         }
 
         $enAttente = array_filter($retenues, static fn (Operation $o): bool => FamilleOperation::EvenementDeTitres === $o->type->famille()
             && !$o->evenementTraite && !isset($pourvus[spl_object_id($o)]));
 
-        return new self($operations, $retenues, \count($operations) - \count($retenues), \count($enAttente), $anciensTitres, ParcoursQuantites::parcourir($retenues, $effets));
+        $parcours = ParcoursQuantites::parcourir($retenues, $effets);
+        $rattachements = self::parAnciennete(array_values(array_filter($parcours->effets, static fn (EffetApplique $e): bool => null !== $e->effet->ligneCible)));
+        $anciensTitres = array_map(static fn (EffetApplique $e): Ligne => $e->effet->ligne, $rattachements);
+
+        return new self($operations, $retenues, \count($operations) - \count($retenues), \count($enAttente), $rattachements, $anciensTitres, $parcours);
+    }
+
+    /**
+     * Ce que l'effet saisi d'un événement a fait, s'il en a un.
+     */
+    public function effetDe(Operation $operation): ?EffetApplique
+    {
+        return array_find($this->parcours->effets, static fn (EffetApplique $e): bool => $e->effet->operation === $operation);
     }
 
     /**
@@ -72,5 +82,20 @@ final readonly class OperationsLigne
     public function saisiesAVerifier(): array
     {
         return array_values(array_filter($this->parcours->effets, static fn (EffetApplique $e): bool => $e->aVerifier));
+    }
+
+    /**
+     * @param list<EffetApplique> $rattachements
+     *
+     * @return list<EffetApplique> par date, puis nom et code ISIN de l'ancien titre
+     */
+    private static function parAnciennete(array $rattachements): array
+    {
+        $collator = new \Collator('fr_FR');
+        usort($rattachements, static fn (EffetApplique $a, EffetApplique $b): int => ($a->effet->date <=> $b->effet->date)
+            ?: ($collator->compare($a->effet->ligne->instrument, $b->effet->ligne->instrument) ?: 0)
+            ?: ($a->effet->ligne->isin <=> $b->effet->ligne->isin));
+
+        return $rattachements;
     }
 }

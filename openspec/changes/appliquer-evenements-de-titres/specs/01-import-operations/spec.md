@@ -17,7 +17,7 @@ Un clic sur « Supprimer » MUST ne rien supprimer et afficher « Supprimer l'im
 - **THEN** la page « Imports » est affichée et l'import est conservé avec ses opérations
 
 ### Requirement: RG-32 Suppression d'un import
-Un clic sur « Confirmer la suppression » SHALL supprimer définitivement l'import, toutes les opérations qu'il a créées leurs ratios de division saisis et les saisies de RG-240, sans toucher aux opérations des autres imports. Le message est « Import supprimé : <n> opération(s) et <l> ligne(s) supprimée(s). » Les opérations supprimées ne comptent plus comme déjà importées (RG-04).
+Un clic sur « Confirmer la suppression » SHALL supprimer définitivement l'import, toutes les opérations qu'il a créées, leurs ratios de division saisis et les saisies de RG-240, sans toucher aux opérations des autres imports. Le message est « Import supprimé : <n> opération(s) et <l> ligne(s) supprimée(s). » Les opérations supprimées ne comptent plus comme déjà importées (RG-04).
 
 #### Scenario: Suppression puis réimport
 - **WHEN** l'utilisateur supprime son seul import, de 9 opérations sur 4 lignes, puis réimporte le même fichier

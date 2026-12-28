@@ -85,7 +85,7 @@ final class ResultatDesActionsTest extends NavigateurTestCase
         $this->cliquerOuvreur('button.supprimer');
         $this->attendreBoiteOuverte();
 
-        self::assertStringContainsString('0 opération(s), 0 ratio(s) de division saisi(s) et 0 ligne(s) sans autre opération', $this->elementBoite('#confirmation')->getText());
+        self::assertStringContainsString('0 opération(s), 0 ratio(s) de division saisi(s), 0 effet(s) d\'événement de titres saisi(s) et 0 ligne(s) sans autre opération', $this->elementBoite('#confirmation')->getText());
     }
 
     #[TestDox('RG-35 — Import déjà supprimé au clic sur « Supprimer » : pas de boîte, page « Imports » à jour avec le message (C29)')]

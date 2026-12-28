@@ -50,7 +50,7 @@ Avant la date du rattachement, la quantité détenue de la ligne SHALL être la 
 - **THEN** la ligne Beta Corp. détient 50 actions à partir du 02/04/2024
 
 ### Requirement: RG-230 Anciens titres dans le panneau
-Le panneau d'une ligne qui a au moins un ancien titre SHALL afficher, après les périodes de détention, la section « Anciens titres » : par date, « <instrument> · <code ISIN> : <q> actions remplacées par <n> le <date> », avec les boutons « Modifier », qui ouvre la saisie d'origine préremplie (RG-243), et « Annuler le rattachement ». Dans les opérations importées, une opération d'un ancien titre porte sous son libellé « Ancien titre : <instrument> · <code ISIN> ».
+Le panneau d'une ligne qui a au moins un ancien titre SHALL afficher, après les périodes de détention, la section « Anciens titres » : par date, « <instrument> · <code ISIN> : <q> actions remplacées par <n> le <date> » (singulier : RG-109), avec les boutons « Modifier », qui ouvre la saisie d'origine préremplie (RG-243), et « Annuler le rattachement ». Dans les opérations importées, une opération d'un ancien titre porte sous son libellé « Ancien titre : <instrument> · <code ISIN> ».
 
 #### Scenario: Ligne issue d'une fusion
 - **WHEN** l'utilisateur ouvre le panneau d'Alpha NV, à laquelle Alpha, de code ISIN FR0000000001, est rattachée au 12/06/2023 pour 600 actions contre 600
@@ -113,7 +113,7 @@ Si l'événement ou le rattachement à saisir, modifier, annuler ou marquer n'ex
 - **THEN** le panneau d'Alpha affiche « Cette saisie n'est plus possible : l'événement ou le rattachement a changé. Rien n'a été modifié. »
 
 ### Requirement: RG-242 Libellé d'un événement traité ou dont l'effet est saisi
-Partout où il est nommé, sauf dans le panneau d'un import (RG-132), qui garde le libellé de RG-221, un événement de titres (RG-221) SHALL être suivi de « (<q> → <n> actions) » si son effet est saisi, de « (<q> → <n> actions, remplacé par <instrument>) » s'il rattache aussi le titre à <instrument>, ou de « (traité) » s'il est marqué comme traité. <q> est la quantité détenue avant l'événement et <n> le nombre d'actions après.
+Partout où il est nommé, sauf dans le panneau d'un import (RG-132), qui garde le libellé de RG-221, un événement de titres (RG-221) SHALL être suivi de « (<q> → <n> actions) » si son effet est saisi, de « (<q> → <n> actions, remplacé par <instrument>) » s'il rattache aussi le titre à <instrument>, ou de « (traité) » s'il est marqué comme traité. <q> est la quantité avant l'événement, <n> celle d'après ; « action » est au singulier si <n> est inférieur à 2 (RG-109).
 
 #### Scenario: Regroupement dont l'effet est saisi
 - **WHEN** l'effet du « Regroupement d'actions » de la ligne Alpha est de 142 actions pour 1 000 détenues

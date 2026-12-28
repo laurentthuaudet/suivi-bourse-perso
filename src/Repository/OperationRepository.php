@@ -172,6 +172,35 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Fixe la marque « traité » d'un événement de titres (RG-232), comme l'exclusion : un état cible, pas une bascule.
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
+     */
+    public function definirTraitement(Operation $operation, bool $traite): void
+    {
+        $this->getEntityManager()
+            ->createQuery('UPDATE '.Operation::class.' o SET o.evenementTraite = :etat WHERE o.id = :id')
+            ->setParameter('etat', $traite)
+            ->setParameter('id', $operation->getId())
+            ->execute();
+    }
+
+    /**
+     * Réintègre dans le calcul toutes les opérations exclues des titres donnés (RG-235) ; renvoie leur nombre.
+     * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
+     *
+     * @param list<Ligne> $titres
+     */
+    public function reintegrerTout(array $titres): int
+    {
+        $reintegrees = $this->getEntityManager()
+            ->createQuery('UPDATE '.Operation::class.' o SET o.exclueDuCalcul = false WHERE o.ligne IN (:titres) AND o.exclueDuCalcul = true')
+            ->setParameter('titres', $titres)
+            ->execute();
+
+        return \is_int($reintegrees) ? $reintegrees : throw new \UnexpectedValueException('Nombre d\'opérations réintégrées illisible.');
+    }
+
+    /**
      * @return list<int> identifiants des lignes ayant au moins une opération de l'import
      */
     public function idsLignesDeLImport(Import $import): array

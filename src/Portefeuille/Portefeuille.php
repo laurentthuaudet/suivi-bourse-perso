@@ -7,10 +7,12 @@ namespace App\Portefeuille;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\Liste\Frise\FrisePortefeuille;
 use App\Portefeuille\Liste\Frise\LigneDeFrise;
 use App\Portefeuille\Liste\ListeDuPortefeuille;
+use App\Portefeuille\Panneau\ComplementLibelle;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
@@ -225,15 +227,26 @@ final readonly class Portefeuille
 
         return new PanneauLigne(
             performance: $performance,
-            elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations->toutes),
+            elements: array_map(
+                static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation(
+                    $o,
+                    $operations->effetDe($o),
+                    $o->ligne === $ligne ? null : $o->ligne,
+                    ComplementLibelle::de($o, $operations->effetDe($o)),
+                ),
+                $operations->toutes,
+            ),
             periodes: $performance->periodes,
             aujourdhui: $aujourdhui,
-            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
+            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle, $operations->parcours->effets),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
             cw8: ComparaisonCw8::ligne($performance, $serie),
             frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
+            anciensTitres: $operations->rattachements,
+            datesAVerifier: self::datesDistinctes($operations->saisiesAVerifier()),
+            peutEtreRattachee: [] !== $chaines->ciblesPossibles($ligne, $this->lignes->toutes()),
         );
     }
 
@@ -251,6 +264,22 @@ final readonly class Portefeuille
             null === $devise || 'EUR' === $devise ? null : $this->tauxChange->serie($devise),
             $this->coursLigne->divisions($id),
         );
+    }
+
+    /**
+     * @param list<EffetApplique> $saisies
+     *
+     * @return list<\DateTimeImmutable> par ordre croissant
+     */
+    private static function datesDistinctes(array $saisies): array
+    {
+        $dates = [];
+        foreach ($saisies as $saisie) {
+            $dates[$saisie->effet->date->format('Y-m-d')] = $saisie->effet->date;
+        }
+        ksort($dates);
+
+        return array_values($dates);
     }
 
     private static function id(Ligne $ligne): int

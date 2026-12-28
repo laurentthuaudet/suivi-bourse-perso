@@ -48,6 +48,8 @@ Saisie :
 - RG-234 — titre absent de la liste, supprimé ou rattaché entre-temps : refusé, « Choisissez un titre de la liste. »
 - RG-234 — quantité avant l'événement nulle ou négative : refusé, « Aucune action détenue avant le <date>. […] »
 - RG-234 — plusieurs erreurs : toutes affichées, chacune sous son champ.
+- RG-234 — « Aucune action détenue avant le <date>. […] » : sous « Date du changement » pour un rattachement sans événement, en haut de la boîte depuis un événement, qui n'a pas de champ de date.
+- RG-227, RG-234 — « Nouveau titre » s'ouvre sur un choix vide ; enregistré ainsi : refusé, « Choisissez un titre de la liste. »
 - RG-224, RG-227 — page expirée : « La page a expiré : rechargez-la puis recommencez. », rien n'est enregistré.
 - RG-224 — « Modifier l'effet » : champs préremplis, quantité avant l'événement recalculée ; changer le titre remplace le rattachement.
 - RG-224 — « Scission ou distribution de BSA » et sa contre-passation : pas de bouton « Saisir l'effet », seulement « Marquer comme traité ».
@@ -83,6 +85,7 @@ Rattachements :
 - RG-226 — chaîne A vers B, puis B vers C : la ligne C compte les opérations des trois titres ; annuler B vers C rétablit la ligne B avec son ancien titre A.
 - RG-243 — même chaîne, « Modifier » sur A vers B : B est proposé et prérempli, en plus des lignes de la liste ; choisir C rattache A directement à C.
 - RG-243 — date changée pendant la modification : la quantité rappelée reste celle de la date enregistrée ; le contrôle (RG-234) et le calcul portent sur la nouvelle date.
+- RG-230, RG-242 — singulier en dessous de 2, comme RG-109 : « Regroupement d'actions (10 → 1 action) », « 1 action remplacée par 3 le 12/06/2023 », « (1 → 3 actions) ».
 - RG-230, RG-231, RG-242 — nombre recalculé en proportion : les textes affichent la quantité d'avant et le nombre à jour.
 - RG-242 — chaîne A vers B, puis B vers C : l'événement de A affiche « remplacé par B », le titre choisi dans sa saisie, sous son nom actuel ; celui de B affiche « remplacé par C ».
 - RG-227, RG-243 — message de succès : <instrument> est le titre choisi. Un rattachement saisi ou modifié depuis un événement affiche « Effet enregistré. » (RG-224).
@@ -136,7 +139,7 @@ Code ISIN provisoire :
 
 - RG-224 — le champ du nombre est vide à la première saisie ; la quantité d'avant est rappelée au-dessus.
 - RG-226, RG-227 — titres proposés triés par nom d'instrument, puis par code ISIN.
-- RG-227 — aucune date n'est proposée ; l'aide du champ précise : « Les divisions du nouveau titre postérieures à cette date s'appliqueront aussi à ces actions. »
+- RG-227 — aucun titre ni aucune date n'est proposé d'avance ; l'aide du champ précise : « Les divisions du nouveau titre postérieures à cette date s'appliqueront aussi à ces actions. »
 - RG-231 — si les opérations antérieures changent, le nombre est recalculé en proportion et signalé, plutôt qu'ignoré.
 - RG-231 — « Modifier » est prérempli du nombre recalculé, celui que la ligne affiche déjà.
 - RG-230 — anciens titres de même date triés par nom, puis par code ISIN.
@@ -175,3 +178,4 @@ Aucune.
 - 28/12/2026 — RG-231 : préremplissage par le nombre recalculé, un seul message par date ; RG-227, RG-243 : messages de succès ; RG-242 : le titre nommé est celui choisi dans la saisie ; RG-230, RG-236 : ordre à date égale ; noms des boutons pour les lecteurs d'écran (analyste)
 - 28/12/2026 — RG-236 : « remplacé par un autre titre » au lieu de « par ce titre », faux dans une chaîne de rattachements (analyste)
 - 28/12/2026 — RG-73 : les mots cherchés peuvent venir de titres différents d'une même ligne (analyste)
+- 28/12/2026 — RG-227 : « Nouveau titre » vide à l'ouverture ; RG-230, RG-242 : « action » au singulier en dessous de 2 ; RG-234 : refus sans champ de date affiché en haut de la boîte (analyste)
