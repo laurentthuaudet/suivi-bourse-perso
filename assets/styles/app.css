@@ -867,6 +867,19 @@ dialog.panneau turbo-frame#panneau {
     overflow-wrap: anywhere;
 }
 
+/* Tableaux d'un panneau : dates, mots, montants et boutons ne se coupent pas ; trop large, le tableau défile dans son cadre (RG-67). */
+dialog.panneau table {
+    overflow-wrap: normal;
+}
+
+dialog.panneau td.date {
+    white-space: nowrap;
+}
+
+dialog.panneau td.instrument {
+    min-width: 9rem;
+}
+
 /* Le bouton « Fermer » reste visible quand le contenu défile ; l'en-tête le laisse libre à droite. */
 dialog.panneau .fermer {
     position: sticky;

@@ -8,6 +8,7 @@ use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
+use App\Enum\TypeOperation;
 use App\Tests\Support\Fabrique as F;
 use App\Tests\Support\ServeurPannes;
 use Facebook\WebDriver\WebDriverBy;
@@ -16,6 +17,7 @@ use Facebook\WebDriver\WebDriverElement;
 use Facebook\WebDriver\WebDriverKeys;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Panneau d'une ligne dans un vrai Chrome (RG-79 à RG-82) : ouverture par-dessus la liste, fermeture, adresse, historique,
@@ -578,6 +580,72 @@ final class PanneauLigneTest extends NavigateurTestCase
     }
 
     // Aides
+
+    #[TestDox('RG-219 / RG-220 — Exclure le seul événement de titres depuis le panneau retire l\'avertissement et la mention de la liste')]
+    public function testRG220ExclusionRetireLeSignalement(): void
+    {
+        $this->portefeuille();
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::OperationsSurTitres, 'titres.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $ligne = F::ligne('Alpha', 'FR0000000001');
+        $fusion = F::operation($ligne, TypeOperation::Fusion, '2025-06-12', null, null, $import);
+        foreach ([$import, $ligne, $fusion] as $entite) {
+            $em->persist($entite);
+        }
+        $em->flush();
+        $this->ouvrirLaListe('/');
+        self::assertSame(1, $this->script('return document.querySelectorAll(".evenements-titres").length'));
+        $this->cliquerNom('FR0000000001');
+        $this->attendrePanneauOuvert('Alpha');
+        self::assertStringContainsString('Événement(s) de titres non pris en compte : 1.', $this->texteDuPanneau('#avertissement-titres'));
+
+        $this->cliquer('button[aria-label="Exclure : Fusion du 12/06/2025"]');
+
+        $this->attendre(fn (): bool => true === $this->script('return null === document.getElementById("avertissement-titres") && 0 === document.querySelectorAll(".evenements-titres").length'), 'Le signalement reste affiché.');
+    }
+
+    #[TestDox('RG-67 / RG-221 — Libellé le plus long : dans les panneaux d\'une ligne et d\'un import, dates, mots, montants et « Exclure » ne se coupent pas, sans défilement de la page')]
+    #[TestWith([1280])]
+    #[TestWith([360])]
+    public function testRG221LibelleLongDansLesTableaux(int $largeur): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::OperationsSurTitres, 'titres.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $ligne = F::ligne('Alpha', 'FR0000000001');
+        $operations = [
+            F::achat($ligne, '2025-01-02', '1000', '-12345.00', $import),
+            F::operation($ligne, TypeOperation::ContrePassationScission, '2025-03-03', null, '-3.20', $import),
+        ];
+        foreach ([$import, $ligne, ...$operations] as $entite) {
+            $em->persist($entite);
+        }
+        $em->flush();
+        $this->redimensionner($largeur);
+
+        foreach (['/ligne/'.$ligne->getId() => '#historique', '/imports/'.$import->getId() => '#importees'] as $adresse => $tableau) {
+            $this->navigateur->request('GET', $adresse);
+            $this->attendre(fn (): bool => true === $this->script('return document.querySelector("dialog.panneau")?.open === true'), 'Le panneau ne s\'est pas ouvert.');
+
+            $coupes = $this->script(\sprintf(<<<'JS'
+                const coupes = [];
+                const marcheur = document.createTreeWalker(document.querySelector('%s tbody'), NodeFilter.SHOW_TEXT);
+                for (let noeud = marcheur.nextNode(); noeud; noeud = marcheur.nextNode()) {
+                    // Une date, un mot, un montant avec son unité (cellule numérique) ou le libellé d'un bouton tient sur une ligne.
+                    const entier = noeud.parentElement.closest('.date, .nombre, button');
+                    for (const morceau of noeud.textContent.matchAll(entier ? /\S(.*\S)?/g : /[^\s-]+/g)) {
+                        const plage = document.createRange();
+                        plage.setStart(noeud, morceau.index);
+                        plage.setEnd(noeud, morceau.index + morceau[0].length);
+                        if (plage.getClientRects().length > 1) { coupes.push(morceau[0]); }
+                    }
+                }
+                return coupes;
+                JS, $tableau));
+            self::assertSame([], $coupes, $adresse.' : textes coupés.');
+            self::assertStringContainsString('Scission ou distribution de BSA - Contre-passation', $this->texteDuPanneau($tableau));
+            self::assertTrue((bool) $this->script('const p = document.querySelector("dialog.panneau"); return p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth'), $adresse.' : aucun défilement du panneau ni de la page.');
+        }
+    }
 
     /**
      * @return int identifiant de la ligne LVMH

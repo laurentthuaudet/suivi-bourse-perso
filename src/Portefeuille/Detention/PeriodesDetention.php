@@ -6,7 +6,7 @@ namespace App\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
 use App\Entity\Operation;
-use App\Enum\TypeOperation;
+use App\Enum\FamilleOperation;
 use BcMath\Number;
 
 /**
@@ -14,7 +14,7 @@ use BcMath\Number;
  *
  * Jour par jour : les divisions avec ratio multiplient la quantité, puis les achats et transferts entrants du jour sont comptés
  * ensemble, puis les ventes. Une période s'ouvre quand la quantité devient strictement positive et se ferme quand elle redevient
- * nulle ou négative ; son cumul (achats moins ventes, sans plancher, dividendes exclus) repart de zéro à chaque période.
+ * nulle ou négative ; son cumul (achats moins ventes, sans plancher, sommes perçues et événements de titres exclus) repart de zéro à chaque période.
  */
 final readonly class PeriodesDetention
 {
@@ -64,8 +64,8 @@ final readonly class PeriodesDetention
             foreach ($operationsDuJour as $operation) {
                 $montant = Decimal::abs($operation->montantEur() ?? new Number(0));
                 $quantiteOperation = Decimal::abs($operation->quantite() ?? new Number(0));
-                switch ($operation->type) {
-                    case TypeOperation::Division:
+                switch ($operation->type->famille()) {
+                    case FamilleOperation::Division:
                         $ratio = $operation->ratioDivision();
                         if (null === $ratio) {
                             $calculable = false;
@@ -73,16 +73,16 @@ final readonly class PeriodesDetention
                             $quantite = $quantite->mul($ratio);
                         }
                         break;
-                    case TypeOperation::Achat:
-                    case TypeOperation::TransfertEntrant:
+                    case FamilleOperation::Acquisition:
                         $achats = $achats->add($montant);
                         $quantiteAchetee = $quantiteAchetee->add($quantiteOperation);
                         break;
-                    case TypeOperation::Vente:
+                    case FamilleOperation::Vente:
                         $ventes = $ventes->add($montant);
                         $quantiteVendue = $quantiteVendue->add($quantiteOperation);
                         break;
-                    case TypeOperation::Dividende:
+                    case FamilleOperation::SommePercue:
+                    case FamilleOperation::EvenementDeTitres:
                         break;
                 }
             }

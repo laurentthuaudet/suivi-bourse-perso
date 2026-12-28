@@ -106,7 +106,7 @@ final class FrisePortefeuilleAxeEtPointsTest extends TestCase
         self::assertSame(P::jour('2020-06-01'), $donnees['debut']);
     }
 
-    #[TestDox('RG-198 / RG-196 / RG-204 — Ligne sans flux retenu (achat exclu) mais division non exclue : ni point, ni place sur l\'axe, ni légende « Division d\'actions », ni message (scénario « Division d\'une ligne sans flux retenu »)')]
+    #[TestDox('RG-198 / RG-196 / RG-204 — Ligne sans flux retenu (achat exclu) mais division non exclue : ni point, ni place sur l\'axe, ni légende « Division ou autre événement de titres », ni message (scénario « Division d\'une ligne sans flux retenu »)')]
     public function testRG198DivisionDUneLigneSansFluxRetenu(): void
     {
         $alpha = F::ligne('Alpha', 'FR0000000001');
@@ -120,7 +120,7 @@ final class FrisePortefeuilleAxeEtPointsTest extends TestCase
 
         self::assertSame([[P::jour('2024-01-02')]], array_map(static fn (array $o): array => [$o['j']], $donnees['operations']));
         self::assertSame(P::jour('2024-01-02'), $donnees['debut']);
-        self::assertNotContains('Division d\'actions', $frise->legende);
+        self::assertNotContains('Division ou autre événement de titres', $frise->legende);
         self::assertSame([], $frise->ecartees);
         self::assertSame([], $frise->divisionsNonSuivies);
     }

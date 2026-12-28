@@ -4,16 +4,30 @@ declare(strict_types=1);
 
 namespace App\Enum;
 
+/**
+ * Type d'une opération ; sa valeur tient dans les 20 caractères de la colonne `type`.
+ */
 enum TypeOperation: string
 {
     case Achat = 'achat';
     case Vente = 'vente';
     case TransfertEntrant = 'transfert_entrant';
     case Dividende = 'dividende';
+    case ReinvestissementDividendes = 'reinvestissement';
+    case DividendeOptionnel = 'dividende_optionnel';
+    case ContrePassationDividende = 'dividende_annule';
+    case RemboursementPrime = 'prime_remboursee';
+    case RemboursementCapital = 'capital_rembourse';
     case Division = 'division';
+    case Fusion = 'fusion';
+    case Regroupement = 'regroupement';
+    case Scission = 'scission';
+    case ContrePassationScission = 'scission_annulee';
+    case Change = 'change';
+    case PlaceBoursiere = 'place_boursiere';
 
     /**
-     * Libellé de l'historique (RG-25), hors division dont le libellé dépend du ratio.
+     * Libellé de l'opération partout où elle est nommée (RG-25, RG-221), hors division dont le libellé dépend du ratio.
      */
     public function libelle(): string
     {
@@ -22,15 +36,44 @@ enum TypeOperation: string
             self::Vente => 'Vente',
             self::TransfertEntrant => 'Transfert entrant',
             self::Dividende => 'Dividende',
+            self::ReinvestissementDividendes => 'Réinvestissement de dividendes',
+            self::DividendeOptionnel => 'Dividende optionnel',
+            self::ContrePassationDividende => 'Dividende en espèces - Contre-passation',
+            self::RemboursementPrime => 'Remboursement de prime d\'émission',
+            self::RemboursementCapital => 'Remboursement de capital',
             self::Division => 'Division d\'actions',
+            self::Fusion => 'Fusion',
+            self::Regroupement => 'Regroupement d\'actions',
+            self::Scission => 'Scission ou distribution de BSA',
+            self::ContrePassationScission => 'Scission ou distribution de BSA - Contre-passation',
+            self::Change => 'Change',
+            self::PlaceBoursiere => 'Place boursière',
+        };
+    }
+
+    public function famille(): FamilleOperation
+    {
+        return match ($this) {
+            self::Achat, self::TransfertEntrant => FamilleOperation::Acquisition,
+            self::Vente => FamilleOperation::Vente,
+            self::Dividende, self::ReinvestissementDividendes, self::DividendeOptionnel, self::ContrePassationDividende,
+            self::RemboursementPrime, self::RemboursementCapital => FamilleOperation::SommePercue,
+            self::Division => FamilleOperation::Division,
+            self::Fusion, self::Regroupement, self::Scission, self::ContrePassationScission, self::Change,
+            self::PlaceBoursiere => FamilleOperation::EvenementDeTitres,
         };
     }
 
     /**
-     * Une division d'actions n'est pas un flux d'argent (RG-06).
+     * Types lus dans un export « Opérations sur titres » (RG-04).
+     *
+     * @return list<self>
      */
-    public function estUnFlux(): bool
+    public static function surTitres(): array
     {
-        return self::Division !== $this;
+        return array_values(array_filter(self::cases(), static fn (self $type): bool => match ($type->famille()) {
+            FamilleOperation::SommePercue, FamilleOperation::Division, FamilleOperation::EvenementDeTitres => true,
+            FamilleOperation::Acquisition, FamilleOperation::Vente => false,
+        }));
     }
 }

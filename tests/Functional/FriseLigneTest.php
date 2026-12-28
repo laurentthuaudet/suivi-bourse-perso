@@ -228,7 +228,7 @@ final class FriseLigneTest extends TestFonctionnel
         $panneau = $this->afficher($sanofi);
 
         self::assertSame(
-            ['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende'],
+            ['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende ou autre somme'],
             self::legende($panneau),
         );
     }
@@ -277,7 +277,7 @@ final class FriseLigneTest extends TestFonctionnel
 
         self::assertSame('Aucune période de détention : les courbes ne sont pas tracées.', $panneau->filter('#frise-sans-periode')->text());
         self::assertCount(0, $panneau->filter('#frise-cours-inconnu, #frise-valeur-ligne-absente, #frise-division-non-suivie, #frise-sans-flux'));
-        self::assertSame(['Dividende'], self::legende($panneau));
+        self::assertSame(['Dividende ou autre somme'], self::legende($panneau));
         self::assertSame([], $donnees['escalier']);
         self::assertNull($donnees['cw8']);
         self::assertNull($donnees['ligne']);

@@ -8,6 +8,7 @@ use App\Cours\EtatHistorique;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Enum\TypeImport;
+use App\Enum\TypeOperation;
 use App\Repository\CoursCw8Repository;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
@@ -71,7 +72,7 @@ final class FriseLigneTest extends NavigateurTestCase
         $this->ouvrirLaFrise(self::SANOFI);
 
         self::assertSame(['chiffres-ligne', 'frise', 'periodes'], $this->script('const ids = [...document.querySelectorAll("turbo-frame#panneau > *")].map((e) => e.id); const i = ids.indexOf("frise"); return ids.slice(i - 1, i + 2)'));
-        self::assertSame(['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende'], $this->script('return [...document.querySelectorAll("#frise-legende li")].map((li) => li.textContent.trim())'));
+        self::assertSame(['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende ou autre somme'], $this->script('return [...document.querySelectorAll("#frise-legende li")].map((li) => li.textContent.trim())'));
         self::assertSame([self::jour('2021-01-05'), self::jour('2024-03-01')], $this->graphique('[c.scales.x.min, c.scales.x.max]'));
         self::assertSame([[self::jour('2021-01-05'), self::jour('2024-03-01')]], $this->donnees()['bandes']);
         self::assertTrue((bool) $this->script('return document.getElementById("frise-indisponible").hidden'));
@@ -541,6 +542,32 @@ final class FriseLigneTest extends NavigateurTestCase
         self::assertCount(1, self::tableau($reglages['pas']), 'Les graduations affichées restent régulières.');
         self::assertFalse($reglages['chevauchement']);
         self::assertFalse($reglages['horsListe']);
+    }
+
+    #[TestDox('RG-167 / RG-176 / RG-220 / RG-221 — 360 pixels : libellé le plus long sans débordement du panneau ni de la page, infobulle dans la fenêtre')]
+    public function testRG221LibelleLongSurTelephone(): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::OperationsSurTitres, 'titres.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $ligne = F::ligne('Alpha', 'FR0000000001');
+        $operations = [
+            F::achat($ligne, '2025-01-02', '1', '-100.00', $import),
+            F::operation($ligne, TypeOperation::ContrePassationScission, '2025-03-03', null, '-3.20', $import),
+            F::operation($ligne, TypeOperation::Fusion, '2025-06-02', null, null, $import),
+        ];
+        foreach ([$import, $ligne, ...$operations] as $entite) {
+            $em->persist($entite);
+        }
+        $em->flush();
+        $this->redimensionner(360);
+
+        $this->ouvrirLaFrise('FR0000000001');
+
+        self::assertSame(['03/03/2025', 'Scission ou distribution de BSA - Contre-passation : -3,20 €'], $this->pointer('2025-03-03', 'operations'));
+        self::assertTrue((bool) $this->script('const r = document.getElementById("frise-infobulle").getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth'), 'L\'infobulle reste dans la fenêtre.');
+        self::assertSame(['02/06/2025', 'Fusion'], $this->pointer('2025-06-02', 'operations'));
+        self::assertTrue((bool) $this->script('const p = document.querySelector("dialog.panneau"); return p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'Aucun défilement horizontal.');
+        self::assertSame(['Dividende ou autre somme', 'Division ou autre événement de titres'], \array_slice(self::tableau($this->script('return [...document.querySelectorAll("#frise-legende li")].map((li) => li.textContent.trim())')), -2));
     }
 
     private function portefeuille(): void

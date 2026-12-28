@@ -39,6 +39,8 @@ final class ElementIgnoreTest extends TestCase
         yield 'RG-134 — transfert entrant : montant calculé comme à l\'import (RG-07), signé' => [TypeOperation::TransfertEntrant, '30', '-2400', ['Transfert entrant', '30.000000', '-2400.00']];
         yield 'RG-134 — dividende sans quantité' => [TypeOperation::Dividende, null, '100.8', ['Dividende', null, '100.80']];
         yield 'RG-134 — division d\'actions : « Division d\'actions » seule, sans ratio, quantité ni montant' => [TypeOperation::Division, null, null, ['Division d\'actions', null, null]];
+        yield 'RG-134 / RG-221 — remboursement de capital' => [TypeOperation::RemboursementCapital, null, '50', ['Remboursement de capital', null, '50.00']];
+        yield 'RG-134 / RG-221 — fusion sans montant' => [TypeOperation::Fusion, null, null, ['Fusion', null, null]];
         yield 'RG-134 — quantité décimale' => [TypeOperation::Achat, '2.5', '-25', ['Achat', '2.500000', '-25.00']];
     }
 

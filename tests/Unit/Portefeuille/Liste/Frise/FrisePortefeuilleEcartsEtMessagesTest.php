@@ -241,7 +241,7 @@ final class FrisePortefeuilleEcartsEtMessagesTest extends TestCase
         self::assertNull($donnees['cw8']);
         self::assertNull($donnees['valeur']);
         self::assertSame(['02/01/2025', '02/06/2025'], array_column($donnees['operations'], 'd'));
-        self::assertSame(['dividende' => 'Dividende'], $frise->legende);
+        self::assertSame(['dividende' => 'Dividende ou autre somme'], $frise->legende);
         self::assertSame(P::jour('2025-01-02'), $donnees['debut']);
         self::assertSame(P::jour('2025-06-02'), $donnees['fin']);
     }
@@ -262,7 +262,7 @@ final class FrisePortefeuilleEcartsEtMessagesTest extends TestCase
             'cw8' => 'CW8 à flux identiques',
             'achat' => 'Achat ou transfert entrant',
             'vente' => 'Vente',
-            'dividende' => 'Dividende',
+            'dividende' => 'Dividende ou autre somme',
         ], $frise->legende);
     }
 
@@ -276,7 +276,7 @@ final class FrisePortefeuilleEcartsEtMessagesTest extends TestCase
 
         self::assertSame(['periode', 'argent', 'ligne', 'cw8', 'valeur', 'achat', 'vente', 'dividende', 'division'], array_keys($frise->legende));
         self::assertSame('Valeur actuelle', $frise->legende['valeur']);
-        self::assertSame('Division d\'actions', $frise->legende['division']);
+        self::assertSame('Division ou autre événement de titres', $frise->legende['division']);
     }
 
     // RG-213 — Division des cours en ligne absente des opérations

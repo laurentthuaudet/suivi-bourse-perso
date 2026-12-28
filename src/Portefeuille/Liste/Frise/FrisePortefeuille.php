@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Liste\Frise;
 
-use App\Enum\TypeOperation;
 use App\Format\FormatNombres;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Detention\PeriodeDetention;
@@ -378,12 +377,7 @@ final readonly class FrisePortefeuille
             foreach ($ligne->operations->retenues as $operation) {
                 $cle = $operation->date->format('Y-m-d');
                 $parJour[$cle] ??= ['date' => $operation->date, 'types' => [], 'entrees' => []];
-                $type = match ($operation->type) {
-                    TypeOperation::Achat, TypeOperation::TransfertEntrant => 'achat',
-                    TypeOperation::Vente => 'vente',
-                    TypeOperation::Dividende => 'dividende',
-                    TypeOperation::Division => 'division',
-                };
+                $type = FriseLigne::typeDePoint($operation);
                 if (!\in_array($type, $parJour[$cle]['types'], true)) {
                     $parJour[$cle]['types'][] = $type;
                 }

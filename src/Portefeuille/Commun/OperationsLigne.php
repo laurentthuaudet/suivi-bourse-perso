@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Commun;
 
 use App\Entity\Operation;
+use App\Enum\FamilleOperation;
 
 /**
  * Les opérations d'une ligne, séparées en opérations retenues pour le calcul et opérations exclues (RG-95).
@@ -21,6 +22,7 @@ final readonly class OperationsLigne
         public array $toutes,
         public array $retenues,
         public int $nombreExclues,
+        public int $nombreEvenementsDeTitres,
     ) {
     }
 
@@ -31,6 +33,8 @@ final readonly class OperationsLigne
     {
         $retenues = array_values(array_filter($operations, static fn (Operation $o): bool => !$o->exclueDuCalcul));
 
-        return new self($operations, $retenues, \count($operations) - \count($retenues));
+        $evenements = array_filter($retenues, static fn (Operation $o): bool => FamilleOperation::EvenementDeTitres === $o->type->famille());
+
+        return new self($operations, $retenues, \count($operations) - \count($retenues), \count($evenements));
     }
 }

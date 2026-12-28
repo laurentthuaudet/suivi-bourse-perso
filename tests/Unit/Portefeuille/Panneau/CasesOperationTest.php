@@ -37,6 +37,8 @@ final class CasesOperationTest extends TestCase
         yield 'RG-25 — vente : tout affiché' => [TypeOperation::Vente, ['3', '10', 'EUR', '-30']];
         yield 'RG-25 — transfert entrant : tout affiché' => [TypeOperation::TransfertEntrant, ['3', '10', 'EUR', '-30']];
         yield 'RG-25 — dividende : quantité et cours vides' => [TypeOperation::Dividende, [null, null, null, '-30']];
+        yield 'RG-221 — remboursement : quantité et cours vides' => [TypeOperation::RemboursementCapital, [null, null, null, '-30']];
+        yield 'RG-221 — fusion : quantité et cours vides' => [TypeOperation::Fusion, [null, null, null, '-30']];
         yield 'RG-25 — division : tout vide' => [TypeOperation::Division, [null, null, null, null]];
     }
 }

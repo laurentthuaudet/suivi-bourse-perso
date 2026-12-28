@@ -6,6 +6,7 @@ namespace App\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
 use App\Entity\Operation;
+use App\Enum\FamilleOperation;
 use App\Enum\TypeOperation;
 use BcMath\Number;
 
@@ -63,10 +64,10 @@ final readonly class QuantiteDetenue
     {
         $quantite = Decimal::abs($operation->quantite() ?? new Number(0));
 
-        return match ($operation->type) {
-            TypeOperation::Achat, TypeOperation::TransfertEntrant => $quantite,
-            TypeOperation::Vente => new Number(0)->sub($quantite),
-            TypeOperation::Dividende, TypeOperation::Division => new Number(0),
+        return match ($operation->type->famille()) {
+            FamilleOperation::Acquisition => $quantite,
+            FamilleOperation::Vente => new Number(0)->sub($quantite),
+            FamilleOperation::SommePercue, FamilleOperation::Division, FamilleOperation::EvenementDeTitres => new Number(0),
         };
     }
 

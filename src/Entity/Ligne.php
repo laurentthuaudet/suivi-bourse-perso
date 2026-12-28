@@ -23,6 +23,9 @@ class Ligne
     /** Date conventionnelle posée par la suppression d'un import : plus ancienne que toute opération (RG-36). */
     private const string DATE_A_REMPLACER = '0001-01-01';
 
+    /** Début d'un nom d'instrument annoté par le courtier (RG-218). */
+    private const string MARQUE_ANNOTATION = '*';
+
     /**
      * Date de l'opération qui a fourni le nom et le symbole : seule une opération plus récente les remplace (RG-05).
      * La date conventionnelle 0001-01-01 signale un nom et un symbole à remplacer au prochain import (RG-36).
@@ -66,11 +69,18 @@ class Ligne
     }
 
     /**
-     * Le nom affiché est celui de l'instrument de l'opération la plus récente (RG-05).
+     * Le nom affiché est celui de l'instrument de l'opération la plus récente (RG-05). Un nom annoté par le courtier (« * … ») n'est retenu que faute
+     * de mieux (RG-218) : il ne modifie ni le nom ni le symbole, même absent, d'une ligne au nom non annoté, et un nom non annoté le remplace quelle
+     * que soit sa date.
      */
     public function renseignerInstrument(string $instrument, ?string $symbole, \DateTimeImmutable $dateOperation): void
     {
-        if ($dateOperation < $this->instrumentDate) {
+        $annote = str_starts_with($instrument, self::MARQUE_ANNOTATION);
+        $actuelAnnote = str_starts_with($this->instrument, self::MARQUE_ANNOTATION);
+        if ($annote && !$actuelAnnote) {
+            return;
+        }
+        if ($annote === $actuelAnnote && $dateOperation < $this->instrumentDate) {
             return;
         }
 

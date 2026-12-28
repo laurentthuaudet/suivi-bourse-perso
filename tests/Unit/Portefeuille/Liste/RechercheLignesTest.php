@@ -130,6 +130,6 @@ final class RechercheLignesTest extends TestCase
 
     private static function ligne(string $nom, string $isin, string $quantite = '1'): PerformanceLigne
     {
-        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, [], PeriodesDetention::calculer([]), new IndicateursListe(0, null));
+        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre($quantite), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, 0, [], PeriodesDetention::calculer([]), new IndicateursListe(0, null));
     }
 }

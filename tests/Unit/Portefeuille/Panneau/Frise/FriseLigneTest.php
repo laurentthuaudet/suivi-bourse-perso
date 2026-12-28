@@ -641,7 +641,7 @@ final class FriseLigneTest extends TestCase
         $frise = self::frise($ligne, [F::transfert($ligne, '2021-01-05', '30', '-2400'), F::dividende($ligne, '2022-05-10', '100.80'), F::vente($ligne, '2024-03-01', '30', '2696.50')], $serie);
 
         self::assertSame(
-            ['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende'],
+            ['Période de détention', 'Argent net engagé', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende ou autre somme'],
             array_values($frise->legende),
         );
     }

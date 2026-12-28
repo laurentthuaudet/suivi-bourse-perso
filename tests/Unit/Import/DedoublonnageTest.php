@@ -106,6 +106,26 @@ final class DedoublonnageTest extends TestCase
             [],
             [2],
         ];
+        $lue = static fn (int $ligne, TypeOperation $type, ?string $montant): array => ['ligne' => $ligne, 'type' => $type, 'date' => '2025-06-12', 'montant' => $montant];
+
+        yield 'RG-04 — même date et montant, noms différents : deux opérations' => [
+            [self::dejaImportee('dividende', '5.00')],
+            [$lue(2, TypeOperation::DividendeOptionnel, '5.00'), $lue(3, TypeOperation::Dividende, '5.00')],
+            [2],
+            [3],
+        ];
+        yield 'RG-04 — montants différents, opposés compris : distinctes' => [
+            [self::dejaImportee('capital_rembourse', '5.00')],
+            [$lue(2, TypeOperation::RemboursementCapital, '-5.00'), $lue(3, TypeOperation::RemboursementCapital, '6.00')],
+            [2, 3],
+            [],
+        ];
+        yield 'RG-04 — événement de titres sans montant : identiques' => [
+            [self::dejaImportee('fusion', null)],
+            [$lue(2, TypeOperation::Fusion, null), $lue(3, TypeOperation::Fusion, null)],
+            [3],
+            [2],
+        ];
         yield 'RG-134 — dividende d\'un autre montant : importé' => [
             [$dividende],
             [['ligne' => 2, 'type' => TypeOperation::Dividende, 'date' => '2022-05-10', 'montant' => '90.00']],
@@ -118,6 +138,16 @@ final class DedoublonnageTest extends TestCase
             [2, 3],
             [],
         ];
+    }
+
+    /**
+     * @param numeric-string|null $montant
+     *
+     * @return array{date: string, isin: string, type: string, montant: numeric-string|null, nombre: int}
+     */
+    private static function dejaImportee(string $type, ?string $montant): array
+    {
+        return ['date' => '2025-06-12', 'isin' => self::SANOFI, 'type' => $type, 'montant' => $montant, 'nombre' => 1];
     }
 
     private static function lue(int $ligne, string $id): OperationLue
