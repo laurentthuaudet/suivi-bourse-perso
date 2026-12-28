@@ -184,10 +184,10 @@ Une seule migration.
 
 ## Questions ouvertes
 
-Aucune n'est bloquante ni de niveau 1. Toutes sont de **niveau 2**, pour l'analyste ; le design suit la réponse par défaut, et la changer ne touche ni le schéma ni le calcul.
+Aucune. Les cinq points ci-dessous, de niveau 2, sont **tranchés** (28/12/2026) : les réponses par défaut sont retenues (voir « Décisions » de `proposal.md`).
 
-1. **RG-226, RG-230** — Chaîne A → B → C, « Modifier » sur A → B : B, déjà rattaché, n'est pas proposé, donc le formulaire ne peut pas être prérempli. Par défaut : le titre actuel du rattachement est proposé en plus.
-2. **RG-227, RG-230** — En modification, « Actions détenues aujourd'hui » n'a pas de sens pour un ancien titre, qui n'en a plus. Par défaut : « Actions détenues avant le <date> : <q>. »
-3. **RG-242, RG-132** — Le panneau d'un import affiche-t-il le complément de libellé ? Par défaut : non.
-4. **RG-236, RG-194, RG-204** — Ligne avec un ancien titre, des flux, mais aucune période de détention. Par défaut : RG-194 prime, sans autre message, et la ligne n'est pas signalée comme écartée.
-5. **RG-232, RG-238** — Double clic sur « Marquer comme traité ». Par défaut : le second clic réussit sans effet, comme pour « Exclure ».
+1. **RG-226, RG-230** — Chaîne A → B → C, « Modifier » sur A → B : B, déjà rattaché, n'est pas proposé, donc le formulaire ne peut pas être prérempli. Par défaut : le titre actuel du rattachement est proposé en plus. **Tranchée** : réponse par défaut (RG-243).
+2. **RG-227, RG-230** — En modification, « Actions détenues aujourd'hui » n'a pas de sens pour un ancien titre, qui n'en a plus. Par défaut : « Actions détenues avant le <date> : <q>. » **Tranchée** : réponse par défaut (RG-243).
+3. **RG-242, RG-132** — Le panneau d'un import affiche-t-il le complément de libellé ? Par défaut : non. **Tranchée** : réponse par défaut (RG-242).
+4. **RG-236, RG-194, RG-204** — Ligne avec un ancien titre, des flux, mais aucune période de détention. Par défaut : RG-194 prime, sans autre message, et la ligne n'est pas signalée comme écartée. **Tranchée** : réponse par défaut (RG-236).
+5. **RG-232, RG-238** — Double clic sur « Marquer comme traité ». Par défaut : le second clic réussit sans effet, comme pour « Exclure ». **Tranchée** : réponse par défaut (RG-238).

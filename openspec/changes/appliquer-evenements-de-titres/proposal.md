@@ -73,7 +73,9 @@ Quantités :
 - RG-231 — opération antérieure exclue, réintégrée, importée ou supprimée, ratio antérieur modifié : nombre recalculé en proportion, arrondi à 6 décimales, et signalé.
 - RG-231 — la quantité d'avant revient à celle du jour de la saisie : le nombre saisi s'applique de nouveau exactement et la mention disparaît.
 - RG-231 — quantité d'avant devenue nulle ou négative : le recalcul donne un nombre nul ou négatif, signalé.
-- RG-231 — plusieurs saisies à vérifier : un message par saisie dans le panneau, par date ; une seule mention dans la liste.
+- RG-231 — plusieurs saisies à vérifier : un message par date dans le panneau, par date croissante, même si plusieurs saisies ont cette date ; une seule mention dans la liste.
+- RG-231, RG-224, RG-243 — saisi 100 pour 1 000, quantité d'avant devenue 1 500 : « Modifier » est prérempli de 150 ; l'enregistrer sans rien changer garde 150, désormais pour 1 500, et retire les mentions.
+- RG-231 — nombre recalculé nul ou négatif : « Modifier » est prérempli du nombre saisi à l'origine ; l'enregistrement est refusé (RG-234) tant qu'aucune action n'est détenue avant.
 - RG-231 — dividende antérieur exclu ou importé : rien à vérifier, la quantité est inchangée.
 
 Rattachements :
@@ -82,6 +84,11 @@ Rattachements :
 - RG-243 — même chaîne, « Modifier » sur A vers B : B est proposé et prérempli, en plus des lignes de la liste ; choisir C rattache A directement à C.
 - RG-243 — date changée pendant la modification : la quantité rappelée reste celle de la date enregistrée ; le contrôle (RG-234) et le calcul portent sur la nouvelle date.
 - RG-230, RG-231, RG-242 — nombre recalculé en proportion : les textes affichent la quantité d'avant et le nombre à jour.
+- RG-242 — chaîne A vers B, puis B vers C : l'événement de A affiche « remplacé par B », le titre choisi dans sa saisie, sous son nom actuel ; celui de B affiche « remplacé par C ».
+- RG-227, RG-243 — message de succès : <instrument> est le titre choisi. Un rattachement saisi ou modifié depuis un événement affiche « Effet enregistré. » (RG-224).
+- RG-230, RG-236 — rattachements de même date : par nom de l'ancien titre, puis par code ISIN ; « le plus ancien » (RG-236) est le premier de cette liste.
+- RG-224, RG-232, RG-233 — nom des boutons d'un événement pour les lecteurs d'écran : « <bouton> : <événement> du <date> » (« Annuler l'effet : Fusion du 12/06/2023 »), avec le libellé de RG-221, sans le complément de RG-242.
+- RG-230 — nom des boutons d'un ancien titre pour les lecteurs d'écran : « <bouton> : <instrument>, remplacé le <date> » (« Annuler le rattachement : Alpha, remplacé le 12/06/2023 »).
 - RG-226 — deux anciens titres rattachés à la même ligne : acceptés.
 - RG-226, RG-227 — un titre déjà rattaché n'est pas proposé ; un titre ne peut donc être rattaché ni deux fois, ni à lui-même, ni en boucle.
 - RG-226 — autre événement d'un titre déjà rattaché : seul « Même titre » est proposé.
@@ -130,6 +137,8 @@ Code ISIN provisoire :
 - RG-226, RG-227 — titres proposés triés par nom d'instrument, puis par code ISIN.
 - RG-227 — aucune date n'est proposée ; l'aide du champ précise : « Les divisions du nouveau titre postérieures à cette date s'appliqueront aussi à ces actions. »
 - RG-231 — si les opérations antérieures changent, le nombre est recalculé en proportion et signalé, plutôt qu'ignoré.
+- RG-231 — « Modifier » est prérempli du nombre recalculé, celui que la ligne affiche déjà.
+- RG-230 — anciens titres de même date triés par nom, puis par code ISIN.
 - RG-232, RG-233, RG-235 — pas de confirmation, comme pour « Exclure » : chaque action se défait.
 - RG-93 — un événement dont l'effet est saisi ne s'exclut pas : il faut d'abord annuler l'effet.
 - RG-243 — « Modifier » propose toujours le titre actuel du rattachement, même devenu un ancien titre.
@@ -162,3 +171,5 @@ Aucune.
 - 28/12/2026 — RG-236, RG-238, RG-242, RG-243 : les cinq points relevés par `design.md` suivent ses réponses par défaut (analyste)
 - 28/12/2026 — RG-225, RG-229 : ordre d'une même journée fixé (divisions, effets, achats et transferts entrants, ventes) ; une division du jour du rattachement ne s'applique qu'à son propre titre (analyste)
 - 28/12/2026 — proposition validée, choix par défaut compris (donneur d'ordre)
+- 28/12/2026 — RG-231 : préremplissage par le nombre recalculé, un seul message par date ; RG-227, RG-243 : messages de succès ; RG-242 : le titre nommé est celui choisi dans la saisie ; RG-230, RG-236 : ordre à date égale ; noms des boutons pour les lecteurs d'écran (analyste)
+- 28/12/2026 — RG-236 : « remplacé par un autre titre » au lieu de « par ce titre », faux dans une chaîne de rattachements (analyste)

@@ -29,7 +29,7 @@ Le champ « Titre après l'événement » SHALL proposer « Même titre », choi
 - **THEN** seule la ligne Alpha NV reste dans la liste, « Soldée », avec une quantité de 0 et une performance annualisée calculée sur l'achat et la vente
 
 ### Requirement: RG-227 Rattachement sans événement
-Sous les opérations importées, un bouton « Rattacher à un autre titre » SHALL ouvrir la boîte de dialogue « Rattacher à un autre titre », avec « Actions détenues aujourd'hui : <n>. », les champs « Nouveau titre » (lignes de RG-226, sans « Même titre »), « Date du changement » et « Nombre d'actions après le changement », et le bouton « Enregistrer ». Il a le même effet que RG-226, à la date saisie. Il est absent s'il n'existe aucune autre ligne.
+Sous les opérations importées, un bouton « Rattacher à un autre titre » SHALL ouvrir la boîte de dialogue « Rattacher à un autre titre », avec « Actions détenues aujourd'hui : <n>. », les champs « Nouveau titre » (lignes de RG-226, sans « Même titre »), « Date du changement » et « Nombre d'actions après le changement », et le bouton « Enregistrer ». Il a le même effet que RG-226, à la date saisie, avec le message « Titre rattaché à <instrument>. » Il est absent s'il n'existe aucune autre ligne.
 
 #### Scenario: Changement de code ISIN suivi d'une division
 - **WHEN** la ligne Beta détient 80 actions, la ligne Beta Corp. a un achat de 10 actions puis une division de ratio 2 le 10/06/2024, et l'utilisateur rattache Beta à Beta Corp. au 02/04/2024 pour 80 actions
@@ -57,7 +57,7 @@ Le panneau d'une ligne qui a au moins un ancien titre SHALL afficher, après les
 - **THEN** la section « Anciens titres » affiche « Alpha · FR0000000001 : 600 actions remplacées par 600 le 12/06/2023 » et l'achat d'Alpha porte « Ancien titre : Alpha · FR0000000001 »
 
 ### Requirement: RG-231 Nombre d'actions à vérifier
-Lorsque la quantité détenue avant un effet ou un rattachement n'est plus celle du jour de sa saisie, le nombre saisi SHALL être recalculé en proportion. Le panneau affiche sous son en-tête « Quantité modifiée avant le <date> : le nombre d'actions saisi a été recalculé en proportion. Vérifiez-le. » et la liste, après la mention éventuelle de RG-219, « · nombre d'actions à vérifier ». Enregistrer de nouveau la saisie retire ces mentions.
+Lorsque la quantité détenue avant un effet ou un rattachement n'est plus celle du jour de sa saisie, le nombre saisi SHALL être recalculé en proportion. Le panneau affiche sous son en-tête « Quantité modifiée avant le <date> : le nombre d'actions saisi a été recalculé en proportion. Vérifiez-le. » et la liste, après la mention éventuelle de RG-219, « · nombre d'actions à vérifier ». La saisie à modifier est préremplie du nombre recalculé ; l'enregistrer retire ces mentions.
 
 #### Scenario: Achat ancien importé après la saisie
 - **WHEN** l'effet d'un regroupement a été saisi à 100 pour 1 000 actions détenues et l'utilisateur importe un achat plus ancien de 500 actions
@@ -92,11 +92,11 @@ Lorsqu'une ligne a au moins deux opérations exclues, le panneau SHALL afficher 
 - **THEN** « Opérations réintégrées dans le calcul : 7. » est affiché et aucune opération de la ligne n'est plus exclue
 
 ### Requirement: RG-236 Valeur non tracée avec un ancien titre
-La frise d'une ligne qui a un ancien titre (RG-228) SHALL être affichée sans la courbe de la valeur de la ligne, suivie de « Valeur de la ligne non tracée : <instrument> a été remplacé par ce titre le <date>. », pour le rattachement le plus ancien. Ce texte remplace ceux de RG-178, RG-188 et RG-189 ; ceux de RG-179 et RG-194 priment. Les points, l'argent net engagé et le placement CW8 sont tracés sur toutes les opérations de la ligne.
+La frise d'une ligne qui a un ancien titre (RG-228) SHALL être affichée sans la courbe de la valeur de la ligne, suivie de « Valeur de la ligne non tracée : <instrument> a été remplacé par un autre titre le <date>. », pour le rattachement le plus ancien. Ce texte remplace ceux de RG-178, RG-188 et RG-189 ; ceux de RG-179 et RG-194 priment. Les points, l'argent net engagé et le placement CW8 sont tracés sur toutes les opérations de la ligne.
 
 #### Scenario: Frise après une fusion
 - **WHEN** Alpha est rattachée à Alpha NV au 12/06/2023 et l'utilisateur ouvre le panneau d'Alpha NV
-- **THEN** la frise commence à l'achat d'Alpha, sans courbe de la valeur, suivie de « Valeur de la ligne non tracée : Alpha a été remplacé par ce titre le 12/06/2023. »
+- **THEN** la frise commence à l'achat d'Alpha, sans courbe de la valeur, suivie de « Valeur de la ligne non tracée : Alpha a été remplacé par un autre titre le 12/06/2023. »
 
 ### Requirement: RG-237 Effet comparé aux divisions des cours en ligne
 Pour RG-187 à RG-189 et RG-213, un événement dont l'effet change le nombre d'actions du même titre SHALL compter comme une division d'actions. Il concorde avec une division publiée à 7 jours près si la quantité détenue avant, multipliée par le ratio publié, donne le nombre saisi à moins d'une action près ; ce ratio publié est alors utilisé. Sans concordance, le texte de RG-188 commence par « <événement> du <date> » au lieu de « Division d'actions du <date> ».
@@ -113,14 +113,14 @@ Si l'événement ou le rattachement à saisir, modifier, annuler ou marquer n'ex
 - **THEN** le panneau d'Alpha affiche « Cette saisie n'est plus possible : l'événement ou le rattachement a changé. Rien n'a été modifié. »
 
 ### Requirement: RG-242 Libellé d'un événement traité ou dont l'effet est saisi
-Partout où il est nommé, sauf dans le panneau d'un import (RG-132), qui garde le libellé de RG-221, un événement de titres (RG-221) SHALL être suivi de « (<q> → <n> actions) » si son effet est saisi, de « (<q> → <n> actions, remplacé par <instrument>) » s'il rattache aussi le titre à une autre ligne, ou de « (traité) » s'il est marqué comme traité. <q> est la quantité détenue avant l'événement et <n> le nombre d'actions après.
+Partout où il est nommé, sauf dans le panneau d'un import (RG-132), qui garde le libellé de RG-221, un événement de titres (RG-221) SHALL être suivi de « (<q> → <n> actions) » si son effet est saisi, de « (<q> → <n> actions, remplacé par <instrument>) » s'il rattache aussi le titre à <instrument>, ou de « (traité) » s'il est marqué comme traité. <q> est la quantité détenue avant l'événement et <n> le nombre d'actions après.
 
 #### Scenario: Regroupement dont l'effet est saisi
 - **WHEN** l'effet du « Regroupement d'actions » de la ligne Alpha est de 142 actions pour 1 000 détenues
 - **THEN** les opérations importées affichent « Regroupement d'actions (1 000 → 142 actions) »
 
 ### Requirement: RG-243 Modification d'un rattachement
-Lors de la modification d'un rattachement, le titre actuel SHALL toujours être proposé et choisi, même s'il est lui-même devenu un ancien titre, en plus des titres de RG-226 ou RG-227. Pour un rattachement sans événement, la quantité rappelée est « Actions détenues avant le <date> : <q>. », à la date enregistrée, à la place de « Actions détenues aujourd'hui : <n>. »
+Lors de la modification d'un rattachement, le titre actuel SHALL toujours être proposé et choisi, même s'il est lui-même devenu un ancien titre, en plus des titres de RG-226 ou RG-227. Pour un rattachement sans événement, la quantité rappelée est « Actions détenues avant le <date> : <q>. », à la date enregistrée, à la place de « Actions détenues aujourd'hui : <n>. », et le message de succès est « Rattachement modifié. »
 
 #### Scenario: Premier rattachement d'une chaîne
 - **WHEN** Alpha a été rattachée sans événement à Beta au 12/06/2023, alors qu'elle détenait 600 actions, puis Beta à Gamma, et l'utilisateur clique sur « Modifier » pour Alpha dans le panneau de Gamma

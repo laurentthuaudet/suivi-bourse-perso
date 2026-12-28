@@ -1,0 +1,120 @@
+# Tasks
+
+Conventions de ce plan :
+
+- **Cnn** = nᵉ puce de la section « Cas limites » de `proposal.md`, dans l'ordre (C01 à C67). Chaque Cnn est attribué à **une seule** tâche de test (table en fin de fichier).
+- Une tâche de test couvre aussi **tous les scénarios** de sa RG dans les deltas. Chaque test cite sa RG (nom ou `#[TestDox]`).
+- Données inventées seulement (Alpha, Beta, Gamma, codes ISIN fictifs) : le dépôt est public.
+- Aucune base n'est supprimée ni recréée. La base de développement `app` n'est pas touchée pendant l'implémentation.
+- Tests navigateur : **une classe par commande** (`composer test:navigateur -- --filter '<Classe>'`), environ 2 minutes au plus. Jamais la suite complète.
+
+## 1. Un seul parcours des quantités, à comportement constant (avant tout effet)
+
+- [x] 1.1 (RG-09, RG-84, RG-87, RG-177, RG-192) Avant de toucher au code, ajouter les tests de caractérisation manquants dans `tests/Unit/Portefeuille/Detention/` et `Panneau/Frise/` (division le jour d'un achat et d'une vente, division sans ratio, ventes supérieures à la quantité, sortie puis rachat le même jour, quantité avant les ventes d'une période close). Vérification : ils passent sur le code actuel.
+- [x] 1.2 (RG-09, RG-87) Créer `App\Portefeuille\Detention\ParcoursQuantites` (design D5, sans effet ni rattachement) : pour chaque jour, quantité après les divisions, après les achats et après les ventes, et présence d'une division sans ratio. Vérification : test unitaire du parcours.
+- [x] 1.3 (RG-09, RG-84, RG-87, RG-177, RG-192) Faire passer `QuantiteDetenue`, `PeriodesDetention` et `ValeurDeLaLigne` par ce parcours ; supprimer les deux anciennes boucles. Vérification : tous les tests existants verts **sans en modifier aucun**.
+- [x] 1.4 **Point d'arrêt** : `composer quality` vert ; `git diff --stat -- tests` ne montre que des ajouts ; aucune migration, aucun gabarit, aucun texte affiché modifié. Rendre la main pour contrôle et commit (`refactor`) avant le groupe 2.
+
+## 2. Schéma
+
+- [ ] 2.1 (RG-224, RG-227, RG-232) Créer l'entité `EffetTitres` et son dépôt (design D1 : unicité de l'événement, index partiel du successeur, aucun côté inverse sur `Operation`) et `Operation::$evenementTraite` (D2). Vérification : `composer lint` et `composer phpstan` verts.
+- [ ] 2.2 (RG-224, RG-227, RG-232) Générer la migration avec `doctrine:migrations:diff --env=test` (jamais contre `app`), ajouter les `CHECK` à la main, relire `down()`. Sur `app_test` seulement : `up`, `down`, `up`, puis un `diff` qui ne propose plus rien. Ensuite `up` sur `app_test_navigateur` (`TEST_TOKEN=_navigateur`). Vérification : sorties des commandes dans le rapport.
+- [ ] 2.3 (RG-226, RG-227, RG-232) Test fonctionnel des contraintes en base (un effet par événement, un successeur par titre, quantités positives, cible différente du titre, événement ou cible obligatoire) et des cascades de D9. Vérification : test vert.
+
+## 3. Calcul des effets et des rattachements (classes pures)
+
+- [ ] 3.1 (RG-225, RG-229, RG-230) Créer `App\Portefeuille\Titres\ChainesDeTitres` (racine, titres d'une ligne, cibles possibles, opérations triées) et étendre `OperationsLigne::depuis($operations, $effets = [])` (D3, D4). Vérification : tests unitaires ; les appels existants restent inchangés.
+- [ ] 3.2 (RG-225, RG-229, RG-231) Ajouter au parcours les soldes par titre, les effets (ordre de D5) et le nombre recalculé en proportion (D6) ; il renvoie pour chaque effet la quantité avant, le nombre à jour et « à vérifier », et permet un effet provisoire pour la quantité rappelée. Périodes, capital max et valeur de la ligne en profitent. Vérification : tests 3.4 à 3.6.
+- [ ] 3.3 (RG-223, RG-232) Compter les événements **en attente** (ni exclus, ni avec effet, ni traités) à la place de tous les événements retenus ; `PerformanceLigne` transporte ce nombre, les anciens titres et les saisies à vérifier. Vérification : `OperationsLigneTest` et `EvenementsCalculTest` complétés.
+- [ ] 3.4 Test RG-225 (C15, C16, C17, C18, C19). Vérification : tests unitaires verts.
+- [ ] 3.5 Test RG-229 (C20 à C26), avec une chaîne dont les dates ne sont pas dans l'ordre. Vérification : tests unitaires verts.
+- [ ] 3.6 Test RG-231, partie calcul (C27, C28, C29, C31), dont le ratio d'une division antérieure saisi après coup ; les mentions affichées (C30) sont ajoutées à ce test en 6.1. Vérification : tests unitaires verts.
+
+## 4. Une seule ligne par chaîne
+
+- [ ] 4.1 (RG-228, RG-230) Dans `Portefeuille`, lire tous les effets en une requête et regrouper avant tout calcul : `analyser()` n'itère que sur les racines, `panneau()` lit tous les titres de la ligne en une requête, `detenues()` ne répond que pour les racines, avec les opérations de toute la chaîne (D4, D7). Aucun regroupement ailleurs. Vérification : tests 4.5 et 4.6.
+- [ ] 4.2 (RG-228, RG-37) L'adresse d'un ancien titre est redirigée vers sa ligne (paramètres de liste conservés) ; exclusion, réintégration et ratio de division acceptent une opération de la même racine. Vérification : test 4.5, et RG-37 en 4.7.
+- [ ] 4.3 (RG-73) Ajouter le nom et le code ISIN des anciens titres à `RechercheLignes::texte()`. Vérification : test 4.6.
+- [ ] 4.4 (RG-228) Test du nombre de requêtes : la liste, le panneau et le portefeuille actuel font le même nombre de requêtes avec une ou plusieurs chaînes, courtes ou longues (modèle : `FrisePortefeuilleTest::nombreDeRequetes()`). Vérification : test vert.
+- [ ] 4.5 Test RG-228 (C39, C40, C41, C42, C43, C45, C46), effets posés directement en base. Vérification : tests fonctionnels verts.
+- [ ] 4.6 Test RG-73 (C44), sur le texte servi au navigateur. Vérification : test vert.
+- [ ] 4.7 Test RG-37 (les nouvelles routes sont ajoutées en 5.3). Vérification : test vert.
+
+## 5. Saisies
+
+- [ ] 5.1 (RG-224, RG-226, RG-227, RG-232, RG-233, RG-234, RG-238, RG-243) Créer `SaisieEffets` (D10) : enregistrer, annuler, marquer, remettre à traiter, chacun dans `EcritureOperations::executer()`, état relu et revérifié sous le verrou, résultat sans exception. Ajouter à l'exclusion le refus d'un événement avec effet. Vérification : tests 5.6 à 5.13.
+- [ ] 5.2 (RG-224, RG-227, RG-234) Formulaire unique, date facultative selon le cas ; contrôle du nombre partagé avec `RatioDivisionType`. Vérification : `RatioDivisionTypeTest` inchangé et vert, test unitaire du nouveau formulaire.
+- [ ] 5.3 (RG-224, RG-227, RG-233, RG-243, RG-37) Créer `EffetTitresController`, les boîtes de dialogue (et leurs pages de secours), les messages et la redirection vers le panneau de la ligne d'arrivée. Vérification : tests 4.7, 5.6 à 5.13.
+- [ ] 5.4 (RG-93, RG-224, RG-227, RG-232, RG-233) Boutons des opérations importées selon l'état de l'événement et bouton « Rattacher à un autre titre ». Vérification : tests 5.6, 5.11 et 5.14.
+- [ ] 5.5 (RG-224, RG-227, RG-232) Tests navigateur, deux classes courtes : `SaisieEffetBoiteTest` (ouverture, refus sans fermeture, enregistrement, sélection clavier) et `EcrituresPanneauEffetTest` (marquer, remettre à traiter, annuler sans rechargement parasite). Vérification : chaque classe verte, durée notée.
+- [ ] 5.6 Test RG-224 (C02, C03, C08, C09, C10). Vérification : tests fonctionnels verts.
+- [ ] 5.7 Test RG-226 (C32, C36, C37, C38). Vérification : tests verts.
+- [ ] 5.8 Test RG-227. Vérification : test vert.
+- [ ] 5.9 Test RG-233 (C48, C51), dont la comparaison de tous les chiffres avant rattachement et après annulation. Vérification : tests verts.
+- [ ] 5.10 Test RG-234 (C01, C04, C05, C06, C07), valeurs en `#[DataProvider]`. Vérification : tests verts.
+- [ ] 5.11 Test RG-232 (C12, C13, C14, C67). Vérification : tests verts.
+- [ ] 5.12 Test RG-238 (C50), chaque action sur un élément disparu ou dont l'état a changé. Vérification : tests verts.
+- [ ] 5.13 Test RG-243 (C33, C34). Vérification : tests verts.
+- [ ] 5.14 Test RG-93 (C11). Vérification : tests verts.
+
+## 6. Panneau et liste
+
+- [ ] 6.1 (RG-219, RG-220, RG-223, RG-231) Avertissement du panneau et mention de la liste sur les seuls événements en attente ; messages et mention « nombre d'actions à vérifier ». Vérification : tests 3.6 (complété avec C30), 6.6 à 6.8.
+- [ ] 6.2 (RG-230) Section « Anciens titres » et mention « Ancien titre : … » dans les opérations importées. Vérification : test 6.9.
+- [ ] 6.3 (RG-242) Une seule méthode pour le complément de libellé (D11), ajoutée aux opérations importées, aux flux retenus et aux infobulles des deux frises ; rien dans le panneau d'un import. Vérification : test 6.10.
+- [ ] 6.4 (RG-235) Route, service et bouton « Tout réintégrer ». Vérification : test 6.11.
+- [ ] 6.5 (RG-228, RG-73, RG-235) Test navigateur, classe courte `RattachementNavigationTest` : après un rattachement, panneau de la ligne d'arrivée, fermeture, emplacement de la sélection clavier, rechargement ; recherche d'un ancien titre ; « Tout réintégrer ». Vérification : classe verte, durée notée.
+- [ ] 6.6 Test RG-223. Vérification : test vert.
+- [ ] 6.7 Test RG-219. Vérification : test vert.
+- [ ] 6.8 Test RG-220. Vérification : test vert.
+- [ ] 6.9 Test RG-230 (C47). Vérification : tests verts.
+- [ ] 6.10 Test RG-242 (C35, C62). Vérification : tests verts.
+- [ ] 6.11 Test RG-235 (C49). Vérification : tests verts.
+
+## 7. Frises
+
+- [ ] 7.1 (RG-236, RG-204) Nouveau cas de `CourbeLigneAbsente` pour une ligne avec un ancien titre, après le ratio manquant et l'absence de période ; la frise du portefeuille écarte la ligne par son mécanisme actuel (D7). Vérification : tests 7.3 et 7.4.
+- [ ] 7.2 (RG-237, RG-187 à RG-189, RG-213) `ConcordanceDivisions` reçoit la liste des changements attendus (jour, libellé, règle de concordance) ; les effets qui changent le nombre du même titre y entrent. Vérification : test 7.5 ; tests existants de concordance et de frise verts.
+- [ ] 7.3 Test RG-236 (C60, C61, C66). Vérification : tests fonctionnels verts.
+- [ ] 7.4 Test RG-204. Vérification : tests verts.
+- [ ] 7.5 Test RG-237 (C63, C64, C65), dont la tolérance « moins d'une action » à sa borne et la frise du portefeuille. Vérification : tests unitaires et fonctionnels verts.
+
+## 8. Cours et objectifs
+
+- [ ] 8.1 (RG-239, RG-106, RG-241, RG-153) Vérifier que l'actualisation et le nettoyage des objectifs ne voient que les lignes affichées (D7) ; aucun changement de code attendu, sinon le signaler dans le rapport. Vérification : tests 8.2 et 8.3.
+- [ ] 8.2 Test RG-239 (C58, C59) : demandes de cours et d'historique observées sur les doubles, ligne détenue et soldée, annulation puis reprise. Vérification : tests verts.
+- [ ] 8.3 Test RG-241 (C52), dont un envoi de la page « Objectifs de cours » restée ouverte avant le rattachement. Vérification : tests verts.
+
+## 9. Suppression d'un import
+
+- [ ] 9.1 (RG-31, RG-32, RG-240) Compter `<x>` par une requête (D9), l'ajouter à la confirmation ; `SuppressionImport` inchangé, les cascades font le travail. Vérification : tests 9.2 à 9.4.
+- [ ] 9.2 Test RG-240 (C53, C54, C55, C57), dont l'égalité entre `<x>` annoncé et ce qui disparaît, et un maillon intermédiaire de chaîne supprimé. Vérification : tests verts.
+- [ ] 9.3 Test RG-31 (C56) ; mettre à jour le texte attendu dans les tests existants. Vérification : tests verts.
+- [ ] 9.4 Test RG-32. Vérification : test vert.
+- [ ] 9.5 Test RG-216. Vérification : test vert.
+
+## 10. Vérifications d'ensemble
+
+- [ ] 10.1 (RG-228, RG-236) Test fonctionnel sur une chaîne de trois titres : liste, panneau (les trois adresses), chiffres clés, portefeuille actuel, objectifs et les deux frises montrent la même ligne, la même quantité et les mêmes montants ; les titres anciens n'apparaissent nulle part comme lignes. Vérification : test vert.
+- [ ] 10.2 Relire la table ci-dessous : chaque Cnn et chaque scénario des quatre deltas a au moins un test. Vérification : liste des tests par RG (`php bin/phpunit --testdox`) dans le rapport.
+- [ ] 10.3 Tests navigateur ciblés, une classe par commande : les trois nouvelles, puis les classes des pages et contrôleurs touchés (`ExclusionOperationTest`, `PanneauLigneTest`, `TriRechercheListeTest`, `PanneauImportTest`, `OuvertureEtFermetureTest`). Une classe qui dépasse 2 minutes est lancée en plusieurs commandes filtrées par méthode. Vérification : motifs, résultats et durées dans le rapport.
+- [ ] 10.4 `composer quality` vert et `openspec validate appliquer-evenements-de-titres --strict` vert. Vérification : sorties dans le rapport.
+
+## Cas limites et tâches de test
+
+| Tâche | Cas limites |
+|---|---|
+| 3.4 / 3.5 / 3.6 | C15–C19 / C20–C26 / C27–C31 |
+| 4.5 / 4.6 | C39–C43, C45, C46 / C44 |
+| 5.6 / 5.7 / 5.9 | C02, C03, C08–C10 / C32, C36–C38 / C48, C51 |
+| 5.10 / 5.11 / 5.12 | C01, C04–C07 / C12–C14, C67 / C50 |
+| 5.13 / 5.14 | C33, C34 / C11 |
+| 6.9 / 6.10 / 6.11 | C47 / C35, C62 / C49 |
+| 7.3 / 7.5 | C60, C61, C66 / C63–C65 |
+| 8.2 / 8.3 | C58, C59 / C52 |
+| 9.2 / 9.3 | C53–C55, C57 / C56 |
+
+## Workflow follow-up
+
+- La migration de la base de développement `app` n'est pas passée pendant l'implémentation : à lancer (`php bin/console doctrine:migrations:migrate -n`) avant la recette métier, avec l'accord du donneur d'ordre.
+- Archiver le changement après contrôle et recette.
