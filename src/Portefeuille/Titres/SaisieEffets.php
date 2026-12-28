@@ -6,8 +6,6 @@ namespace App\Portefeuille\Titres;
 
 use App\Entity\EffetTitres;
 use App\Entity\Ligne;
-use App\Entity\Operation;
-use App\Enum\FamilleOperation;
 use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\EcritureOperations;
@@ -49,7 +47,7 @@ final readonly class SaisieEffets
 
         $evenement = null;
         if (null !== $idEvenement) {
-            $evenement = $this->evenement($chaines, $ligne, $idEvenement);
+            $evenement = $this->portefeuille->evenement($chaines, $ligne, $idEvenement);
             if (null === $evenement || $evenement->exclueDuCalcul || !$evenement->type->accepteUnEffet() || $chaines->effetDe($evenement) !== $saisie) {
                 return null;
             }
@@ -97,7 +95,7 @@ final readonly class SaisieEffets
     {
         $chaines = $this->portefeuille->chaines();
 
-        return QuantiteDetenue::depuis($chaines->operationsLigne($ligne, $this->operationsDe($chaines, $ligne))->parcours)->quantite;
+        return QuantiteDetenue::depuis($chaines->operationsLigne($ligne, $this->portefeuille->operationsDeLaLigne($chaines, $ligne))->parcours)->quantite;
     }
 
     /**
@@ -164,14 +162,14 @@ final readonly class SaisieEffets
     /**
      * Marque un événement comme traité ou le remet à traiter (RG-232) ; sans effet s'il est déjà dans cet état (RG-238).
      *
-     * @return bool `false` si l'événement n'existe plus sur cette ligne, est exclu ou a un effet saisi (RG-238)
+     * @return bool `false` si l'événement n'existe plus sur cette ligne, est exclu ou a un effet ou des actions reçues saisis (RG-238)
      */
     public function marquer(Ligne $ligne, int $idEvenement, bool $traite): bool
     {
         return $this->ecriture->executer(function () use ($ligne, $idEvenement, $traite): bool {
             $chaines = $this->portefeuille->chaines();
-            $evenement = $this->evenement($chaines, $ligne, $idEvenement);
-            if (null === $evenement || $evenement->exclueDuCalcul || null !== $chaines->effetDe($evenement)) {
+            $evenement = $this->portefeuille->evenement($chaines, $ligne, $idEvenement);
+            if (null === $evenement || $evenement->exclueDuCalcul || $chaines->estPourvu($evenement)) {
                 return false;
             }
             $this->operations->definirTraitement($evenement, $traite);
@@ -180,31 +178,10 @@ final readonly class SaisieEffets
         });
     }
 
-    private function evenement(ChainesDeTitres $chaines, Ligne $ligne, int $id): ?Operation
-    {
-        return array_find(
-            $this->operationsDe($chaines, $chaines->racine($ligne)),
-            static fn (Operation $o): bool => $o->getId() === $id && FamilleOperation::EvenementDeTitres === $o->type->famille(),
-        );
-    }
-
-    /**
-     * Opérations de tous les titres d'une ligne affichée, relues en base.
-     *
-     * @return list<Operation>
-     */
-    private function operationsDe(ChainesDeTitres $chaines, Ligne $racine): array
-    {
-        return $this->operations->desLignes(array_map(
-            static fn (Ligne $titre): int => $titre->getId() ?? throw new \LogicException('Ligne non enregistrée.'),
-            $chaines->titres($racine),
-        ));
-    }
-
     private function dansLeParcours(ChainesDeTitres $chaines, EffetTitres $saisie): EffetApplique
     {
         $racine = $chaines->racine($saisie->ligne);
-        $effets = $chaines->operationsLigne($racine, $this->operationsDe($chaines, $racine))->parcours->effets;
+        $effets = $chaines->operationsLigne($racine, $this->portefeuille->operationsDeLaLigne($chaines, $racine))->parcours->effets;
 
         return array_find($effets, static fn (EffetApplique $e): bool => $e->effet === $saisie)
             ?? throw new \LogicException('Saisie absente du parcours des quantités.');

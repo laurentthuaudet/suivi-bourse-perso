@@ -1,0 +1,19 @@
+{# Boîte « Actions reçues le <date> » (RG-252 à RG-257, RG-263, RG-265). Variables : formulaire, erreurs, evenement, retour, retour_parametres. #}
+{% extends 'boite/page.html.twig' %}
+
+{% block titre %}Actions reçues le {{ evenement.date|date('d/m/Y') }}{% endblock %}
+
+{% block cadre %}
+    {{ form_start(formulaire, {attr: {class: 'boite-formulaire formulaire-actions-recues', novalidate: 'novalidate'}}) }}
+        <div class="boite-contenu">
+            {{ include('boite/_erreurs.html.twig') }}
+            <p id="consigne-scission">Une seule saisie par scission : si le courtier l'a inscrite plusieurs fois, marquez les autres lignes comme traitées.</p>
+            <p id="avertissement-bsa" class="message message-avertissement">Des BSA encore détenus n'ont pas de cours en ligne : une fois saisis, la valeur, le gain et la performance du portefeuille afficheraient « — ». Marquez plutôt la scission comme traitée.</p>
+            {{ include('ligne/_champs.html.twig') }}
+        </div>
+        <div class="boite-actions">
+            {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': '', class: 'principal'}}) }}
+            {{ include('boite/_annuler.html.twig') }}
+        </div>
+    {{ form_end(formulaire) }}
+{% endblock %}

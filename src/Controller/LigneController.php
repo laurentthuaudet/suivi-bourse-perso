@@ -18,7 +18,6 @@ use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\ListeLignes;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Portefeuille;
-use App\Repository\EffetTitresRepository;
 use App\Repository\OperationRepository;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -133,10 +132,9 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
-        EffetTitresRepository $effets,
         EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, $effets, $ecriture, true);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, true);
     }
 
     /**
@@ -171,10 +169,9 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
-        EffetTitresRepository $effets,
         EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, $effets, $ecriture, false);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, false);
     }
 
     /**
@@ -194,7 +191,7 @@ final class LigneController extends AbstractController
      * Fixe l'état d'exclusion d'une opération (RG-93, RG-94) et revient au panneau à jour. Ordre des contrôles : ligne absente (RG-37),
      * opération absente (RG-98), opération d'une autre ligne (404), jeton invalide (page expirée), puis écriture.
      */
-    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EffetTitresRepository $effets, EcritureOperations $ecriture, bool $exclue): Response
+    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EcritureOperations $ecriture, bool $exclue): Response
     {
         if (null === $ligne) {
             return $this->ligneSupprimee();
@@ -214,8 +211,9 @@ final class LigneController extends AbstractController
             return $this->retourAuPanneau($ligne, $request);
         }
 
-        // Un événement dont l'effet est saisi ne s'exclut pas (RG-93) : la demande d'une page ancienne est refusée (RG-238).
-        $faite = $ecriture->executer(static fn (): ?bool => $exclue && $effets->existePourEvenement($operation) ? null : $operations->definirExclusion($operation, $exclue));
+        // Un événement dont l'effet ou les actions reçues sont saisis ne s'exclut pas (RG-93) : la demande d'une page ancienne est refusée (RG-238).
+        $portefeuille = $this->portefeuille;
+        $faite = $ecriture->executer(static fn (): ?bool => $exclue && $portefeuille->chaines()->estPourvu($operation) ? null : $operations->definirExclusion($operation, $exclue));
         if (true !== $faite) {
             $this->addFlash('erreur', null === $faite ? EffetTitresController::SAISIE_IMPOSSIBLE : self::OPERATION_SUPPRIMEE);
 
@@ -290,6 +288,9 @@ final class LigneController extends AbstractController
             array_push($cles, 'exclusion-'.$id, 'traitement-'.$id);
             if (null !== $effet = $element->effet?->effet->getId()) {
                 $cles[] = 'annulation-'.$effet;
+            }
+            if (null !== $reception = $element->distribution?->getId()) {
+                $cles[] = 'reception-'.$reception;
             }
         }
         foreach ($panneau->anciensTitres as $ancien) {

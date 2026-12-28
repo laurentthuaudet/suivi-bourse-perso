@@ -115,7 +115,7 @@ final class SaisieEffetsTest extends TestEffets
         self::assertCount(2, $this->liste()->filter('#lignes tr.ligne'));
     }
 
-    #[TestDox('RG-224 — « Scission ou distribution de BSA » et sa contre-passation : seulement « Marquer comme traité »')]
+    #[TestDox('RG-224 / RG-252 — « Scission ou distribution de BSA » et sa contre-passation : aucune saisie d\'effet ; les actions reçues se saisissent sur la scission seule')]
     public function testRG224Scission(): void
     {
         $alpha = $this->alpha();
@@ -124,8 +124,8 @@ final class SaisieEffetsTest extends TestEffets
 
         $panneau = $this->panneau($alpha);
 
-        // Le premier libellé est le début du second : les deux opérations, donc aucun bouton de saisie.
-        self::assertSame(['Marquer comme traité', 'Exclure', 'Marquer comme traité', 'Exclure'], self::boutons($panneau, 'Scission ou distribution de BSA'));
+        // Le premier libellé est le début du second : les deux opérations, la scission en premier.
+        self::assertSame(['Saisir les actions reçues', 'Marquer comme traité', 'Exclure', 'Marquer comme traité', 'Exclure'], self::boutons($panneau, 'Scission ou distribution de BSA'));
     }
 
     /**

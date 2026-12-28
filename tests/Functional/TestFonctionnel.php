@@ -18,18 +18,23 @@ use App\Tests\Double\HistoriqueTauxEnMemoire;
 use App\Tests\Double\TauxChangeEnMemoire;
 use App\Tests\Support\ClasseurExport;
 use App\Tests\Support\Fabrique;
+use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpKernel\Profiler\Profile;
 
 /**
  * Parcours de l'interface ; chaque test s'exécute dans une transaction annulée (DAMA).
  */
 abstract class TestFonctionnel extends WebTestCase
 {
+    private const string REPERE = 'debut_de_la_page';
+
     protected KernelBrowser $client;
 
     protected function setUp(): void
@@ -153,6 +158,34 @@ abstract class TestFonctionnel extends WebTestCase
         }
 
         return $cours;
+    }
+
+    /**
+     * Requêtes SQL exécutées par une page ; un panneau est demandé comme par Turbo.
+     */
+    protected function nombreDeRequetes(string $adresse): int
+    {
+        $this->client->enableProfiler();
+        static::getContainer()->get(Connection::class)->executeQuery('SELECT 1 AS '.self::REPERE);
+        $this->client->request('GET', $adresse, server: str_starts_with($adresse, '/ligne/') ? ['HTTP_TURBO_FRAME' => 'panneau'] : []);
+        self::assertResponseIsSuccessful();
+        $profil = $this->client->getProfile();
+        self::assertInstanceOf(Profile::class, $profil);
+        $collecteur = $profil->getCollector('db');
+        self::assertInstanceOf(DoctrineDataCollector::class, $collecteur);
+
+        // Seules les requêtes qui suivent le repère comptent : le collecteur contient parfois celles de la mise en place.
+        $toutes = [];
+        foreach ($collecteur->getQueries() as $requetes) {
+            foreach (is_iterable($requetes) ? $requetes : [] as $requete) {
+                $sql = \is_array($requete) ? ($requete['sql'] ?? '') : '';
+                self::assertIsString($sql);
+                $toutes[] = $sql;
+            }
+        }
+        $reperes = array_keys(array_filter($toutes, static fn (string $sql): bool => str_contains($sql, self::REPERE)));
+
+        return \count([] === $reperes ? $toutes : \array_slice($toutes, array_last($reperes) + 1));
     }
 
     protected function entityManager(): EntityManagerInterface

@@ -41,6 +41,15 @@ class ActionsRecues
         $this->quantite = $quantite->round(6)->value;
     }
 
+    /**
+     * La saisie est modifiée : titre reçu et nombre (RG-252).
+     */
+    public function modifier(Ligne $ligne, Number $quantite): void
+    {
+        $this->ligne = $ligne;
+        $this->quantite = $quantite->round(6)->value;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

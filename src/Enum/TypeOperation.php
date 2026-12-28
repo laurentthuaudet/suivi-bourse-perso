@@ -76,6 +76,14 @@ enum TypeOperation: string
     }
 
     /**
+     * Événement sur lequel l'utilisateur saisit les actions reçues d'un titre (RG-252).
+     */
+    public function distribueDesActions(): bool
+    {
+        return self::Scission === $this;
+    }
+
+    /**
      * Types lus dans un export « Opérations sur titres » (RG-04).
      *
      * @return list<self>

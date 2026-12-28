@@ -110,14 +110,21 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
-     * Plus ancienne et plus récente opération importée de chaque ligne, exclues comprises (RG-180).
+     * Plus ancienne et plus récente opération importée de chaque titre, exclues comprises (RG-180) ; la date d'une scission dont il a reçu
+     * des actions compte comme celle d'une de ses opérations (RG-262).
      *
      * @return array<int, array{\DateTimeImmutable, \DateTimeImmutable}> par identifiant de ligne
      */
     public function bornesParLigne(): array
     {
         $bornes = [];
-        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric('SELECT ligne_id, MIN(date), MAX(date) FROM operation GROUP BY ligne_id') as [$ligne, $plusAncienne, $derniere]) {
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric(
+            'SELECT ligne_id, MIN(date), MAX(date) FROM (
+                SELECT ligne_id, date FROM operation
+                UNION ALL
+                SELECT r.ligne_id, o.date FROM actions_recues r JOIN operation o ON o.id = r.operation_id
+            ) dates GROUP BY ligne_id',
+        ) as [$ligne, $plusAncienne, $derniere]) {
             if (!\is_int($ligne) || !\is_string($plusAncienne) || !\is_string($derniere)) {
                 throw new \UnexpectedValueException('Bornes des opérations illisibles.');
             }

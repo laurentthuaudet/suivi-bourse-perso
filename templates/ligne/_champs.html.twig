@@ -1,0 +1,15 @@
+{# Champs d'une boîte de saisie sur un événement, chacun avec son aide et ses erreurs ; le premier reçoit la sélection. Variable : formulaire. #}
+{% set premier = true %}
+{% for champ in formulaire|filter(champ => champ.vars.name in ['titre', 'nom', 'isin', 'date', 'nombre']) %}
+    <div class="champ champ-{{ champ.vars.name }}">
+        {{ form_label(champ) }}
+        {{ form_widget(champ, {attr: premier ? {autofocus: 'autofocus'} : {}}) }}
+        {{ form_help(champ) }}
+        <div class="boite-erreurs erreurs-champ">
+            {% for erreur in champ.vars.errors %}
+                <p class="message message-erreur">{{ erreur.message }}</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% set premier = false %}
+{% endfor %}

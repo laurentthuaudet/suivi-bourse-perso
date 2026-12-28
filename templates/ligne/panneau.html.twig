@@ -159,6 +159,19 @@
         </section>
     {% endif %}
 
+    {# RG-260 : actions reçues d'une autre ligne. #}
+    {% if panneau.receptions %}
+        <section id="actions-recues" aria-labelledby="titre-receptions">
+            <h3 id="titre-receptions">Actions reçues lors d'une scission</h3>
+            <ul class="actions-recues">
+                {% for reception in panneau.receptions %}
+                    <li class="reception">{{ panneau.texteReception(reception) }}</li>
+                {% endfor %}
+            </ul>
+            <p class="consigne">Pour modifier ou annuler, ouvrez la ligne du titre d'origine.</p>
+        </section>
+    {% endif %}
+
     <section id="flux-retenus" aria-labelledby="titre-flux">
         <h3 id="titre-flux">Flux retenus pour le calcul</h3>
         {% if panneau.flux %}
@@ -189,6 +202,10 @@
         {% if performance.nombreExclues >= 2 %}
             {{ boutons.ecriture(formulaires['reintegration'], path('ligne_reintegrer_tout', {id: ligne.id}|merge(etat.parametres)), 'reintegration-jeton', 'tout-reintegrer', 'Tout réintégrer', null, false) }}
         {% endif %}
+        {# RG-264 : ligne créée par des actions reçues. #}
+        {% if not panneau.elements %}
+            <p class="vide-section">Aucune opération importée pour cette ligne.</p>
+        {% else %}
         <div class="tableau-defilant">
             <table id="historique">
                 <thead>
@@ -222,13 +239,19 @@
                                 {% set operation = element.operation.id %}
                                 {% set intitule = element.operation.type.libelle ~ ' du ' ~ element.date|date('d/m/Y') %}
                                 {% if exclue %}<span class="mention-exclue">Exclue du calcul</span>{% endif %}
-                                {# RG-224, RG-232, RG-233 : un événement retenu se saisit, s'annule ou se marque ; un effet saisi empêche de l'exclure (RG-93). #}
+                                {# RG-224, RG-232, RG-233, RG-252, RG-258 : un événement retenu se saisit, s'annule ou se marque ; une saisie empêche de l'exclure (RG-93). #}
                                 {% if element.estEvenement and not exclue %}
                                     {% if element.accepteUnEffet %}
                                         {% set libelle_saisie = element.effet ? 'Modifier l\'effet' : 'Saisir l\'effet' %}
                                         {{ include('boite/_ouvrir.html.twig', {url: path('ligne_effet', {id: ligne.id, operation: operation}), libelle: libelle_saisie, classe: 'effet', parametres: etat.parametres|merge(element.effet ? {effet: element.effet.effet.id} : {}), nom: libelle_saisie ~ ' : ' ~ intitule}, with_context = false) }}
                                     {% endif %}
-                                    {% if element.effet %}
+                                    {% if element.distribueDesActions %}
+                                        {% set libelle_reception = element.distribution ? 'Modifier les actions reçues' : 'Saisir les actions reçues' %}
+                                        {{ include('boite/_ouvrir.html.twig', {url: path('ligne_actions_recues', {id: ligne.id, operation: operation}), libelle: libelle_reception, classe: 'actions-recues', parametres: etat.parametres|merge(element.distribution ? {reception: element.distribution.id} : {}), nom: libelle_reception ~ ' : ' ~ intitule}, with_context = false) }}
+                                    {% endif %}
+                                    {% if element.distribution %}
+                                        {{ boutons.ecriture(formulaires['reception-' ~ element.distribution.id], path('ligne_actions_recues_annuler', {id: ligne.id, reception: element.distribution.id}|merge(etat.parametres)), 'reception-jeton-' ~ element.distribution.id, 'annuler-reception', 'Annuler les actions reçues', intitule, false) }}
+                                    {% elseif element.effet %}
                                         {{ boutons.ecriture(formulaires['annulation-' ~ element.effet.effet.id], path('ligne_effet_annuler', {id: ligne.id, effet: element.effet.effet.id}|merge(etat.parametres)), 'annulation-jeton-' ~ element.effet.effet.id, 'annuler-effet', 'Annuler l\'effet', intitule, false) }}
                                     {% elseif element.operation.evenementTraite %}
                                         {{ boutons.ecriture(formulaires['traitement-' ~ operation], path('ligne_operation_a_traiter', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'traitement-jeton-' ~ operation, 'remettre', 'Remettre à traiter', intitule, false) }}
@@ -236,7 +259,7 @@
                                         {{ boutons.ecriture(formulaires['traitement-' ~ operation], path('ligne_operation_traiter', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'traitement-jeton-' ~ operation, 'traiter', 'Marquer comme traité', intitule, false) }}
                                     {% endif %}
                                 {% endif %}
-                                {% if not element.effet %}
+                                {% if not element.effet and not element.distribution %}
                                     {{ boutons.ecriture(formulaires['exclusion-' ~ operation], path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'exclusion-jeton-' ~ operation, exclue ? 'reintegrer' : 'exclure', exclue ? 'Réintégrer' : 'Exclure', intitule, focus == operation) }}
                                 {% endif %}
                             </td>
@@ -245,6 +268,7 @@
                 </tbody>
             </table>
         </div>
+        {% endif %}
         {# RG-227 #}
         {% if panneau.peutEtreRattachee %}
             {{ include('boite/_ouvrir.html.twig', {url: path('ligne_rattachement', {id: ligne.id}), libelle: 'Rattacher à un autre titre', classe: 'rattacher', parametres: etat.parametres}, with_context = false) }}

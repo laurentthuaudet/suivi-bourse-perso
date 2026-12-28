@@ -69,6 +69,45 @@ final readonly class ChainesDeTitres
     }
 
     /**
+     * Actions reçues enregistrées sous cet identifiant.
+     */
+    public function reception(int $id): ?ActionsRecues
+    {
+        return array_find($this->receptions, static fn (ActionsRecues $r): bool => $r->getId() === $id);
+    }
+
+    /**
+     * Actions reçues saisies sur un événement.
+     */
+    public function receptionDe(Operation $evenement): ?ActionsRecues
+    {
+        return array_find($this->receptions, static fn (ActionsRecues $r): bool => $r->operation === $evenement);
+    }
+
+    /**
+     * Un événement pourvu d'un effet ou d'actions reçues ne s'exclut pas (RG-93) et ne se marque pas comme traité (RG-232).
+     */
+    public function estPourvu(Operation $evenement): bool
+    {
+        return null !== $this->effetDe($evenement) || null !== $this->receptionDe($evenement);
+    }
+
+    /**
+     * Titres triés par nom d'instrument, puis code ISIN.
+     *
+     * @param list<Ligne> $titres
+     *
+     * @return list<Ligne>
+     */
+    public static function trierParNom(array $titres): array
+    {
+        $collator = new \Collator('fr_FR');
+        usort($titres, static fn (Ligne $a, Ligne $b): int => ($collator->compare($a->instrument, $b->instrument) ?: 0) ?: ($a->isin <=> $b->isin));
+
+        return $titres;
+    }
+
+    /**
      * Ligne affichée d'un titre.
      */
     public function racine(Ligne $titre): Ligne
@@ -148,10 +187,7 @@ final readonly class ChainesDeTitres
             return $candidat !== $titre && (null === $successeur || $successeur === $modifie || $candidat === $modifie?->ligneCible);
         }));
 
-        $collator = new \Collator('fr_FR');
-        usort($cibles, static fn (Ligne $a, Ligne $b): int => ($collator->compare($a->instrument, $b->instrument) ?: 0) ?: ($a->isin <=> $b->isin));
-
-        return $cibles;
+        return self::trierParNom($cibles);
     }
 
     /**

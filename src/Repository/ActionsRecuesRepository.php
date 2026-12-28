@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\ActionsRecues;
+use App\Entity\Import;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
@@ -17,6 +18,21 @@ class ActionsRecuesRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ActionsRecues::class);
+    }
+
+    /**
+     * @return list<int> identifiants des titres qui ont reçu des actions d'une scission de l'import
+     */
+    public function idsTitresRecusDeLImport(Import $import): array
+    {
+        $ids = $this->getEntityManager()
+            ->createQuery('SELECT DISTINCT IDENTITY(r.ligne) FROM '.ActionsRecues::class.' r JOIN r.operation o WHERE o.import = :import')
+            ->setParameter('import', $import)
+            ->getSingleColumnResult();
+
+        $entiers = array_values(array_filter($ids, is_int(...)));
+
+        return \count($entiers) === \count($ids) ? $entiers : throw new \UnexpectedValueException('Identifiant de ligne illisible.');
     }
 
     /**

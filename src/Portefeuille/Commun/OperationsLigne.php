@@ -26,6 +26,8 @@ final readonly class OperationsLigne
      * @param int                 $nombreEvenementsDeTitres événements de titres en attente (RG-223)
      * @param list<EffetApplique> $rattachements            ceux des anciens titres, par date, puis nom et code ISIN de l'ancien titre (RG-230)
      * @param list<Ligne>         $anciensTitres            titres rattachés à la ligne (RG-228), dans le même ordre
+     * @param list<ActionsRecues> $receptions               actions reçues d'une autre ligne, dans l'ordre de RG-260
+     * @param list<ActionsRecues> $distributions            actions reçues saisies sur un événement retenu de la ligne
      */
     private function __construct(
         public array $toutes,
@@ -35,6 +37,8 @@ final readonly class OperationsLigne
         public array $rattachements,
         public array $anciensTitres,
         public ParcoursQuantites $parcours,
+        public array $receptions,
+        public array $distributions,
     ) {
     }
 
@@ -55,6 +59,8 @@ final readonly class OperationsLigne
         // Actions reçues d'un événement exclu : ignorées comme lui (RG-95). L'événement peut être celui d'une autre ligne.
         $receptions = array_values(array_filter($receptions, static fn (ActionsRecues $r): bool => !$r->operation->exclueDuCalcul));
 
+        $distributions = array_values(array_filter($distributions, static fn (ActionsRecues $r): bool => isset($identifiants[spl_object_id($r->operation)])));
+
         $pourvus = [];
         foreach ($distributions as $distribution) {
             $pourvus[spl_object_id($distribution->operation)] = true;
@@ -72,7 +78,10 @@ final readonly class OperationsLigne
         $rattachements = self::parAnciennete(array_values(array_filter($parcours->effets, static fn (EffetApplique $e): bool => null !== $e->effet->ligneCible)));
         $anciensTitres = array_map(static fn (EffetApplique $e): Ligne => $e->effet->ligne, $rattachements);
 
-        return new self($operations, $retenues, \count($operations) - \count($retenues), \count($enAttente), $rattachements, $anciensTitres, $parcours);
+        // Titre reçu et titre d'origine dans la même ligne : la scission figure déjà dans ses opérations (RG-260, RG-261).
+        $externes = array_values(array_filter($receptions, static fn (ActionsRecues $r): bool => !\in_array($r, $distributions, true)));
+
+        return new self($operations, $retenues, \count($operations) - \count($retenues), \count($enAttente), $rattachements, $anciensTitres, $parcours, self::parOrigine($externes), $distributions);
     }
 
     /**
@@ -84,6 +93,14 @@ final readonly class OperationsLigne
     }
 
     /**
+     * Actions reçues saisies sur un événement de la ligne.
+     */
+    public function distributionDe(Operation $operation): ?ActionsRecues
+    {
+        return array_find($this->distributions, static fn (ActionsRecues $r): bool => $r->operation === $operation);
+    }
+
+    /**
      * Effets et rattachements dont le nombre d'actions a été recalculé en proportion (RG-231), par date.
      *
      * @return list<EffetApplique>
@@ -91,6 +108,21 @@ final readonly class OperationsLigne
     public function saisiesAVerifier(): array
     {
         return array_values(array_filter($this->parcours->effets, static fn (EffetApplique $e): bool => $e->aVerifier));
+    }
+
+    /**
+     * @param list<ActionsRecues> $receptions
+     *
+     * @return list<ActionsRecues> par date, puis nom et code ISIN du titre d'origine
+     */
+    private static function parOrigine(array $receptions): array
+    {
+        $collator = new \Collator('fr_FR');
+        usort($receptions, static fn (ActionsRecues $a, ActionsRecues $b): int => ($a->operation->date <=> $b->operation->date)
+            ?: ($collator->compare($a->operation->ligne->instrument, $b->operation->ligne->instrument) ?: 0)
+            ?: ($a->operation->ligne->isin <=> $b->operation->ligne->isin));
+
+        return $receptions;
     }
 
     /**

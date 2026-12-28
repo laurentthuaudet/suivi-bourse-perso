@@ -239,6 +239,21 @@ final class ActionsRecuesQuantitesTest extends TestCase
         self::assertCount(1, $ligne->saisiesAVerifier());
     }
 
+    #[TestDox('RG-255 / RG-231 — Rattachement postérieur déjà saisi sur le titre reçu : nombre recalculé en proportion et signalé')]
+    public function testRG255RattachementPosterieurRecalcule(): void
+    {
+        $nouveau = F::ligne('Delta NV', 'NL0000000004');
+        $chaines = new ChainesDeTitres(
+            [EffetTitres::rattachement($this->delta, $nouveau, new \DateTimeImmutable('2024-04-02'), F::nombre('10'), F::nombre('5'))],
+            [$this->recues($this->scission($this->gamma), $this->delta, '12')],
+        );
+
+        $ligne = $chaines->operationsLigne($nouveau, [F::achat($this->delta, '2023-01-02', '10', '-100')]);
+
+        self::assertSame('11', array_last(self::quantites($ligne)));
+        self::assertCount(1, $ligne->saisiesAVerifier());
+    }
+
     #[TestDox('RG-255 / RG-231 — Quantité du titre d\'origine modifiée ensuite : le nombre reçu ne change pas, rien à vérifier')]
     public function testRG255OrigineModifiee(): void
     {

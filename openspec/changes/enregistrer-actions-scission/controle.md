@@ -1,36 +1,50 @@
-# Contrôle — enregistrer-actions-scission (itération 1, partiel : groupe 1)
+# Contrôle — enregistrer-actions-scission (itération 3, changement entier)
 
-**Verdict du groupe 1 (schéma et quantités) : CONFORME**
-
-Les groupes 2 à 10 ne sont pas codés et ne sont pas jugés ici : ce verdict ne vaut pas pour le changement entier.
+**Verdict : CONFORME**
 
 ## Preuves
 
-- `composer quality`, étapes lancées à part par le coordinateur, journaux relus : lint, cs, phpstan et `openspec validate --all --strict` en code 0 ; PHPUnit 2545 tests, 10583 assertions, code 0.
-- Relancés par le contrôleur : `ActionsRecuesQuantitesTest` (30 tests), `ActionsRecuesCalculTest` (5), `ActionsRecuesSchemaTest` et `DivisionNonSuivieTest` (20 ensemble), tous verts.
-- Tests navigateur ciblés : sans objet, ni page ni JavaScript touchés.
-- `openspec validate enregistrer-actions-scission --strict` : valide.
-- Tâches : 7/7 cochées pour le groupe 1 (7/40 au total).
-- Calcul indépendant des quantités : 60 000 lignes tirées au hasard (chaînes de 0 à 2 anciens titres, divisions, effets, réceptions, exclusions, dates souvent communes), aucun écart sur les quantités après achats et en fin de jour, les périodes, le capital max, les événements en attente et les nombres à vérifier. Sur les mêmes lignes sans réception, parcours identique à celui d'avant le changement ; flux et totaux identiques avec et sans réception.
-- Neuf erreurs introduites volontairement, hors du dépôt, dans l'ordre du jour, le choix du titre, `avec()`, les distributions et l'exclusion : toutes détectées par les tests unitaires du groupe.
-- Migration jouée `down` puis `up` sur `app_test`, dans une transaction annulée : seuls la table, la ligne sans opération et son rattachement disparaissent ; opérations et autres lignes intactes. Schéma et entités synchronisés, `app_test` et `app_test_navigateur` à jour.
+- `composer quality`, étapes lancées à part par le coordinateur, journaux relus : lint, cs, phpstan et `openspec validate --all --strict` en code 0 ; PHPUnit 2676 tests, 12278 assertions, code 0 (5 min 25 s).
+- Tests navigateur ciblés, une classe par commande, tous verts (code 0) : `ActionsRecuesBoiteTest`, `ActionsRecuesPanneauTest`, `ActionsRecuesFriseTest`, `SaisieEffetBoiteTest`, `EcrituresPanneauEffetTest`, `BoutonsDuPanneauTest`, `ExclusionOperationTest`, `RattachementNavigationTest`, `PanneauLigneTest`, `FriseLigneTest`, `PanneauImportTest`. Lancés par `php bin/phpunit --testsuite navigateur`, la commande que `composer test:navigateur` exécute.
+- `openspec validate enregistrer-actions-scission --strict` : valide. Schéma de `app_test` synchronisé avec les entités.
+- Tâches : 40/40 cochées.
+- Après la correction de C6 (feuille de style seule, `composer quality` non relancé) : captures reprises à 1200 et 360 pixels, liste sans puces, boutons inchangés ; `ActionsRecuesPanneauTest`, `BoutonsDuPanneauTest` et le motif `PresentationTest` (41 tests) verts.
+- Sondes du contrôleur, hors du dépôt, données inventées :
+  - 360 portefeuilles tirés au hasard (anciens titres, scissions, réceptions, plusieurs imports), 286 suppressions d'import et 559 saisies modifiées ou annulées : nombres annoncés égaux à ce qui disparaît, aucune ligne orpheline, aucune erreur de clé étrangère, mêmes chiffres dans la liste et le panneau sur 4 060 lignes ;
+  - requêtes forgées (autre type d'opération, autre ligne, saisie inexistante, titre ou champ invalide, envoi vide) : refusées, rien d'enregistré ;
+  - nom contenant du code HTML : échappé sur les six pages, la boîte et les messages ;
+  - trois actualisations de suite : l'historique depuis la scission n'est demandé qu'une fois ;
+  - ligne de l'adresse supprimée par l'annulation : retour sur la ligne du titre d'origine.
+- Quantités : 10 000 nouvelles lignes au hasard comparées au calcul indépendant, aucun écart.
+- Dix erreurs introduites volontairement hors du dépôt (écriture avant relecture, marque « traité », exclusion, nom à remplacer, lignes et nombres à la suppression d'un import, bornes des cours, réceptions internes) : toutes détectées par les tests du changement.
+- Rendu, captures à 1200 et 360 pixels : boîte (vide et refusée), panneau du titre reçu et du titre d'origine ; aucun débordement horizontal de la boîte, boutons toujours visibles.
 
 ## Couverture
 
-Règles du groupe 1 (RG-09, RG-223, RG-255, RG-256) : scénarios 6/6 ; cas limites 10/10 (C37 à C46). L'affichage de ces chiffres à l'écran relève de la tâche 10.1.
+Scénarios : 25/25 ; cas limites : 59/59.
 
 Aucun manque.
 
 ## À corriger
 
-Aucun point bloquant.
+Aucun point.
 
 ## Remarques non bloquantes
 
-- [C1] `src/Portefeuille/Portefeuille.php:184` — le commentaire de `detenues()` dit qu'« une ligne sans aucune opération n'est pas détenue » : c'est faux depuis les actions reçues, et le test de lecture du portefeuille prouve le contraire. À reformuler : « sans opération ni action reçue ».
-- [C2] `tasks.md`, annexe — elle compte 58 cas limites, la proposition en a 59 : « RG-261 — plusieurs réceptions le même jour » (C59) n'est rattaché à aucune tâche. À ajouter à la tâche 6.2 ; la tâche 6.1 renvoie encore à un écart sur leur ordre, tranché depuis. À faire avant le groupe 6.
-- [C3] `tests/Unit/Portefeuille/Titres/ActionsRecuesQuantitesTest.php` — C40 cite « effet ou rattachement postérieur » : seul l'effet a un test de recalcul. Le code est commun et le calcul indépendant couvre les deux ; un cas de rattachement recalculé compléterait la preuve.
-- [C4] `src/Repository/ActionsRecuesRepository.php:32` — la relecture en base écrase une modification non enregistrée d'une réception, de sa scission ou des deux titres. Aucun chemin actuel n'est concerné : le nettoyage des objectifs enregistre avant de relire, et les autres écritures lisent avant de modifier. À respecter dans les groupes 3 et 4 : `flush()` avant tout nouvel appel à `chaines()`.
+- [C7] Frise d'une ligne sans achat, quand ni le CW8 ni la valeur ne sont tracés : tous les montants valent 0 et l'axe répète « 0 € » et « 1 € ». Présentation déjà possible avant ce changement, mais plus visible avec lui ; elle disparaît dès que les cours sont connus. À traiter à part si elle gêne.
+
+## Points résolus
+
+- [C1] commentaire de `detenues()` : corrigé.
+- [C2] annexe de `tasks.md` : 59 cas, C59 rattaché à la tâche 6.2, renvoi de 6.1 retiré.
+- [C3] rattachement postérieur recalculé : test ajouté.
+- [C4] `flush()` avant relecture : respecté à la saisie (prouvé par un test) et à l'annulation (relu dans le code).
+- [C5] tâche 10.7 : cochée.
+- [C6] liste « Actions reçues lors d'une scission » : même style que « Anciens titres », règle limitée à la liste.
+
+## Point de doute du développeur
+
+« 0 action remplacée par 0 », puis « 12 actions remplacées par 12 » après la saisie : conforme. Le rattachement a été saisi pour 12 actions ; sans la réception il n'en trouve aucune, le nombre est donc recalculé et signalé (RG-231). La réception, antérieure, rétablit les 12 actions et retire le signalement (RG-255).
 
 ## Écarts fonctionnels
 

@@ -15,13 +15,14 @@ use PHPUnit\Framework\TestCase;
 final class EcritureOperationsGardeTest extends TestCase
 {
     /** Méthodes qui créent, modifient ou suppriment des opérations ou des lignes. */
-    private const array METHODES = ['inserer', 'definirExclusion', 'supprimerDeLImport', 'supprimerSansOperation', 'definirRatio'];
+    private const array METHODES = ['inserer', 'definirExclusion', 'supprimerDeLImport', 'supprimerVides', 'definirRatio'];
 
     /** Classes de `src/` autorisées à les appeler, chacune par `EcritureOperations`. */
     private const array LISTE_BLANCHE = [
         'Controller/LigneController.php',
         'Import/ImportOperations.php',
         'Import/SuppressionImport.php',
+        'Portefeuille/Titres/SaisieActionsRecues.php',
     ];
 
     #[TestDox('RG-153 — Seuls les fichiers de la liste blanche appellent une méthode d\'écriture d\'opérations, et chacun passe par EcritureOperations')]
