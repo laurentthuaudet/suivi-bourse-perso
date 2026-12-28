@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Panneau\Frise;
 
-use App\Decimal\Decimal;
-use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
-use App\Portefeuille\Detention\QuantiteDetenue;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Performance\PerformanceLigne;
 use BcMath\Number;
 
 /**
  * Valeur de la ligne jour après jour pendant chaque période de détention (RG-177, RG-191) : quantité détenue × cours coté, en euros (RG-184),
- * divisions recalées (RG-187) ou contrôlées (RG-188, RG-189) ; une période close finit sur la valeur avant les ventes du jour (RG-192).
+ * divisions et effets recalés (RG-187, RG-237) ou contrôlés (RG-188, RG-189) ; une période close finit sur la valeur avant les ventes du jour
+ * (RG-192). Elle n'est pas tracée pour une ligne qui a un ancien titre (RG-236).
  * Calcul pur : rien n'est stocké.
  */
 final readonly class ValeurDeLaLigne
@@ -58,6 +57,12 @@ final readonly class ValeurDeLaLigne
         }
         $debut = $periodes[0]->debut;
 
+        // RG-236 : le plus ancien rattachement, les rattachements étant dans l'ordre de RG-230.
+        $rattachement = array_first($operations->rattachements);
+        if (null !== $rattachement) {
+            return new self(null, CourbeLigneAbsente::ancienTitre($rattachement->effet->ligne->instrument, $rattachement->effet->date), null);
+        }
+
         // RG-178 : cours, puis taux de change, manquants au premier jour de détention.
         $jourCoursDebut = $historique->cours->jourAu($debut);
         if (null === $jourCoursDebut) {
@@ -68,14 +73,19 @@ final readonly class ValeurDeLaLigne
             return new self(null, CourbeLigneAbsente::tauxInconnu($debut, $historique->devise ?? ''), null);
         }
 
-        // RG-188 : une division du courtier sans équivalent chez la source des cours.
+        // RG-188, RG-237 : une division ou un effet sans équivalent chez la source des cours.
         $dernierConserve = $historique->cours->dernierJour();
-        $concordance = ConcordanceDivisions::calculer($divisionsCourtier, $historique->divisions, $dernierConserve?->format('Y-m-d'));
-        if ([] !== $concordance->courtierSansPaire) {
-            return new self(null, CourbeLigneAbsente::divisionIntrouvable(new \DateTimeImmutable($concordance->courtierSansPaire[0])), null);
+        $concordance = ConcordanceDivisions::calculer(self::changements($divisionsCourtier, $operations->parcours), $historique->divisions, $dernierConserve?->format('Y-m-d'));
+        $sansPaire = $concordance->premierSansPaire;
+        if (null !== $sansPaire) {
+            $jour = new \DateTimeImmutable($sansPaire->jour);
+
+            return new self(null, null === $sansPaire->evenement
+                ? CourbeLigneAbsente::divisionIntrouvable($jour)
+                : CourbeLigneAbsente::effetIntrouvable($sansPaire->evenement, $jour), null);
         }
 
-        $courbe = self::courbe($performance, $operations->retenues, $historique, $concordance, $dernierFlux);
+        $courbe = self::courbe($performance, $operations->parcours, $historique, $concordance, $dernierFlux);
 
         // RG-189 : une division de la source des cours datée pendant une période de détention, absente des opérations.
         $finAxeJour = $finAxe->format('Y-m-d');
@@ -88,6 +98,30 @@ final readonly class ValeurDeLaLigne
         }
 
         return new self($courbe, null, null);
+    }
+
+    /**
+     * Ce que la source des cours doit avoir publié : les divisions du courtier, et les effets qui changent le nombre d'actions du même titre
+     * (RG-237). Un effet au nombre inchangé n'attend aucune division.
+     *
+     * @param array<string, Number> $divisions ratio par jour « AAAA-MM-JJ »
+     *
+     * @return list<ChangementAttendu>
+     */
+    private static function changements(array $divisions, ParcoursQuantites $parcours): array
+    {
+        $changements = [];
+        foreach ($divisions as $jour => $ratio) {
+            $changements[] = ChangementAttendu::division($jour, $ratio);
+        }
+        foreach ($parcours->effets as $applique) {
+            $evenement = $applique->effet->operation;
+            if (null !== $evenement && null === $applique->effet->ligneCible && 0 !== $applique->avant->round(6)->compare($applique->apres)) {
+                $changements[] = ChangementAttendu::effet($evenement->date->format('Y-m-d'), $evenement->type->libelle(), $applique->avant, $applique->apres);
+            }
+        }
+
+        return $changements;
     }
 
     /**
@@ -104,13 +138,11 @@ final readonly class ValeurDeLaLigne
     /**
      * RG-191 : un tronçon par période de détention, séparés par un marqueur de coupure (`c = null`, au lendemain de la fin du tronçon précédent).
      *
-     * @param list<Operation> $retenues
-     *
      * @return array{j: list<int>, c: list<int|null>}
      */
-    private static function courbe(PerformanceLigne $performance, array $retenues, CoursDeLaLigne $historique, ConcordanceDivisions $concordance, \DateTimeImmutable $dernierFlux): array
+    private static function courbe(PerformanceLigne $performance, ParcoursQuantites $parcours, CoursDeLaLigne $historique, ConcordanceDivisions $concordance, \DateTimeImmutable $dernierFlux): array
     {
-        $quantites = QuantiteDetenue::parJour($retenues);
+        $quantites = $parcours->quantitesParJour();
 
         // RG-187 : intervalles où le cours coté est ramené à l'unité de la quantité détenue ce jour-là.
         $intervalles = [];
@@ -136,7 +168,7 @@ final readonly class ValeurDeLaLigne
             }
             $enCours = null === $periode->fin;
             $fin = $periode->fin ?? self::finEnCours($performance, $historique, $dernierFlux, $periode->debut);
-            $points = self::periode($periode->debut, $fin, $enCours ? null : self::quantiteAvantLesVentes($retenues, $quantites, $fin), $quantites, $historique, $intervalles);
+            $points = self::periode($periode->debut, $fin, $enCours ? null : $parcours->jours[$fin->format('Y-m-d')]->apresAchats, $quantites, $historique, $intervalles);
 
             // RG-177 : le dernier jour d'une ligne détenue vaut exactement sa valeur actuelle (RG-11).
             if ($enCours && null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
@@ -191,26 +223,6 @@ final readonly class ValeurDeLaLigne
         }
 
         return $points;
-    }
-
-    /**
-     * RG-192 : quantité détenue à la fin du jour qui clôt une période, plus celle des ventes de ce jour ; positive même si les ventes
-     * dépassaient la quantité détenue (RG-09).
-     *
-     * @param list<Operation>       $retenues
-     * @param array<string, Number> $quantites
-     */
-    private static function quantiteAvantLesVentes(array $retenues, array $quantites, \DateTimeImmutable $jour): Number
-    {
-        $cle = $jour->format('Y-m-d');
-        $quantite = $quantites[$cle] ?? new Number(0);
-        foreach ($retenues as $operation) {
-            if (TypeOperation::Vente === $operation->type && $operation->date->format('Y-m-d') === $cle) {
-                $quantite = $quantite->add(Decimal::abs($operation->quantite() ?? new Number(0)));
-            }
-        }
-
-        return $quantite;
     }
 
     /**

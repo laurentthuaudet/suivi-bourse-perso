@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Portefeuille\Liste;
 
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\EtatListe;
@@ -62,7 +63,7 @@ final class ListeLignesTest extends TestCase
 
     private static function ligne(string $nom, string $isin): PerformanceLigne
     {
-        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre('1'), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, 0, [], PeriodesDetention::calculer([]), new IndicateursListe(0, null));
+        return new PerformanceLigne(F::ligne($nom, $isin), F::nombre('1'), false, F::nombre('0'), F::nombre('0'), null, null, null, null, false, null, [], 0, 0, [], PeriodesDetention::depuis(ParcoursQuantites::parcourir([])), new IndicateursListe(0, null));
     }
 
     /**

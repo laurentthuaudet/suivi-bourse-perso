@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Portefeuille\Panneau\Frise;
 
 use App\Cours\DivisionPubliee;
+use App\Portefeuille\Panneau\Frise\ChangementAttendu;
 use App\Portefeuille\Panneau\Frise\ConcordanceDivisions;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,13 +51,15 @@ final class ConcordanceDivisionsTest extends TestCase
     public function testConcordance(array $courtier, array $source, array $paires, array $courtierSansPaire, array $sourceSansPaire): void
     {
         $concordance = ConcordanceDivisions::calculer(
-            array_map(F::nombre(...), $courtier),
+            self::divisions($courtier),
             array_map(static fn (array $d): DivisionPubliee => new DivisionPubliee($d[0], F::nombre($d[1]), F::nombre($d[2])), $source),
             null,
         );
 
         self::assertSame($paires, array_map(static fn (array $p): array => [$p['courtier'], $p['source']], $concordance->paires));
-        self::assertSame($courtierSansPaire, $concordance->courtierSansPaire);
+        ksort($courtier);
+        self::assertSame($courtierSansPaire, array_values(array_diff(array_keys($courtier), array_column($concordance->paires, 'courtier'))));
+        self::assertSame($courtierSansPaire[0] ?? null, $concordance->premierSansPaire?->jour);
         self::assertSame($sourceSansPaire, $concordance->sourceSansPaire);
     }
 
@@ -64,13 +67,13 @@ final class ConcordanceDivisionsTest extends TestCase
     public function testRG188PosterieureAuDernierJourConserve(): void
     {
         $concordance = ConcordanceDivisions::calculer(
-            ['2026-12-08' => F::nombre('2')],
+            self::divisions(['2026-12-08' => '2']),
             [new DivisionPubliee('2026-12-08', F::nombre('2'), F::nombre('1'))],
             '2026-12-02',
         );
 
         self::assertSame([], $concordance->paires);
-        self::assertSame(['2026-12-08'], $concordance->courtierSansPaire);
+        self::assertSame('2026-12-08', $concordance->premierSansPaire?->jour);
         self::assertSame(['2026-12-08'], $concordance->sourceSansPaire);
     }
 
@@ -86,8 +89,52 @@ final class ConcordanceDivisionsTest extends TestCase
     #[TestDox('RG-187 — Le ratio de la paire est celui de Yahoo (numérateur ÷ dénominateur)')]
     public function testRG187RatioDeYahoo(): void
     {
-        $concordance = ConcordanceDivisions::calculer(['2025-03-12' => F::nombre('1.5')], [new DivisionPubliee('2025-03-10', F::nombre('3'), F::nombre('2'))], null);
+        $concordance = ConcordanceDivisions::calculer(self::divisions(['2025-03-12' => '1.5']), [new DivisionPubliee('2025-03-10', F::nombre('3'), F::nombre('2'))], null);
 
         self::assertSame(0, $concordance->paires[0]['ratio']->compare('1.5'));
+    }
+
+    /**
+     * Regroupement de 1 000 actions en 142 : la source publie 1 pour 7 (ratio 0,142857…).
+     *
+     * @return iterable<string, array{string, string, string, string, bool}>
+     */
+    public static function effets(): iterable
+    {
+        // [avant, nombre saisi, numérateur, dénominateur, concorde]
+        yield 'RG-237 — 7 pour 1 avec rompus : 142,857 obtenu pour 142' => ['1000', '142', '1', '7', true];
+        yield 'RG-237 — écart de 0,999999 action' => ['1000', '100.999999', '1', '10', true];
+        yield 'RG-237 — écart d\'une action exactement : pas de concordance' => ['1000', '101', '1', '10', false];
+        yield 'RG-237 — écart d\'une action exactement, par défaut' => ['1000', '99', '1', '10', false];
+        yield 'RG-237 — sens inverse : 1 pour 10 ne concorde pas avec une division par 10' => ['1000', '100', '10', '1', false];
+    }
+
+    #[DataProvider('effets')]
+    #[TestDox('RG-237 — Effet concordant avec une division publiée à moins d\'une action près')]
+    public function testRG237Concordance(string $avant, string $apres, string $numerateur, string $denominateur, bool $concorde): void
+    {
+        $concordance = ConcordanceDivisions::calculer(
+            [ChangementAttendu::effet('2025-03-03', 'Regroupement d\'actions', F::nombre($avant), F::nombre($apres))],
+            [new DivisionPubliee('2025-03-10', F::nombre($numerateur), F::nombre($denominateur))],
+            null,
+        );
+
+        self::assertCount($concorde ? 1 : 0, $concordance->paires);
+        self::assertSame($concorde ? null : 'Regroupement d\'actions', $concordance->premierSansPaire?->evenement);
+    }
+
+    /**
+     * @param array<string, string> $ratios par jour
+     *
+     * @return list<ChangementAttendu>
+     */
+    private static function divisions(array $ratios): array
+    {
+        $divisions = [];
+        foreach ($ratios as $jour => $ratio) {
+            $divisions[] = ChangementAttendu::division($jour, F::nombre($ratio));
+        }
+
+        return $divisions;
     }
 }

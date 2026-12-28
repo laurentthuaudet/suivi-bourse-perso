@@ -181,7 +181,7 @@ final class SuppressionImportTest extends TestFonctionnel
         $crawler = $this->confirmation($import);
 
         self::assertSame(
-            \sprintf('Supprimer l\'import « %s » du %s ? Seront supprimés : 9 opération(s), 0 ratio(s) de division saisi(s) et 4 ligne(s) sans autre opération. Cette suppression est définitive.', $import->nomFichier, self::heureDeParis($import)),
+            \sprintf('Supprimer l\'import « %s » du %s ? Seront supprimés : 9 opération(s), 0 ratio(s) de division saisi(s), 0 effet(s) d\'événement de titres saisi(s) et 4 ligne(s) sans autre opération. Cette suppression est définitive.', $import->nomFichier, self::heureDeParis($import)),
             $crawler->filter('#confirmation')->text(),
         );
         self::assertCount(1, $crawler->selectButton('Confirmer la suppression'));
@@ -208,7 +208,7 @@ final class SuppressionImportTest extends TestFonctionnel
         $import = self::nouvelImport();
         $this->enregistrer($lvmh, [F::achat($lvmh, '2024-01-10', '1', '-10', self::nouvelImport()), F::achat($lvmh, '2024-02-10', '1', '-10', $import)]);
 
-        self::assertStringContainsString('Seront supprimés : 1 opération(s), 0 ratio(s) de division saisi(s) et 0 ligne(s) sans autre opération.', $this->confirmation($import)->filter('#confirmation')->text());
+        self::assertStringContainsString('Seront supprimés : 1 opération(s), 0 ratio(s) de division saisi(s), 0 effet(s) d\'événement de titres saisi(s) et 0 ligne(s) sans autre opération.', $this->confirmation($import)->filter('#confirmation')->text());
     }
 
     #[TestDox('RG-31 — Clic sur « Annuler » : rien n\'est supprimé, retour à la page « Imports » (scénario)')]

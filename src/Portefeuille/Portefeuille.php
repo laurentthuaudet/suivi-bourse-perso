@@ -7,10 +7,12 @@ namespace App\Portefeuille;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Portefeuille\Liste\Frise\FrisePortefeuille;
 use App\Portefeuille\Liste\Frise\LigneDeFrise;
 use App\Portefeuille\Liste\ListeDuPortefeuille;
+use App\Portefeuille\Panneau\ComplementLibelle;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
@@ -21,8 +23,10 @@ use App\Portefeuille\Performance\FluxRetenu;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\RendementTotal;
 use App\Portefeuille\Performance\SerieJournaliere;
+use App\Portefeuille\Titres\ChainesDeTitres;
 use App\Repository\CoursCw8Repository;
 use App\Repository\CoursLigneRepository;
+use App\Repository\EffetTitresRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
@@ -30,7 +34,8 @@ use App\Repository\TauxChangeRepository;
 use Symfony\Component\Clock\ClockInterface;
 
 /**
- * Charge les lignes et leurs opérations (deux requêtes, D9) et en déduit leur performance.
+ * Charge les lignes, leurs effets et leurs opérations (trois requêtes, D9) et en déduit leur performance. Une ligne affichée réunit un titre
+ * et ses anciens titres (RG-228), selon ChainesDeTitres.
  *
  * Seul point d'entrée des calculs : les opérations y passent par OperationsLigne, qui écarte les opérations exclues (RG-95).
  */
@@ -44,6 +49,7 @@ final readonly class Portefeuille
         private CoursLigneRepository $coursLigne,
         private EtatHistoriqueLigneRepository $etatsLigne,
         private TauxChangeRepository $tauxChange,
+        private EffetTitresRepository $effets,
     ) {
     }
 
@@ -89,15 +95,20 @@ final readonly class Portefeuille
      */
     private function analyser(): array
     {
+        // Les effets d'abord : leurs titres sont chargés avec eux, les opérations complètent ensuite leurs événements.
+        $chaines = $this->chaines();
         $operationsParLigne = [];
         foreach ($this->operations->toutesTriees() as $operation) {
-            $operationsParLigne[spl_object_id($operation->ligne)][] = $operation;
+            $operationsParLigne[spl_object_id($chaines->racine($operation->ligne))][] = $operation;
         }
 
         $operations = [];
         $performances = [];
         foreach ($this->lignes->toutes() as $ligne) {
-            $operationsDeLaLigne = OperationsLigne::depuis($operationsParLigne[spl_object_id($ligne)] ?? []);
+            if ($chaines->racine($ligne) !== $ligne) {
+                continue;
+            }
+            $operationsDeLaLigne = $chaines->operationsLigne($ligne, $operationsParLigne[spl_object_id($ligne)] ?? []);
             $operations[spl_object_id($ligne)] = $operationsDeLaLigne;
             $performances[] = CalculPerformance::ligne($ligne, $operationsDeLaLigne);
         }
@@ -124,7 +135,7 @@ final readonly class Portefeuille
         $lignesDeFrise = [];
         foreach ($lignes as $performance) {
             $operationsDeLaLigne = $operations[spl_object_id($performance->ligne)];
-            $id = $performance->ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.');
+            $id = self::id($performance->ligne);
             $devise = ($etats[$id] ?? null)?->devise;
             $conversion = null === $devise || 'EUR' === $devise;
             $valeur = FriseLigne::valeurDeLaLigne(
@@ -157,8 +168,9 @@ final readonly class Portefeuille
     }
 
     /**
-     * Lignes données qui sont détenues (RG-10, RG-153), calculées comme sur les pages (exclusions RG-95, divisions RG-09) ;
-     * une ligne sans aucune opération n'est pas détenue. Lit les seules opérations de ces lignes, relues en base.
+     * Lignes données qui sont détenues (RG-10, RG-153), calculées comme sur les pages (exclusions RG-95, divisions RG-09, anciens titres
+     * RG-229) ; une ligne sans aucune opération n'est pas détenue. Un titre rattaché n'est pas une ligne : il est absent du résultat, ses
+     * objectifs sont donc conservés (RG-241). Lit les seules opérations de ces lignes, relues en base.
      *
      * @param list<int> $idsLignes
      *
@@ -166,25 +178,47 @@ final readonly class Portefeuille
      */
     public function detenues(array $idsLignes): array
     {
-        $parLigne = [];
-        foreach ($this->operations->desLignes($idsLignes) as $operation) {
-            $parLigne[$operation->ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.')][] = $operation;
+        $chaines = $this->chaines();
+        $lignes = [];
+        foreach ($this->lignes->parIds($idsLignes) as $ligne) {
+            $lignes[self::id($ligne)] = $ligne;
+        }
+
+        $titres = array_map($chaines->titres(...), array_filter($lignes, static fn (Ligne $l): bool => $chaines->racine($l) === $l));
+
+        $operationsParLigne = [];
+        foreach ($this->operations->desLignes(array_map(self::id(...), array_merge(...array_values($titres)))) as $operation) {
+            $operationsParLigne[self::id($chaines->racine($operation->ligne))][] = $operation;
         }
 
         $detenues = [];
         foreach ($idsLignes as $id) {
-            $detenues[$id] = QuantiteDetenue::calculer(OperationsLigne::depuis($parLigne[$id] ?? [])->retenues)->estDetenue();
+            $ligne = $lignes[$id] ?? null;
+            if (null === $ligne) {
+                $detenues[$id] = false;
+            } elseif (isset($titres[$id])) {
+                $detenues[$id] = QuantiteDetenue::depuis($chaines->operationsLigne($ligne, $operationsParLigne[$id] ?? [])->parcours)->estDetenue();
+            }
         }
 
         return $detenues;
     }
 
     /**
-     * Contenu du panneau d'une ligne (RG-14, RG-28, RG-83 à RG-90) : une seule lecture des opérations de la ligne.
+     * Effets et rattachements de tous les titres, en une requête.
+     */
+    public function chaines(): ChainesDeTitres
+    {
+        return new ChainesDeTitres($this->effets->tous());
+    }
+
+    /**
+     * Contenu du panneau d'une ligne affichée (RG-14, RG-28, RG-83 à RG-90, RG-228) : une seule lecture des opérations de ses titres.
      */
     public function panneau(Ligne $ligne): PanneauLigne
     {
-        $operations = OperationsLigne::depuis($this->operations->deLaLigne($ligne));
+        $chaines = $this->chaines();
+        $operations = $chaines->operationsLigne($ligne, $this->operations->deTitres($chaines->titres($ligne)));
         $performance = CalculPerformance::ligne($ligne, $operations);
         $devise = $ligne->coursDevise();
         $valeurDevise = null === $devise || 'EUR' === $devise ? null : $ligne->coursDeviseValeur();
@@ -193,15 +227,26 @@ final readonly class Portefeuille
 
         return new PanneauLigne(
             performance: $performance,
-            elements: array_map(static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation($o), $operations->toutes),
+            elements: array_map(
+                static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation(
+                    $o,
+                    $operations->effetDe($o),
+                    $o->ligne === $ligne ? null : $o->ligne,
+                    ComplementLibelle::de($o, $operations->effetDe($o)),
+                ),
+                $operations->toutes,
+            ),
             periodes: $performance->periodes,
             aujourdhui: $aujourdhui,
-            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle),
+            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle, $operations->parcours->effets),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
             cw8: ComparaisonCw8::ligne($performance, $serie),
             frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
+            anciensTitres: $operations->rattachements,
+            datesAVerifier: self::datesDistinctes($operations->saisiesAVerifier()),
+            peutEtreRattachee: [] !== $chaines->ciblesPossibles($ligne, $this->lignes->toutes()),
         );
     }
 
@@ -210,7 +255,7 @@ final readonly class Portefeuille
      */
     private function coursDeLaLigne(Ligne $ligne): CoursDeLaLigne
     {
-        $id = $ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.');
+        $id = self::id($ligne);
         $devise = $this->etatsLigne->deLaLigne($id)->devise;
 
         return new CoursDeLaLigne(
@@ -219,6 +264,27 @@ final readonly class Portefeuille
             null === $devise || 'EUR' === $devise ? null : $this->tauxChange->serie($devise),
             $this->coursLigne->divisions($id),
         );
+    }
+
+    /**
+     * @param list<EffetApplique> $saisies
+     *
+     * @return list<\DateTimeImmutable> par ordre croissant
+     */
+    private static function datesDistinctes(array $saisies): array
+    {
+        $dates = [];
+        foreach ($saisies as $saisie) {
+            $dates[$saisie->effet->date->format('Y-m-d')] = $saisie->effet->date;
+        }
+        ksort($dates);
+
+        return array_values($dates);
+    }
+
+    private static function id(Ligne $ligne): int
+    {
+        return $ligne->getId() ?? throw new \LogicException('Ligne non enregistrée.');
     }
 
     private function aujourdhui(): \DateTimeImmutable

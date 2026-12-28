@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Panneau;
 
 use App\Portefeuille\Detention\DureeDetention;
+use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\PeriodeDetention;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
@@ -20,8 +21,11 @@ use BcMath\Number;
 final readonly class PanneauLigne
 {
     /**
-     * @param list<ElementHistorique> $elements opérations importées
-     * @param list<FluxRetenu>        $flux
+     * @param list<ElementHistorique>  $elements          opérations importées
+     * @param list<FluxRetenu>         $flux
+     * @param list<EffetApplique>      $anciensTitres     rattachements des anciens titres, dans l'ordre de RG-230
+     * @param list<\DateTimeImmutable> $datesAVerifier    dates des saisies recalculées en proportion, une fois chacune (RG-231)
+     * @param bool                     $peutEtreRattachee il existe une autre ligne à laquelle rattacher celle-ci (RG-227)
      */
     public function __construct(
         public PerformanceLigne $performance,
@@ -34,6 +38,9 @@ final readonly class PanneauLigne
         public ?string $devise,
         public ResultatCw8 $cw8,
         public FriseLigne $frise,
+        public array $anciensTitres,
+        public array $datesAVerifier,
+        public bool $peutEtreRattachee,
     ) {
     }
 

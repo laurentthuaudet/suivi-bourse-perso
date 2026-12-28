@@ -87,6 +87,25 @@ final class ErreursFormulaire
     }
 
     /**
+     * Messages du formulaire lui-même, sans ceux de ses champs, qui s'affichent chacun sous le sien (RG-234).
+     *
+     * @template T
+     *
+     * @param FormInterface<T> $formulaire
+     *
+     * @return list<string>
+     */
+    public static function messagesDeLaBoite(FormInterface $formulaire): array
+    {
+        $messages = [];
+        foreach ($formulaire->getErrors() as $erreur) {
+            $messages[] = $erreur->getMessage();
+        }
+
+        return $messages;
+    }
+
+    /**
      * Messages à afficher, dans l'ordre des champs.
      *
      * @template T

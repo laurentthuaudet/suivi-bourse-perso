@@ -65,6 +65,17 @@ enum TypeOperation: string
     }
 
     /**
+     * Événement dont l'utilisateur peut saisir l'effet (RG-224) ; les scissions se marquent seulement comme traitées.
+     */
+    public function accepteUnEffet(): bool
+    {
+        return match ($this) {
+            self::Fusion, self::Regroupement, self::Change, self::PlaceBoursiere => true,
+            default => false,
+        };
+    }
+
+    /**
      * Types lus dans un export « Opérations sur titres » (RG-04).
      *
      * @return list<self>

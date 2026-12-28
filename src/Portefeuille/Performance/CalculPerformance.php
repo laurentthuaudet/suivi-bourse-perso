@@ -25,7 +25,7 @@ final class CalculPerformance
      */
     public static function ligne(Ligne $ligne, OperationsLigne $operations): PerformanceLigne
     {
-        $quantite = QuantiteDetenue::calculer($operations->retenues);
+        $quantite = QuantiteDetenue::depuis($operations->parcours);
         $detenue = $quantite->estDetenue();
 
         $totalInvesti = new Number(0);
@@ -70,7 +70,9 @@ final class CalculPerformance
             nombreExclues: $operations->nombreExclues,
             nombreEvenementsDeTitres: $operations->nombreEvenementsDeTitres,
             fluxOperations: $fluxOperations,
-            periodes: PeriodesDetention::calculer($operations->retenues),
+            periodes: PeriodesDetention::depuis($operations->parcours),
+            anciensTitres: $operations->anciensTitres,
+            saisiesAVerifier: $operations->saisiesAVerifier(),
         );
     }
 

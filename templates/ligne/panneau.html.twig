@@ -1,7 +1,8 @@
 {#
     Contenu du panneau d'une ligne (RG-28, RG-83 à RG-90, RG-166 à RG-176, RG-14, RG-25) : le cadre « panneau », servi seul à l'ouverture et inclus dans la liste
-    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaires_exclusion (FormView par identifiant d'opération), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
+    pour le rechargement et la page de secours (RG-81, RG-82). Variables : panneau (PanneauLigne), etat (EtatListe), formulaires (FormView par clé de bouton), focus (identifiant de l'opération dont le bouton reçoit la sélection, ou null).
 #}
+{% import 'ligne/_bouton.html.twig' as boutons %}
 {% set performance = panneau.performance %}
 {% set ligne = performance.ligne %}
 <turbo-frame id="panneau" target="_top">
@@ -23,6 +24,11 @@
     {% if performance.nombreEvenementsDeTitres > 0 %}
         <p id="avertissement-titres" class="message message-avertissement">Événement(s) de titres non pris en compte : {{ performance.nombreEvenementsDeTitres }}. La quantité détenue, la valeur actuelle et la performance peuvent être inexactes.</p>
     {% endif %}
+
+    {# RG-231 : un message par date de saisie recalculée. #}
+    {% for date in panneau.datesAVerifier %}
+        <p class="message message-avertissement saisie-a-verifier">Quantité modifiée avant le {{ date|date('d/m/Y') }} : le nombre d'actions saisi a été recalculé en proportion. Vérifiez-le.</p>
+    {% endfor %}
 
     <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
         <div class="chiffre" id="ligne-performance">
@@ -132,6 +138,27 @@
         {% endif %}
     </section>
 
+    {# RG-230 : anciens titres de la ligne. #}
+    {% if panneau.anciensTitres %}
+        <section id="anciens-titres" aria-labelledby="titre-anciens">
+            <h3 id="titre-anciens">Anciens titres</h3>
+            <ul class="anciens-titres">
+                {% for ancien in panneau.anciensTitres %}
+                    {% set titre = ancien.effet.ligne %}
+                    {% set nom = titre.instrument ~ ', remplacé le ' ~ ancien.effet.date|date('d/m/Y') %}
+                    {% set url = ancien.effet.operation
+                        ? path('ligne_effet', {id: ligne.id, operation: ancien.effet.operation.id})
+                        : path('ligne_rattachement_modifier', {id: ligne.id, effet: ancien.effet.id}) %}
+                    <li class="ancien-titre">
+                        <span class="texte">{{ titre.instrument }} · {{ titre.isin }} : {{ ancien.avant.round(6)|actions }} {{ ancien.avant.round(6).compare(2) < 0 ? 'remplacée' : 'remplacées' }} par {{ ancien.apres|nombre }} le {{ ancien.effet.date|date('d/m/Y') }}</span>
+                        {{ include('boite/_ouvrir.html.twig', {url: url, libelle: 'Modifier', classe: 'modifier-rattachement', parametres: etat.parametres|merge(ancien.effet.operation ? {effet: ancien.effet.id} : {}), nom: 'Modifier : ' ~ nom}, with_context = false) }}
+                        {{ boutons.ecriture(formulaires['ancien-' ~ ancien.effet.id], path('ligne_effet_annuler', {id: ligne.id, effet: ancien.effet.id}|merge(etat.parametres)), 'ancien-jeton-' ~ ancien.effet.id, 'annuler-rattachement', 'Annuler le rattachement', nom, false) }}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
     <section id="flux-retenus" aria-labelledby="titre-flux">
         <h3 id="titre-flux">Flux retenus pour le calcul</h3>
         {% if panneau.flux %}
@@ -158,6 +185,10 @@
 
     <section id="operations" aria-labelledby="titre-operations">
         <h3 id="titre-operations">Opérations importées</h3>
+        {# RG-235 #}
+        {% if performance.nombreExclues >= 2 %}
+            {{ boutons.ecriture(formulaires['reintegration'], path('ligne_reintegrer_tout', {id: ligne.id}|merge(etat.parametres)), 'reintegration-jeton', 'tout-reintegrer', 'Tout réintégrer', null, false) }}
+        {% endif %}
         <div class="tableau-defilant">
             <table id="historique">
                 <thead>
@@ -176,6 +207,9 @@
                             <td class="date">{{ element.date|date('d/m/Y') }}</td>
                             <td class="type">
                                 <span class="libelle">{{ element.libelle }}</span>
+                                {% if element.ancienTitre %}
+                                    <span class="ancien">Ancien titre : {{ element.ancienTitre.instrument }} · {{ element.ancienTitre.isin }}</span>
+                                {% endif %}
                                 {% if element.estDivision %}
                                     {{ include('boite/_ouvrir.html.twig', {url: path('ligne_ratio_division', {id: ligne.id, division: element.operation.id}), libelle: element.operation.ratioDivision is null ? 'Saisir le ratio' : 'Modifier le ratio', classe: 'ratio', parametres: etat.parametres}) }}
                                 {% endif %}
@@ -185,19 +219,35 @@
                             <td class="montant nombre {{ element.operation.exclueDuCalcul ? '' : element.montant|tendance }}">{{ element.montant|montant }}</td>
                             <td class="calcul">
                                 {% set exclue = element.operation.exclueDuCalcul %}
-                                {% set formulaire = formulaires_exclusion[element.operation.id] %}
+                                {% set operation = element.operation.id %}
                                 {% set intitule = element.operation.type.libelle ~ ' du ' ~ element.date|date('d/m/Y') %}
                                 {% if exclue %}<span class="mention-exclue">Exclue du calcul</span>{% endif %}
-                                {{ form_start(formulaire, {action: path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: element.operation.id}|merge(etat.parametres)), attr: {'data-turbo-action': 'replace', 'data-panneau-ecriture': ''}}) }}
-                                    {# Le champ du jeton porte data-controller="csrf-protection" : sans lui, le jeton n'est pas doublé dans un cookie et la requête est refusée dès qu'un autre formulaire a servi dans la session (RG-93). Identifiant propre à chaque bouton. #}
-                                    {{ form_widget(formulaire._token, {id: 'exclusion-jeton-' ~ element.operation.id}) }}
-                                    <button type="submit" class="{{ exclue ? 'reintegrer' : 'exclure' }}" aria-label="{{ exclue ? 'Réintégrer' : 'Exclure' }} : {{ intitule }}"{% if focus == element.operation.id %} data-panneau-focus{% endif %}>{{ exclue ? 'Réintégrer' : 'Exclure' }}</button>
-                                {{ form_end(formulaire, {render_rest: false}) }}
+                                {# RG-224, RG-232, RG-233 : un événement retenu se saisit, s'annule ou se marque ; un effet saisi empêche de l'exclure (RG-93). #}
+                                {% if element.estEvenement and not exclue %}
+                                    {% if element.accepteUnEffet %}
+                                        {% set libelle_saisie = element.effet ? 'Modifier l\'effet' : 'Saisir l\'effet' %}
+                                        {{ include('boite/_ouvrir.html.twig', {url: path('ligne_effet', {id: ligne.id, operation: operation}), libelle: libelle_saisie, classe: 'effet', parametres: etat.parametres|merge(element.effet ? {effet: element.effet.effet.id} : {}), nom: libelle_saisie ~ ' : ' ~ intitule}, with_context = false) }}
+                                    {% endif %}
+                                    {% if element.effet %}
+                                        {{ boutons.ecriture(formulaires['annulation-' ~ element.effet.effet.id], path('ligne_effet_annuler', {id: ligne.id, effet: element.effet.effet.id}|merge(etat.parametres)), 'annulation-jeton-' ~ element.effet.effet.id, 'annuler-effet', 'Annuler l\'effet', intitule, false) }}
+                                    {% elseif element.operation.evenementTraite %}
+                                        {{ boutons.ecriture(formulaires['traitement-' ~ operation], path('ligne_operation_a_traiter', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'traitement-jeton-' ~ operation, 'remettre', 'Remettre à traiter', intitule, false) }}
+                                    {% else %}
+                                        {{ boutons.ecriture(formulaires['traitement-' ~ operation], path('ligne_operation_traiter', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'traitement-jeton-' ~ operation, 'traiter', 'Marquer comme traité', intitule, false) }}
+                                    {% endif %}
+                                {% endif %}
+                                {% if not element.effet %}
+                                    {{ boutons.ecriture(formulaires['exclusion-' ~ operation], path(exclue ? 'ligne_operation_reintegrer' : 'ligne_operation_exclure', {id: ligne.id, operation: operation}|merge(etat.parametres)), 'exclusion-jeton-' ~ operation, exclue ? 'reintegrer' : 'exclure', exclue ? 'Réintégrer' : 'Exclure', intitule, focus == operation) }}
+                                {% endif %}
                             </td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {# RG-227 #}
+        {% if panneau.peutEtreRattachee %}
+            {{ include('boite/_ouvrir.html.twig', {url: path('ligne_rattachement', {id: ligne.id}), libelle: 'Rattacher à un autre titre', classe: 'rattacher', parametres: etat.parametres}, with_context = false) }}
+        {% endif %}
     </section>
 </turbo-frame>

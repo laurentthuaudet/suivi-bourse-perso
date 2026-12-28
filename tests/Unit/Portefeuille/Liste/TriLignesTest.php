@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Portefeuille\Liste;
 
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\SensTri;
@@ -340,11 +341,11 @@ final class TriLignesTest extends TestCase
     {
         $ligne = F::ligne();
 
-        return PeriodesDetention::calculer(match ($type) {
+        return PeriodesDetention::depuis(ParcoursQuantites::parcourir(match ($type) {
             'aucune' => [],
             'une' => [F::achat($ligne, '2025-01-01', '1', '-100')],
             'division' => [F::achat($ligne, '2025-01-01', '1', '-100'), F::division($ligne, '2025-02-01', null)],
-        });
+        }));
     }
 
     /**

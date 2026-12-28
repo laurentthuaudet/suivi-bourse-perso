@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
 use App\Entity\Operation;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use App\Tests\Support\Fabrique as F;
 use BcMath\Number;
@@ -41,10 +42,10 @@ final class QuantiteDetenueTest extends TestCase
         $vente = F::vente($ligne, '2026-02-05', '5', '600');
         $rachat = F::achat($ligne, '2026-03-05', '2', '-200');
 
-        self::assertTrue(QuantiteDetenue::calculer([$achat])->estDetenue());
-        self::assertFalse(QuantiteDetenue::calculer([$achat, $vente])->estDetenue());
-        self::assertTrue(QuantiteDetenue::calculer([$achat, $vente, $rachat])->estDetenue());
-        self::assertFalse(QuantiteDetenue::calculer([])->estDetenue());
+        self::assertTrue(QuantiteDetenue::depuis(ParcoursQuantites::parcourir([$achat]))->estDetenue());
+        self::assertFalse(QuantiteDetenue::depuis(ParcoursQuantites::parcourir([$achat, $vente]))->estDetenue());
+        self::assertTrue(QuantiteDetenue::depuis(ParcoursQuantites::parcourir([$achat, $vente, $rachat]))->estDetenue());
+        self::assertFalse(QuantiteDetenue::depuis(ParcoursQuantites::parcourir([]))->estDetenue());
     }
 
     /**
@@ -80,15 +81,15 @@ final class QuantiteDetenueTest extends TestCase
             default => F::division($ligne, $d[1], $d[3]),
         }, $definitions);
 
-        $parJour = QuantiteDetenue::parJour($operations);
+        $parJour = ParcoursQuantites::parcourir($operations)->quantitesParJour();
 
         self::assertSame($attendu, array_map(static fn (Number $q): string => Decimal::compact($q), $parJour));
-        self::assertSame(0, QuantiteDetenue::calculer($operations)->quantite->compare(array_last($parJour) ?? throw new \LogicException('Aucune quantité.')));
+        self::assertSame(0, QuantiteDetenue::depuis(ParcoursQuantites::parcourir($operations))->quantite->compare(array_last($parJour) ?? throw new \LogicException('Aucune quantité.')));
     }
 
     #[TestDox('RG-177 — Sans opération : aucune quantité par jour')]
     public function testRG177SansOperation(): void
     {
-        self::assertSame([], QuantiteDetenue::parJour([]));
+        self::assertSame([], ParcoursQuantites::parcourir([])->quantitesParJour());
     }
 }

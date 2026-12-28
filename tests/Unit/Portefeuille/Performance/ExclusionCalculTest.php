@@ -8,6 +8,7 @@ use App\Decimal\Decimal;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\PerformanceLigne;
@@ -193,8 +194,8 @@ final class ExclusionCalculTest extends TestCase
         $achat = F::achat($ligne, '2025-01-01', '10', '-1000');
         $vente = F::vente($ligne, '2025-06-01', '10', '1100');
 
-        $avec = PeriodesDetention::calculer(OperationsLigne::depuis([$achat, $vente])->retenues);
-        $sans = PeriodesDetention::calculer(OperationsLigne::depuis([$achat, F::exclue($vente)])->retenues);
+        $avec = PeriodesDetention::depuis(ParcoursQuantites::parcourir(OperationsLigne::depuis([$achat, $vente])->retenues));
+        $sans = PeriodesDetention::depuis(ParcoursQuantites::parcourir(OperationsLigne::depuis([$achat, F::exclue($vente)])->retenues));
 
         self::assertNotNull($avec->periodes[0]->fin);
         self::assertNull($sans->periodes[0]->fin);
@@ -211,7 +212,7 @@ final class ExclusionCalculTest extends TestCase
         ];
 
         $performance = self::calculer($ligne, $operations);
-        $periodes = PeriodesDetention::calculer(OperationsLigne::depuis($operations)->retenues);
+        $periodes = PeriodesDetention::depuis(ParcoursQuantites::parcourir(OperationsLigne::depuis($operations)->retenues));
 
         self::assertSame('Soldée', $performance->statut());
         self::assertSame('0', self::texte($performance->quantite));

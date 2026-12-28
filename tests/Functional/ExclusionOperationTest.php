@@ -125,7 +125,7 @@ final class ExclusionOperationTest extends TestFonctionnel
     {
         $panneau = $this->panneau($this->sanofi());
 
-        $jetons = $panneau->filter('td.calcul form input[name="exclusion[_token]"]');
+        $jetons = $panneau->filter('td.calcul form input[name="panneau[_token]"]');
 
         self::assertCount(3, $jetons);
         $identifiants = $jetons->each(static function (Crawler $jeton): string {

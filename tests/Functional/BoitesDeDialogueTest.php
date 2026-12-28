@@ -263,7 +263,7 @@ final class BoitesDeDialogueTest extends TestFonctionnel
 
         $crawler = $this->client->request('GET', '/imports/'.$this->dernierImport()->getId().'/suppression');
 
-        self::assertStringContainsString('Seront supprimés : 0 opération(s), 0 ratio(s) de division saisi(s) et 0 ligne(s) sans autre opération.', $crawler->filter('#confirmation')->text());
+        self::assertStringContainsString('Seront supprimés : 0 opération(s), 0 ratio(s) de division saisi(s), 0 effet(s) d\'événement de titres saisi(s) et 0 ligne(s) sans autre opération.', $crawler->filter('#confirmation')->text());
     }
 
     #[TestDox('RG-32, RG-45 — Suppression confirmée : retour à la page « Imports » à jour avec le message (C28)')]

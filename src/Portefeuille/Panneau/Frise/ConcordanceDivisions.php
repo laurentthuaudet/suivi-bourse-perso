@@ -8,73 +8,66 @@ use App\Cours\DivisionPubliee;
 use BcMath\Number;
 
 /**
- * Concordance entre les divisions d'actions du courtier et celles publiées par la source des cours (RG-187, RG-188, RG-189).
+ * Concordance entre les changements du nombre d'actions connus des opérations (divisions et effets) et les divisions publiées par la source
+ * des cours (RG-187, RG-188, RG-189, RG-237).
  *
- * Une division du courtier et une division publiée de même ratio, datées à 7 jours près, sont associées une à une, la plus proche en date
- * d'abord, la plus ancienne à écart égal. Calcul pur : rien n'est stocké.
+ * Un changement et une division publiée qui concordent, datés à 7 jours près, sont associés un à un, le plus proche en date d'abord, le plus
+ * ancien à écart égal. Calcul pur : rien n'est stocké.
  */
 final readonly class ConcordanceDivisions
 {
     /** Écart de dates toléré, en jours calendaires, bornes comprises (RG-187). */
     public const int ECART_MAX = 7;
 
-    /** Écart de ratio toléré : même ratio au millionième près (RG-187). */
-    private const string TOLERANCE = '0.000001';
-
     /**
      * @param list<array{courtier: string, source: string, ratio: Number}> $paires
-     * @param list<string>                                                 $courtierSansPaire jours « AAAA-MM-JJ »
-     * @param list<string>                                                 $sourceSansPaire   jours « AAAA-MM-JJ »
+     * @param list<string>                                                 $sourceSansPaire  jours « AAAA-MM-JJ »
+     * @param ChangementAttendu|null                                       $premierSansPaire le plus ancien changement sans paire
      */
     private function __construct(
         public array $paires,
-        public array $courtierSansPaire,
         public array $sourceSansPaire,
+        public ?ChangementAttendu $premierSansPaire,
     ) {
     }
 
     /**
-     * @param array<string, Number> $courtier            ratio de chaque division du courtier retenue et avec ratio, par jour « AAAA-MM-JJ »
-     * @param list<DivisionPubliee> $source              divisions publiées par la source
-     * @param string|null           $dernierJourConserve dernier jour de cours conservé : une division du courtier qui le suit n'a pas de paire (RG-188)
+     * @param list<ChangementAttendu> $courtier            divisions retenues et avec ratio, et effets qui changent le nombre d'un même titre
+     * @param list<DivisionPubliee>   $source              divisions publiées par la source
+     * @param string|null             $dernierJourConserve dernier jour de cours conservé : un changement qui le suit n'a pas de paire (RG-188)
      */
     public static function calculer(array $courtier, array $source, ?string $dernierJourConserve): self
     {
+        usort($courtier, static fn (ChangementAttendu $a, ChangementAttendu $b): int => $a->jour <=> $b->jour);
+
         $candidates = [];
-        $courtierSansPaire = [];
-        foreach ($courtier as $jourCourtier => $ratioCourtier) {
-            if (null !== $dernierJourConserve && $jourCourtier > $dernierJourConserve) {
-                $courtierSansPaire[] = $jourCourtier;
+        foreach ($courtier as $rangCourtier => $changement) {
+            if (null !== $dernierJourConserve && $changement->jour > $dernierJourConserve) {
                 continue;
             }
             foreach ($source as $rang => $division) {
-                $ecart = abs(self::numero($jourCourtier) - self::numero($division->jour));
-                if ($ecart <= self::ECART_MAX && self::memeRatio($ratioCourtier, $division->ratio())) {
-                    $candidates[] = [$ecart, $division->jour, $jourCourtier, $rang];
+                $ecart = abs(self::numero($changement->jour) - self::numero($division->jour));
+                if ($ecart <= self::ECART_MAX && $changement->concorde($division->ratio())) {
+                    $candidates[] = [$ecart, $division->jour, $changement->jour, $rang, $rangCourtier];
                 }
             }
         }
-        // Écart croissant, puis division de la source la plus ancienne, puis division du courtier la plus ancienne.
+        // Écart croissant, puis division de la source la plus ancienne, puis changement le plus ancien.
         usort($candidates, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
 
         $paires = [];
         $courtierAppariees = [];
         $sourceAppariees = [];
-        foreach ($candidates as [, $jourSource, $jourCourtier, $rang]) {
-            if (isset($courtierAppariees[$jourCourtier]) || isset($sourceAppariees[$rang])) {
+        foreach ($candidates as [, $jourSource, $jourCourtier, $rang, $rangCourtier]) {
+            if (isset($courtierAppariees[$rangCourtier]) || isset($sourceAppariees[$rang])) {
                 continue;
             }
-            $courtierAppariees[$jourCourtier] = true;
+            $courtierAppariees[$rangCourtier] = true;
             $sourceAppariees[$rang] = true;
             $paires[] = ['courtier' => $jourCourtier, 'source' => $jourSource, 'ratio' => $source[$rang]->ratio()];
         }
 
-        foreach (array_keys($courtier) as $jourCourtier) {
-            if (!isset($courtierAppariees[$jourCourtier]) && !\in_array($jourCourtier, $courtierSansPaire, true)) {
-                $courtierSansPaire[] = $jourCourtier;
-            }
-        }
-        sort($courtierSansPaire);
+        $sansPaire = array_values(array_diff_key($courtier, $courtierAppariees));
 
         $sourceSansPaire = [];
         foreach ($source as $rang => $division) {
@@ -84,17 +77,7 @@ final readonly class ConcordanceDivisions
         }
         sort($sourceSansPaire);
 
-        return new self($paires, $courtierSansPaire, $sourceSansPaire);
-    }
-
-    private static function memeRatio(Number $a, Number $b): bool
-    {
-        $ecart = $a->sub($b);
-        if ($ecart->compare(0) < 0) {
-            $ecart = new Number(0)->sub($ecart);
-        }
-
-        return $ecart->compare(self::TOLERANCE) <= 0;
+        return new self($paires, $sourceSansPaire, $sansPaire[0] ?? null);
     }
 
     private static function numero(string $jour): int

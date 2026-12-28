@@ -9,9 +9,8 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Form\ActualiserCoursType;
+use App\Form\BoutonPanneauType;
 use App\Form\ErreursFormulaire;
-use App\Form\ExclusionOperationType;
-use App\Form\PageExpiree;
 use App\Form\RatioDivisionType;
 use App\Portefeuille\EcritureOperations;
 use App\Portefeuille\Liste\ColonneTri;
@@ -19,6 +18,7 @@ use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\ListeLignes;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Portefeuille;
+use App\Repository\EffetTitresRepository;
 use App\Repository\OperationRepository;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -31,10 +31,13 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class LigneController extends AbstractController
 {
+    use ActionsDuPanneau;
+
     public const string LIGNE_SUPPRIMEE = 'Cette ligne n\'existe plus. Consultez la liste des lignes.';
     public const string OPERATION_SUPPRIMEE = 'Cette opération n\'existe plus. Rien n\'a été modifié.';
     public const string OPERATION_EXCLUE = 'Opération exclue du calcul.';
     public const string OPERATION_REINTEGREE = 'Opération réintégrée dans le calcul.';
+    public const string OPERATIONS_REINTEGREES = 'Opérations réintégrées dans le calcul : %d.';
     private const string FOCUS_OPERATION = 'focus_operation';
     public const string DIVISION_SUPPRIMEE = 'Cette division d\'actions n\'existe plus. Aucun ratio n\'a été enregistré.';
 
@@ -65,6 +68,12 @@ final class LigneController extends AbstractController
             return $this->ligneSupprimee();
         }
 
+        // RG-228 : l'adresse d'un ancien titre ouvre le panneau de sa ligne.
+        $affichee = $this->portefeuille->chaines()->racine($ligne);
+        if ($affichee !== $ligne) {
+            return $this->redirectToRoute('ligne_panneau', ['id' => $affichee->getId()] + EtatListe::depuisRequete($request)->parametres());
+        }
+
         return $this->afficherLePanneau($ligne, $request);
     }
 
@@ -89,7 +98,7 @@ final class LigneController extends AbstractController
             return $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + EtatListe::depuisRequete($request)->parametres());
         }
 
-        if ($division->ligne !== $ligne || TypeOperation::Division !== $division->type) {
+        if (!$this->estDeLaLigne($division, $ligne) || TypeOperation::Division !== $division->type) {
             throw $this->createNotFoundException();
         }
 
@@ -124,9 +133,32 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
+        EffetTitresRepository $effets,
         EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, true);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $effets, $ecriture, true);
+    }
+
+    /**
+     * Bouton « Tout réintégrer » : toutes les opérations exclues de la ligne, anciens titres compris (RG-235).
+     */
+    #[Route('/ligne/{id}/reintegration', name: 'ligne_reintegrer_tout', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function reintegrerTout(?Ligne $ligne, Request $request, OperationRepository $operations, EcritureOperations $ecriture): Response
+    {
+        if (null === $ligne) {
+            return $this->ligneSupprimee();
+        }
+
+        if ($this->boutonEnvoye($this->formulaires, $request)) {
+            $nombre = $ecriture->executer(function () use ($ligne, $operations): int {
+                $chaines = $this->portefeuille->chaines();
+
+                return $operations->reintegrerTout($chaines->titres($chaines->racine($ligne)));
+            });
+            $this->addFlash('succes', \sprintf(self::OPERATIONS_REINTEGREES, $nombre));
+        }
+
+        return $this->retourAuPanneau($ligne, $request);
     }
 
     /**
@@ -139,61 +171,61 @@ final class LigneController extends AbstractController
         ?Operation $operation,
         Request $request,
         OperationRepository $operations,
+        EffetTitresRepository $effets,
         EcritureOperations $ecriture,
     ): Response {
-        return $this->changerLExclusion($ligne, $operation, $request, $operations, $ecriture, false);
+        return $this->changerLExclusion($ligne, $operation, $request, $operations, $effets, $ecriture, false);
     }
 
     /**
-     * Page restée ouverte sur une ligne supprimée avec son import (RG-37).
+     * L'opération et la ligne de l'adresse font partie de la même ligne affichée, anciens titres compris (RG-228).
      */
-    private function ligneSupprimee(): Response
+    private function estDeLaLigne(Operation $operation, Ligne $ligne): bool
     {
-        $this->addFlash('erreur', self::LIGNE_SUPPRIMEE);
+        if ($operation->ligne === $ligne) {
+            return true;
+        }
+        $chaines = $this->portefeuille->chaines();
 
-        return $this->redirectToRoute('ligne_liste');
+        return $chaines->racine($operation->ligne) === $chaines->racine($ligne);
     }
 
     /**
      * Fixe l'état d'exclusion d'une opération (RG-93, RG-94) et revient au panneau à jour. Ordre des contrôles : ligne absente (RG-37),
      * opération absente (RG-98), opération d'une autre ligne (404), jeton invalide (page expirée), puis écriture.
      */
-    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EcritureOperations $ecriture, bool $exclue): Response
+    private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EffetTitresRepository $effets, EcritureOperations $ecriture, bool $exclue): Response
     {
         if (null === $ligne) {
             return $this->ligneSupprimee();
         }
 
-        $retour = fn (): Response => $this->redirectToRoute('ligne_panneau', ['id' => $ligne->getId()] + EtatListe::depuisRequete($request)->parametres());
-
         if (null === $operation) {
             $this->addFlash('erreur', self::OPERATION_SUPPRIMEE);
 
-            return $retour();
+            return $this->retourAuPanneau($ligne, $request);
         }
 
-        if ($operation->ligne !== $ligne) {
+        if (!$this->estDeLaLigne($operation, $ligne)) {
             throw $this->createNotFoundException();
         }
 
-        $formulaire = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class);
-        $formulaire->handleRequest($request);
-        if (!$formulaire->isSubmitted() || !$formulaire->isValid()) {
-            $this->addFlash('erreur', PageExpiree::MESSAGE);
-
-            return $retour();
+        if (!$this->boutonEnvoye($this->formulaires, $request)) {
+            return $this->retourAuPanneau($ligne, $request);
         }
 
-        if (!$ecriture->executer(static fn (): bool => $operations->definirExclusion($operation, $exclue))) {
-            $this->addFlash('erreur', self::OPERATION_SUPPRIMEE);
+        // Un événement dont l'effet est saisi ne s'exclut pas (RG-93) : la demande d'une page ancienne est refusée (RG-238).
+        $faite = $ecriture->executer(static fn (): ?bool => $exclue && $effets->existePourEvenement($operation) ? null : $operations->definirExclusion($operation, $exclue));
+        if (true !== $faite) {
+            $this->addFlash('erreur', null === $faite ? EffetTitresController::SAISIE_IMPOSSIBLE : self::OPERATION_SUPPRIMEE);
 
-            return $retour();
+            return $this->retourAuPanneau($ligne, $request);
         }
 
         $request->getSession()->set(self::FOCUS_OPERATION, $operation->getId());
         $this->addFlash('succes', $exclue ? self::OPERATION_EXCLUE : self::OPERATION_REINTEGREE);
 
-        return $retour();
+        return $this->retourAuPanneau($ligne, $request);
     }
 
     private function rendreLaListe(Request $request, ?Ligne $ligne): Response
@@ -214,7 +246,7 @@ final class LigneController extends AbstractController
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => $panneau,
             'focus' => null === $panneau ? null : $this->operationAFocaliser($request),
-            'formulaires_exclusion' => null === $panneau ? [] : $this->formulairesExclusion($panneau),
+            'formulaires' => null === $panneau ? [] : $this->formulairesPanneau($panneau),
         ]);
     }
 
@@ -230,7 +262,7 @@ final class LigneController extends AbstractController
             'panneau' => $panneau,
             'etat' => EtatListe::depuisRequete($request),
             'focus' => $this->operationAFocaliser($request),
-            'formulaires_exclusion' => $this->formulairesExclusion($panneau),
+            'formulaires' => $this->formulairesPanneau($panneau),
         ]);
     }
 
@@ -245,16 +277,28 @@ final class LigneController extends AbstractController
     }
 
     /**
-     * Un formulaire (donc une vue) par opération : un champ de formulaire ne se rend qu'une fois, et chaque bouton doit porter le champ de jeton
+     * Un formulaire (donc une vue) par bouton : un champ de formulaire ne se rend qu'une fois, et chaque bouton doit porter le champ de jeton
      * complet (data-controller="csrf-protection"), faute de quoi le jeton n'est pas doublé dans un cookie et la requête est refusée (RG-93).
      *
-     * @return array<int, FormView>
+     * @return array<string, FormView> par clé de bouton, celle qu'utilise le gabarit du panneau
      */
-    private function formulairesExclusion(PanneauLigne $panneau): array
+    private function formulairesPanneau(PanneauLigne $panneau): array
     {
-        $formulaires = [];
+        $cles = ['reintegration'];
         foreach ($panneau->elements as $element) {
-            $formulaires[$element->operation->getId() ?? throw new \LogicException('Opération non enregistrée.')] = $this->formulaires->createNamed(ExclusionOperationType::NOM, ExclusionOperationType::class)->createView();
+            $id = $element->operation->getId() ?? throw new \LogicException('Opération non enregistrée.');
+            array_push($cles, 'exclusion-'.$id, 'traitement-'.$id);
+            if (null !== $effet = $element->effet?->effet->getId()) {
+                $cles[] = 'annulation-'.$effet;
+            }
+        }
+        foreach ($panneau->anciensTitres as $ancien) {
+            $cles[] = 'ancien-'.$ancien->effet->getId();
+        }
+
+        $formulaires = [];
+        foreach ($cles as $cle) {
+            $formulaires[$cle] = $this->formulaires->createNamed(BoutonPanneauType::NOM, BoutonPanneauType::class)->createView();
         }
 
         return $formulaires;

@@ -9,6 +9,7 @@ use App\Form\SuppressionImportType;
 use App\Import\Panneau\LecturePanneauImport;
 use App\Import\Panneau\PanneauImport;
 use App\Import\SuppressionImport;
+use App\Repository\EffetTitresRepository;
 use App\Repository\ImportRepository;
 use App\Repository\LigneRepository;
 use App\Repository\OperationRepository;
@@ -60,6 +61,7 @@ final class ImportsController extends AbstractController
         ImportRepository $imports,
         OperationRepository $operations,
         LigneRepository $lignes,
+        EffetTitresRepository $effets,
     ): Response {
         $import = $imports->find($id);
         if (null === $import) {
@@ -75,6 +77,7 @@ final class ImportsController extends AbstractController
             'import' => $import,
             'nb_operations' => $nbOperations,
             'nb_ratios' => $operations->nombreRatiosDeLImport($import),
+            'nb_effets' => $effets->nombreSupprimesAvecLImport($import),
             'nb_exclues' => $operations->nombreExcluesDeLImport($import),
             'nb_lignes' => $lignes->nombreSansAutreOperation($import),
             'avertissement' => $nbOperations > 0 && $imports->aUnPlusRecentAvecDesIgnorees($import),

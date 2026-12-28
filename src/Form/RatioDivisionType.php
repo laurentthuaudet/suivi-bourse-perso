@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form;
 
 use App\Decimal\Decimal;
+use BcMath\Number;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -45,11 +46,22 @@ final class RatioDivisionType extends AbstractType
             return;
         }
 
-        $nombre = \is_string($ratio) ? Decimal::depuisTexte($ratio) : null;
-        $partieEntiere = null === $nombre ? '' : explode('.', $nombre->value)[0];
-        if (null === $nombre || $nombre->round(self::DECIMALES)->compare(0) <= 0 || \strlen(ltrim($partieEntiere, '-0')) > self::CHIFFRES_ENTIERS_MAX) {
+        if (null === self::nombreAccepte($ratio)) {
             $contexte->addViolation(self::RATIO_INVALIDE);
         }
+    }
+
+    /**
+     * Nombre strictement positif qu'une colonne NUMERIC(18,6) conserve : la règle du ratio, aussi celle d'un nombre d'actions (RG-234).
+     */
+    public static function nombreAccepte(mixed $saisie): ?Number
+    {
+        $nombre = \is_string($saisie) ? Decimal::depuisTexte($saisie) : null;
+        if (null === $nombre || $nombre->round(self::DECIMALES)->compare(0) <= 0 || \strlen(ltrim(explode('.', $nombre->value)[0], '-0')) > self::CHIFFRES_ENTIERS_MAX) {
+            return null;
+        }
+
+        return $nombre;
     }
 
     public function configureOptions(OptionsResolver $resolver): void

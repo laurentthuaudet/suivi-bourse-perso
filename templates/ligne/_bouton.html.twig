@@ -1,0 +1,11 @@
+{#
+    Bouton d'écriture sans saisie du panneau : il remplace la page par le panneau à jour (panneau_controller.js, data-panneau-ecriture).
+    Le champ du jeton porte data-controller="csrf-protection" : sans lui, le jeton n'est pas doublé dans un cookie et la requête est refusée
+    dès qu'un autre formulaire a servi dans la session (RG-93). Identifiant propre à chaque bouton.
+#}
+{% macro ecriture(formulaire, url, jeton, classe, libelle, cible, selection) %}
+    {{ form_start(formulaire, {action: url, attr: {'data-turbo-action': 'replace', 'data-panneau-ecriture': ''}}) }}
+        {{ form_widget(formulaire._token, {id: jeton}) }}
+        <button type="submit" class="{{ classe }}"{% if cible %} aria-label="{{ libelle }} : {{ cible }}"{% endif %}{% if selection %} data-panneau-focus{% endif %}>{{ libelle }}</button>
+    {{ form_end(formulaire, {render_rest: false}) }}
+{% endmacro %}

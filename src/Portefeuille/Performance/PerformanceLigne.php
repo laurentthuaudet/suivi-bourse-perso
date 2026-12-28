@@ -6,6 +6,7 @@ namespace App\Portefeuille\Performance;
 
 use App\Entity\Ligne;
 use App\Portefeuille\Detention\DureeDetention;
+use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Detention\QuantiteDetenue;
 use BcMath\Number;
@@ -16,10 +17,13 @@ use BcMath\Number;
 final readonly class PerformanceLigne
 {
     /**
-     * @param list<Flux>            $flux             flux de la ligne, valeur actuelle comprise
-     * @param list<Flux>            $fluxOperations   flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
-     * @param IndicateursListe|null $indicateursListe durée de détention et écart avec le CW8, renseignés par le portefeuille (qui connaît la date du jour
-     *                                                et la série du CW8) pour les lignes de la liste uniquement ; `null` sinon
+     * @param list<Flux>            $flux                     flux de la ligne, valeur actuelle comprise
+     * @param list<Flux>            $fluxOperations           flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
+     * @param IndicateursListe|null $indicateursListe         durée de détention et écart avec le CW8, renseignés par le portefeuille (qui connaît la date du jour
+     *                                                        et la série du CW8) pour les lignes de la liste uniquement ; `null` sinon
+     * @param int                   $nombreEvenementsDeTitres événements de titres en attente (RG-223)
+     * @param list<Ligne>           $anciensTitres            titres rattachés à la ligne (RG-228)
+     * @param list<EffetApplique>   $saisiesAVerifier         effets et rattachements recalculés en proportion (RG-231)
      */
     public function __construct(
         public Ligne $ligne,
@@ -39,6 +43,8 @@ final readonly class PerformanceLigne
         public array $fluxOperations,
         public PeriodesDetention $periodes,
         public private(set) ?IndicateursListe $indicateursListe = null,
+        public array $anciensTitres = [],
+        public array $saisiesAVerifier = [],
     ) {
     }
 

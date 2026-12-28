@@ -1,0 +1,35 @@
+{% extends 'boite/page.html.twig' %}
+
+{% block titre %}{{ evenement ? 'Effet de l\'événement du ' ~ evenement.date|date('d/m/Y') : 'Rattacher à un autre titre' }}{% endblock %}
+
+{% block cadre %}
+    {{ form_start(formulaire, {attr: {class: 'boite-formulaire formulaire-effet', novalidate: 'novalidate'}}) }}
+        <div class="boite-contenu">
+            {{ include('boite/_erreurs.html.twig') }}
+            <p id="quantite-avant">
+                {%- if evenement %}Actions détenues avant l'événement : {{ quantite|nombre }}.
+                {%- elseif saisie %}Actions détenues avant le {{ saisie.date|date('d/m/Y') }} : {{ quantite|nombre }}.
+                {%- else %}Actions détenues aujourd'hui : {{ quantite|nombre }}.
+                {%- endif -%}
+            </p>
+            {% set premier = true %}
+            {% for champ in formulaire|filter(champ => champ.vars.name in ['titre', 'date', 'nombre']) %}
+                <div class="champ champ-{{ champ.vars.name }}">
+                    {{ form_label(champ) }}
+                    {{ form_widget(champ, {attr: premier ? {autofocus: 'autofocus'} : {}}) }}
+                    {{ form_help(champ) }}
+                    <div class="boite-erreurs erreurs-champ">
+                        {% for erreur in champ.vars.errors %}
+                            <p class="message message-erreur">{{ erreur.message }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% set premier = false %}
+            {% endfor %}
+        </div>
+        <div class="boite-actions">
+            {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': '', class: 'principal'}}) }}
+            {{ include('boite/_annuler.html.twig') }}
+        </div>
+    {{ form_end(formulaire) }}
+{% endblock %}

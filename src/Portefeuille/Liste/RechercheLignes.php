@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Liste;
 
+use App\Entity\Ligne;
 use App\Portefeuille\Performance\PerformanceLigne;
 use Symfony\Component\String\UnicodeString;
 
 /**
- * Recherche dans la liste des lignes (RG-73) : chaque mot doit figurer dans le nom de l'instrument ou le code ISIN,
+ * Recherche dans la liste des lignes (RG-73) : chaque mot doit figurer dans le nom de l'instrument ou le code ISIN, ou ceux d'un ancien titre,
  * sans distinction de casse ni d'accents ; ponctuation et caractères spéciaux sont cherchés tels quels.
  */
 final class RechercheLignes
@@ -41,11 +42,13 @@ final class RechercheLignes
     }
 
     /**
-     * Texte où les mots sont cherchés : nom et code ISIN normalisés. Le navigateur cherche dans ce même texte (RG-73).
+     * Texte où les mots sont cherchés : nom et code ISIN normalisés, ceux des anciens titres compris. Le navigateur cherche dans ce même texte (RG-73).
      */
     public static function texte(PerformanceLigne $ligne): string
     {
-        return self::normaliser($ligne->ligne->instrument).' '.self::normaliser($ligne->ligne->isin);
+        $titres = [$ligne->ligne, ...$ligne->anciensTitres];
+
+        return implode(' ', array_map(static fn (Ligne $t): string => self::normaliser($t->instrument).' '.self::normaliser($t->isin), $titres));
     }
 
     /**
