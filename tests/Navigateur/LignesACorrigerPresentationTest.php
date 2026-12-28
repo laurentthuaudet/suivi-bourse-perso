@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Navigateur;
+
+use App\Entity\Import;
+use App\Enum\TypeImport;
+use App\Tests\Support\Fabrique as F;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+
+/**
+ * Présentation du message des lignes à corriger et des chiffres clés, à 360 et 1280 pixels, dans les deux thèmes (RG-67, RG-68).
+ */
+final class LignesACorrigerPresentationTest extends NavigateurTestCase
+{
+    protected function tearDown(): void
+    {
+        $this->cdp('Emulation.setEmulatedMedia', ['features' => []]);
+        parent::tearDown();
+    }
+
+    #[TestDox('RG-67 / RG-250 / RG-61 — Nom long et plusieurs motifs : retour à la ligne, sans défilement horizontal ; message, bouton et « Argent net engagé » lisibles (RG-68)')]
+    #[DataProvider('ecrans')]
+    public function testRG67MessageEtChiffres(int $largeur, string $theme): void
+    {
+        $this->portefeuille();
+        $this->theme($theme);
+        $this->cdp('Emulation.setDeviceMetricsOverride', ['width' => $largeur, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
+
+        $this->navigateur->request('GET', '/');
+
+        self::assertFalse($this->script('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
+        self::assertTrue($this->script(<<<'JS'
+            const dedans = (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth && e.scrollWidth <= e.clientWidth; };
+            return [...document.querySelectorAll('#lignes-a-corriger, #chiffres-cles > div')].every(dedans);
+            JS), 'Le message et les chiffres tiennent dans la fenêtre.');
+        self::assertSame(7, $this->script('return document.querySelectorAll("#chiffres-cles > div").length'));
+        self::assertSame([], $this->contrastesInsuffisants(['#lignes-a-corriger p', '#lignes-a-corriger li', '#lignes-a-corriger li a', '#lignes-a-corriger button']));
+        self::assertSame([], $this->contrastesInsuffisantsAuSurvol(['#lignes-a-corriger li a', '#lignes-a-corriger button']));
+        $capture = getenv('CAPTURES');
+        if (false !== $capture) {
+            $this->navigateur->takeScreenshot(\sprintf('%s/a-corriger-%d-%s.png', $capture, $largeur, $theme));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function ecrans(): iterable
+    {
+        yield '360 px, thème clair' => [360, 'light'];
+        yield '360 px, thème sombre' => [360, 'dark'];
+        yield '1280 px, thème clair' => [1280, 'light'];
+        yield '1280 px, thème sombre' => [1280, 'dark'];
+    }
+
+    /**
+     * Sept lignes à corriger : un nom de 255 caractères sans espace, une ligne à deux motifs, cinq autres.
+     */
+    private function portefeuille(): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'presentation.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $em->persist($import);
+        $noms = ['A'.str_repeat('a', 254), 'Alpha', 'Beta', 'Delta', 'Epsilon', 'Gamma', 'Zeta'];
+        foreach ($noms as $i => $nom) {
+            $ligne = F::ligne($nom, \sprintf('FR%010d', 200 + $i));
+            $em->persist($ligne);
+            $em->persist(F::achat($ligne, '2023-01-10', '5', '-500', $import));
+            if ($i < 2) {
+                $em->persist(F::division($ligne, '2024-06-10', null, $import));
+            }
+        }
+        $em->flush();
+    }
+}

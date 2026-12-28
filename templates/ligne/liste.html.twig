@@ -37,6 +37,10 @@
     {% if 0 == total %}
         <p id="aucune-ligne" class="vide">Aucune ligne. Importez un export de votre courtier.</p>
     {% else %}
+        {% if aCorriger %}
+            {{ include('ligne/_a_corriger.html.twig') }}
+        {% endif %}
+
         <dl id="chiffres-cles" class="chiffres">
             <div class="chiffre" id="chiffre-total-investi">
                 <dt>Total investi</dt>
@@ -45,6 +49,12 @@
             <div class="chiffre" id="chiffre-total-percu">
                 <dt>Total perçu</dt>
                 <dd>{{ chiffres.totalPercu|montant }}</dd>
+            </div>
+            {# RG-244 : sans couleur, un montant négatif n'est pas une perte. #}
+            <div class="chiffre" id="chiffre-argent-net-engage">
+                <dt>Argent net engagé</dt>
+                <dd>{{ chiffres.argentNetEngage|montant }}</dd>
+                <dd class="sous-ligne">Total investi moins total perçu</dd>
             </div>
             <div class="chiffre" id="chiffre-valeur-actuelle">
                 <dt>Valeur actuelle</dt>
@@ -70,8 +80,6 @@
                 {% endif %}
             </div>
         </dl>
-
-        {{ include('ligne/_frise_portefeuille.html.twig') }}
 
         {# Toutes les lignes sont rendues, dans l'ordre de l'adresse ; celles que la recherche écarte sont masquées. Sans JavaScript, le formulaire GET
            et les en-têtes recalculent la page ; avec, le contrôleur « liste » trie et filtre ces mêmes lignes dans le navigateur (RG-69 à RG-77). #}

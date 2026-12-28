@@ -439,7 +439,6 @@ final class MenuLateralTest extends NavigateurTestCase
         $this->portefeuille();
         $this->redimensionner(360, 800);
         $this->ouvrirLaListe();
-        $this->attendreFrisePortefeuille();
         $this->script('document.querySelector("tr.ligne[data-isin=\"'.self::SANOFI.'\"] td.instrument a").scrollIntoView({block: "center"})');
         $y = $this->script('const r = document.querySelector("tr.ligne[data-isin=\"'.self::SANOFI.'\"] td.instrument a").getBoundingClientRect(); return Math.round(r.top + r.height / 2)');
         self::assertIsInt($y);

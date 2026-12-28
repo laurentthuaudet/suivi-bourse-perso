@@ -9,13 +9,13 @@ use App\Entity\Operation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\QuantiteDetenue;
-use App\Portefeuille\Liste\Frise\FrisePortefeuille;
-use App\Portefeuille\Liste\Frise\LigneDeFrise;
+use App\Portefeuille\Liste\Intervention\LignesACorriger;
 use App\Portefeuille\Liste\ListeDuPortefeuille;
 use App\Portefeuille\Panneau\ComplementLibelle;
 use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
+use App\Portefeuille\Panneau\Frise\ValeurDeLaLigne;
 use App\Portefeuille\Panneau\PanneauLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\ComparaisonCw8;
@@ -64,9 +64,9 @@ final readonly class Portefeuille
     }
 
     /**
-     * Tout ce que la page « Lignes » calcule sur toutes les lignes (RG-08, RG-61, RG-76, RG-105, RG-196) : lignes avec la durée de détention (RG-111)
-     * et l'écart avec le CW8 (RG-112) de chacune, chiffres clés, comparaison du portefeuille au CW8 et frise du portefeuille. Les opérations et
-     * la série du CW8 ne sont lues qu'une fois pour l'ensemble ; la frise lit les cours de toutes les lignes en un nombre constant de requêtes.
+     * Tout ce que la page « Lignes » calcule sur toutes les lignes (RG-08, RG-61, RG-76, RG-105) : lignes avec la durée de détention (RG-111)
+     * et l'écart avec le CW8 (RG-112) de chacune, chiffres clés, comparaison du portefeuille au CW8 et lignes à corriger (RG-245). Les
+     * opérations et la série du CW8 ne sont lues qu'une fois pour l'ensemble, en un nombre de requêtes indépendant du nombre de lignes.
      */
     public function liste(): ListeDuPortefeuille
     {
@@ -84,7 +84,7 @@ final readonly class Portefeuille
             $lignes,
             $chiffres,
             ComparaisonCw8::portefeuille($lignes, $chiffres, $serie),
-            [] === $lignes ? null : FrisePortefeuille::calculer($this->lignesDeFrise($lignes, $operations, $aujourdhui), $serie, $aujourdhui, $chiffres),
+            LignesACorriger::composer($lignes, $this->divisionsNonSuivies($lignes, $operations, $aujourdhui)),
         );
     }
 
@@ -117,43 +117,53 @@ final readonly class Portefeuille
     }
 
     /**
-     * Valeur de chaque ligne jour après jour, comme sur sa frise (RG-204) : les cours, taux et divisions de toutes les lignes sont lus en une requête
-     * chacun (un taux par devise), et la série de chaque ligne est libérée dès sa valeur calculée.
+     * RG-249 : plus ancienne division publiée absente des opérations des lignes détenues. Les cours ne sont lus que pour les lignes détenues,
+     * sans événement de titres en attente, pour lesquelles la source a publié une division ; sans elles, une seule requête.
      *
      * @param list<PerformanceLigne>      $lignes
      * @param array<int, OperationsLigne> $operations par `spl_object_id` de la ligne
      *
-     * @return list<LigneDeFrise>
+     * @return array<int, \DateTimeImmutable> par `spl_object_id` de la ligne
      */
-    private function lignesDeFrise(array $lignes, array $operations, \DateTimeImmutable $aujourdhui): array
+    private function divisionsNonSuivies(array $lignes, array $operations, \DateTimeImmutable $aujourdhui): array
     {
-        $series = $this->coursLigne->series();
-        $divisions = $this->coursLigne->divisionsParLigne();
+        $publiees = $this->coursLigne->divisionsParLigne();
+        $candidates = [];
+        foreach ($lignes as $performance) {
+            $id = self::id($performance->ligne);
+            if ($performance->estDetenue() && 0 === $performance->nombreEvenementsDeTitres && isset($publiees[$id])) {
+                $candidates[$id] = $performance;
+            }
+        }
+        if ([] === $candidates) {
+            return [];
+        }
+
+        $series = $this->coursLigne->series(array_keys($candidates));
         $etats = $this->etatsLigne->tous();
         $taux = [];
-
-        $lignesDeFrise = [];
-        foreach ($lignes as $performance) {
-            $operationsDeLaLigne = $operations[spl_object_id($performance->ligne)];
-            $id = self::id($performance->ligne);
+        $dates = [];
+        foreach ($candidates as $id => $performance) {
             $devise = ($etats[$id] ?? null)?->devise;
-            $conversion = null === $devise || 'EUR' === $devise;
-            $valeur = FriseLigne::valeurDeLaLigne(
+            $cle = spl_object_id($performance->ligne);
+            $date = ValeurDeLaLigne::divisionNonSuivie(
                 $performance,
-                $operationsDeLaLigne,
+                $operations[$cle],
                 new CoursDeLaLigne(
                     $series[$id] ?? new SerieJournaliere([], []),
                     $devise,
-                    $conversion ? null : ($taux[$devise] ??= $this->tauxChange->serie($devise)),
-                    $divisions[$id] ?? [],
+                    null === $devise || 'EUR' === $devise ? null : ($taux[$devise] ??= $this->tauxChange->serie($devise)),
+                    $publiees[$id],
                 ),
                 $aujourdhui,
             );
             unset($series[$id]);
-            $lignesDeFrise[] = new LigneDeFrise($performance, $operationsDeLaLigne, $valeur);
+            if (null !== $date) {
+                $dates[$cle] = $date;
+            }
         }
 
-        return $lignesDeFrise;
+        return $dates;
     }
 
     /**

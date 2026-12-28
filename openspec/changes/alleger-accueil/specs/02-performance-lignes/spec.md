@@ -36,14 +36,14 @@ Sous ce message, chaque ligne concernée SHALL être présentée par « <instrum
 - **THEN** Sanofi ne figure pas dans le message
 
 ### Requirement: RG-247 Plus d'actions vendues que détenues
-Une ligne dont la quantité détenue (RG-09) est strictement négative SHALL avoir le motif « plus d'actions vendues que détenues », sauf si elle a déjà un événement de titres en attente, une division sans ratio ou un nombre d'actions à vérifier, qui peuvent en être la cause.
+Une ligne à laquelle il manque au moins 0,01 action, c'est-à-dire dont la quantité détenue (RG-09) est inférieure ou égale à -0,01, SHALL avoir le motif « plus d'actions vendues que détenues », sauf si elle a déjà un événement de titres en attente, une division sans ratio ou un nombre d'actions à vérifier, qui peuvent en être la cause.
 
 #### Scenario: Achat jamais importé
 - **WHEN** la ligne Alpha n'a qu'une vente de 600 actions
 - **THEN** le message affiche « Alpha : plus d'actions vendues que détenues » et la ligne garde le statut « Soldée »
 
 ### Requirement: RG-248 Accès à une ligne à corriger
-Dans le message de RG-245, le nom de chaque instrument SHALL ouvrir le panneau de la ligne, comme dans le tableau (RG-79, RG-82). Par exception à RG-80, à la fermeture du panneau, la sélection clavier revient sur ce nom dans le message ou, si la ligne n'y figure plus, sur son nom dans le tableau ; si la recherche masque la ligne, sur le champ « Rechercher une ligne ».
+Dans le message de RG-245, le nom de chaque instrument SHALL ouvrir le panneau de la ligne, comme dans le tableau (RG-79, RG-82). Par exception à RG-80, à la fermeture du panneau, la sélection clavier revient sur ce nom dans le message, déplié si besoin (RG-250), ou, si la ligne n'y figure plus, sur son nom dans le tableau ; si la recherche masque la ligne, sur le champ « Rechercher une ligne ».
 
 #### Scenario: Ouvrir une ligne masquée par la recherche
 - **WHEN** la recherche « sanofi » est active et l'utilisateur clique sur « Alpha » dans le message
@@ -57,11 +57,18 @@ Une ligne détenue dont la frise signale une division présente dans les cours e
 - **THEN** le message affiche « NVIDIA Corp. : division du 10/06/2024 absente de vos opérations »
 
 ### Requirement: RG-250 Nombreuses lignes à corriger
-Au-delà de 5 lignes concernées, le message SHALL n'afficher d'abord que les 5 premières, suivies d'un bouton « Afficher les <k> autres lignes », ou « Afficher l'autre ligne » s'il n'en reste qu'une, qui montre toutes les lignes sans rechargement. Les lignes détenues viennent avant les lignes soldées ; dans chaque groupe, elles sont triées par nom d'instrument, puis par code ISIN.
+Au-delà de 5 lignes concernées, le message SHALL n'afficher d'abord que les 5 premières, suivies d'un bouton « Afficher les <k> autres lignes », ou « Afficher l'autre ligne » s'il n'en reste qu'une. Un clic montre toutes les lignes sans rechargement ; le bouton disparaît et la sélection clavier passe sur le nom de la sixième. Les lignes détenues viennent avant les lignes soldées ; dans chaque groupe, elles sont triées par nom d'instrument, puis par code ISIN.
 
 #### Scenario: Douze lignes concernées
 - **WHEN** 12 lignes ont un motif et l'utilisateur ouvre la liste des lignes
 - **THEN** le message annonce 12 lignes, en présente 5 et propose « Afficher les 7 autres lignes »
+
+### Requirement: RG-251 Message déplié conservé
+Une fois toutes les lignes du message affichées (RG-250), elles SHALL le rester tant que l'utilisateur reste sur la liste des lignes : ouverture, saisie et fermeture d'un panneau, « Actualiser les cours », « Importer », tri, recherche et rechargement compris. Le message est de nouveau limité à 5 lignes quand l'utilisateur revient d'une autre page du menu ou clique sur « Lignes ».
+
+#### Scenario: Corriger les lignes l'une après l'autre
+- **WHEN** 12 lignes ont un motif, l'utilisateur les affiche toutes, ouvre la huitième, corrige son seul motif et ferme le panneau
+- **THEN** le message présente les 11 lignes restantes, sans bouton « Afficher les 6 autres lignes »
 
 ### Requirement: RG-76 Chiffres clés et message indépendants de la recherche
 Les sept chiffres clés (RG-61), la date des derniers cours (RG-63), les mentions « Cours du <date> » (RG-64) et le message des lignes à corriger (RG-245) SHALL toujours être calculés sur toutes les lignes du portefeuille, quelle que soit la recherche en cours.

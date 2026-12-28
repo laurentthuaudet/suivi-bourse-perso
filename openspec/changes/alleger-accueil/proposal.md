@@ -10,7 +10,7 @@ La frise du portefeuille occupe le haut de la liste des lignes sans être lisibl
 
 - **Frise du portefeuille supprimée** (RG-196 à RG-213, RG-222). La frise de chaque ligne, dans son panneau, est inchangée. **Conséquence** : l'application ne montre plus l'évolution dans le temps de la valeur du portefeuille face au CW8. Les chiffres clés gardent la comparaison à ce jour. Aucune donnée n'est effacée : les cours conservés servent toujours à la frise des lignes.
 - **Argent net engagé** (RG-244, RG-61) : un septième chiffre clé s'ajoute, les six autres restent. C'est l'argent encore engagé : achats moins ventes et sommes perçues, toutes lignes confondues.
-- **Message des lignes à corriger** (RG-245 à RG-250) : au-dessus des chiffres clés, il présente chaque ligne qui demande une intervention, avec son motif et un accès direct à son panneau. Sont signalées les lignes dont un chiffre est faux ou absent, y compris une division d'actions annoncée par la source des cours mais absente des imports (RG-249). Deux signalements peuvent rester affichés sans correction possible : une action que la source des cours ne connaît pas, et une division annoncée à tort par la source.
+- **Message des lignes à corriger** (RG-245 à RG-251) : au-dessus des chiffres clés, il présente chaque ligne qui demande une intervention, avec son motif et un accès direct à son panneau. Sont signalées les lignes dont un chiffre est faux ou absent, y compris une division d'actions annoncée par la source des cours mais absente des imports (RG-249). Deux signalements peuvent rester affichés sans correction possible : une action que la source des cours ne connaît pas, et une division annoncée à tort par la source.
 - **Vente sans achat signalée** (RG-247) : une ligne qui a vendu plus d'actions qu'elle n'en détenait apparaît aujourd'hui comme « Soldée », sans aucun avertissement, avec un gain trop élevé.
 
 Règles de la frise du portefeuille : aucune ne sert ailleurs. La frise d'une ligne a ses propres règles (RG-166 à RG-195, RG-236) et ses propres périodes de détention (RG-87).
@@ -27,7 +27,7 @@ Aucune.
 
 ### Modified Capabilities
 
-- `02-performance-lignes` : ajout de RG-244 à RG-250 ; modification de RG-61, RG-76 (réécrite sous un nouveau titre), RG-223 et RG-237 ; retrait de RG-196 à RG-213 et de RG-222.
+- `02-performance-lignes` : ajout de RG-244 à RG-251 ; modification de RG-61, RG-76 (réécrite sous un nouveau titre), RG-223 et RG-237 ; retrait de RG-196 à RG-213 et de RG-222.
 - `03-cours-en-ligne` : modification de RG-190 (les divisions publiées servent aussi au message).
 
 ## Cas limites
@@ -82,6 +82,18 @@ Motifs :
 - RG-249 — plusieurs divisions absentes : date de la plus ancienne, comme RG-189.
 - RG-249, RG-237 — regroupement dont l'effet saisi concorde avec la division publiée : pas de motif.
 
+Précisions ajoutées pendant le développement :
+
+- RG-250 — 6 lignes, clic sur « Afficher l'autre ligne » : même effet, la sélection clavier passe sur le nom de la sixième.
+- RG-251 — page de secours d'un panneau ouverte depuis le message, puis « Fermer » : le message reste déplié.
+- RG-251 — message déplié, lignes corrigées jusqu'à 5 ou moins : toutes affichées, sans bouton.
+- RG-251 — retour depuis « Imports », « Portefeuille actuel » ou « Objectifs de cours », par le menu ou par la page précédente : 5 lignes, puis le bouton.
+- RG-251, RG-248 — ligne ouverte depuis le tableau alors que le message est replié : il reste replié.
+- RG-247 — quantité de -0,01 : signalée ; de -0,009999 ou de -0,000001 : pas de motif.
+- RG-247, RG-24 — 7 000 actions, division de ratio 0,142857, puis vente de 1 000 actions : quantité de -0,001, pas de motif ; la ligne reste « Soldée ».
+- RG-247 — fraction d'action réellement manquante, 0,5 action par exemple : signalée.
+- RG-248, RG-250, RG-251 — message replié, ligne ouverte parmi les 5 premières, puis passée au-delà de la cinquième place par une saisie (devenue soldée, encore signalée) : à la fermeture, le message se déplie, la sélection clavier est sur son nom et le message reste déplié.
+
 ## Choix par défaut
 
 - RG-61 — « Argent net engagé » est placé entre « Total perçu » et « Valeur actuelle ».
@@ -92,6 +104,9 @@ Motifs :
 - RG-247 — seul le motif le plus probable est donné quand la quantité négative peut venir d'un événement, d'un ratio ou d'un nombre à vérifier.
 - RG-248 — à la fermeture du panneau, la sélection clavier revient dans le message, pour passer à la ligne suivante.
 - RG-250 — 5 lignes visibles, les autres sur demande ; lignes détenues d'abord, puis par nom.
+- RG-250 — une fois toutes les lignes affichées, le bouton disparaît et la sélection clavier passe sur la sixième.
+- RG-251 — le message reste déplié tant que l'utilisateur reste sur la liste des lignes.
+- RG-247 — un manque inférieur à 0,01 action, dû aux arrondis d'un ratio, n'est pas signalé.
 
 ## Questions ouvertes
 
@@ -117,3 +132,7 @@ Aucune.
 - 28/12/2026 — RG-249 : une division présente dans les cours en ligne mais absente des imports est signalée, pour les actions détenues (donneur d'ordre)
 - 28/12/2026 — RG-246 : « aucun cours connu » est donné pour toute ligne détenue sans cours, même si aucune n'en a ; l'exception prévue contredisait la réponse du donneur d'ordre (analyste)
 - 28/12/2026 — proposition validée, choix par défaut compris, après rappel de la perte de la courbe du portefeuille face au CW8 et des limites de RG-249 (donneur d'ordre)
+- 28/12/2026 — RG-250 : après un clic, le bouton disparaît et la sélection clavier passe sur la sixième ligne (analyste)
+- 28/12/2026 — RG-251 : le message déplié le reste pendant les corrections, jusqu'au départ de la liste des lignes (analyste)
+- 28/12/2026 — RG-247 : signalement à partir de 0,01 action manquante, pour ignorer les restes d'arrondi ; quantité, statut et périodes de détention inchangés (analyste)
+- 28/12/2026 — RG-248 : à la fermeture du panneau, le message se déplie si la ligne ouverte depuis le message n'est plus parmi les 5 premières (analyste)

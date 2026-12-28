@@ -27,11 +27,19 @@ final readonly class QuantiteDetenue
     }
 
     /**
-     * RG-10 : une ligne est détenue si sa quantité détenue est strictement positive. Seul endroit qui compare une quantité à zéro.
+     * RG-10 : une ligne est détenue si sa quantité détenue est strictement positive. Seule la classe compare une quantité à zéro.
      */
     public static function estStrictementPositive(Number $quantite): bool
     {
         return $quantite->compare(0) > 0;
+    }
+
+    /**
+     * RG-247 : il manque au moins 0,01 action ; en deçà, le reste vient des arrondis d'un ratio.
+     */
+    public static function manqueDesActions(Number $quantite): bool
+    {
+        return $quantite->compare('-0.01') <= 0;
     }
 
     public function estDetenue(): bool

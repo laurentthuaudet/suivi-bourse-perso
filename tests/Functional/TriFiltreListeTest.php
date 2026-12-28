@@ -322,7 +322,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         self::assertCount(0, $crawler->filter('tr.ligne:not([hidden])'));
         self::assertCount(0, $crawler->filter('#compte-lignes:not([hidden])'));
         self::assertCount(1, $crawler->filter('#effacer-recherche:not([hidden])'));
-        self::assertCount(6, $crawler->filter('#chiffres-cles .chiffre'));
+        self::assertCount(7, $crawler->filter('#chiffres-cles .chiffre'));
         self::assertSame('Derniers cours : 01/12/2026', $crawler->filter('#derniers-cours')->text());
         self::assertSame('Aucune ligne ne correspond à votre recherche.', $crawler->filter('#liste-lignes')->attr('data-liste-annonce-value'));
     }
@@ -358,7 +358,7 @@ final class TriFiltreListeTest extends TestFonctionnel
     // RG-76 — Chiffres clés indépendants de la recherche
 
     #[DataProvider('recherchesDesChiffres')]
-    #[TestDox('RG-76 — Recherche sur une ligne ou sur aucune : les cinq chiffres clés sont ceux de tout le portefeuille')]
+    #[TestDox('RG-76 — Recherche sur une ligne ou sur aucune : les sept chiffres clés sont ceux de tout le portefeuille')]
     public function testRG76ChiffresClesInchanges(string $recherche): void
     {
         $this->portefeuille();
@@ -367,7 +367,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         $avec = $this->client->request('GET', '/', ['q' => $recherche]);
 
         self::assertSame($sans, self::chiffres($avec));
-        self::assertSame(['Total investi', 'Total perçu', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
+        self::assertSame(['Total investi', 'Total perçu', 'Argent net engagé', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
     }
 
     /**
@@ -622,7 +622,7 @@ final class TriFiltreListeTest extends TestFonctionnel
     private static function chiffres(Crawler $crawler): array
     {
         $chiffres = [];
-        foreach (['total-investi', 'total-percu', 'valeur-actuelle', 'gain-total', 'performance', 'cw8'] as $nom) {
+        foreach (['total-investi', 'total-percu', 'argent-net-engage', 'valeur-actuelle', 'gain-total', 'performance', 'cw8'] as $nom) {
             $chiffres[$nom] = $crawler->filter('#chiffre-'.$nom.' dd')->first()->text();
         }
 

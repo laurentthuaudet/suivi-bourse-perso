@@ -13,12 +13,37 @@ import * as Turbo from '@hotwired/turbo';
  * - exclusion et réintégration d'une opération (RG-93, RG-94) : le formulaire de la colonne « Calcul » (data-panneau-ecriture) remplace la page
  *   par le panneau à jour ; la sélection clavier va sur le bouton marqué data-panneau-focus, et une panne ou une erreur interne de l'envoi
  *   affiche son message dans le panneau resté ouvert.
- *   Turbo fait défiler la page en haut : la position de la liste (sessionStorage) est rétablie à l'arrivée, puis une fois la frise dessinée.
+ *   Turbo fait défiler la page en haut : la position de la liste (sessionStorage) est rétablie à l'arrivée.
  * - le message d'action est recopié, après l'ouverture, dans une région d'annonce vide (une région insérée remplie n'est pas lue).
  * Sans <dialog> ou sans JavaScript, l'attribut data-secours laisse le panneau affiché comme une page (RG-82).
  * Le contrôleur sert les deux pages : l'adresse d'un panneau (expression régulière, un groupe pour l'identifiant) vient de la valeur
  * data-panneau-adresse-value, et le lien à refocaliser à la fermeture porte le même identifiant dans data-panneau-id.
+ * Un panneau ouvert depuis le message des lignes à corriger (RG-248) rend la sélection au nom dans ce message ; la ligne cliquée est retenue en
+ * sessionStorage, qui survit au remplacement de la page par une écriture du panneau.
  */
+const MESSAGE = '#lignes-a-corriger';
+const CLE_MESSAGE = 'panneau-message';
+
+// Stockage refusé : l'origine n'est pas retenue, et le panneau s'ouvre quand même.
+function retenirLOrigine(id) {
+    try {
+        if (null === id) {
+            sessionStorage.removeItem(CLE_MESSAGE);
+        } else {
+            sessionStorage.setItem(CLE_MESSAGE, id);
+        }
+    } catch {
+        // La sélection reviendra sur le nom dans le tableau.
+    }
+}
+
+function origineRetenue() {
+    try {
+        return sessionStorage.getItem(CLE_MESSAGE);
+    } catch {
+        return null;
+    }
+}
 const CLE_POUSSE = 'panneau-pousse';
 const CLE_DEFILEMENT = 'panneau-defilement';
 
@@ -85,6 +110,7 @@ export default class extends Controller {
             // Page sans panneau ouvert (liste, ou liste qui remplace la page ouverte, RG-37) : Turbo doit de nouveau écouter « popstate ».
             this.#reprendreLHistorique();
             sessionStorage.removeItem(CLE_POUSSE);
+            retenirLOrigine(null);
             // Ligne supprimée entre-temps (RG-37) : la position retenue pour un panneau qui ne s'ouvre pas est périmée.
             sessionStorage.removeItem(CLE_DEFILEMENT);
         }
@@ -157,6 +183,7 @@ export default class extends Controller {
             return;
         }
         this.#id = lien.dataset.panneauId;
+        retenirLOrigine(lien.closest(MESSAGE) ? this.#id : null);
         this.#adresse = url.pathname + url.search;
         this.#aPousser = true;
         this.#message('');
@@ -201,17 +228,6 @@ export default class extends Controller {
         const retablir = () => window.scrollTo(0, Number(position));
         retablir();
         document.addEventListener('turbo:load', retablir, { once: true });
-        // La frise du portefeuille, cachée jusqu'à son dessin, allonge la page au-dessus de la liste : sans elle la position est ramenée en bas de la page raccourcie.
-        if (document.querySelector('#frise-portefeuille [data-frise-target="graphique"][hidden]')) {
-            const surFrisePrete = (event) => {
-                if (event.target instanceof Element && event.target.closest('#frise-portefeuille')) {
-                    document.removeEventListener('frise:prete', surFrisePrete);
-                    retablir();
-                }
-            };
-            // Retiré à la déconnexion du panneau si la frise disparaît avant d'être prête.
-            this.#ecouter(document, 'frise:prete', surFrisePrete);
-        }
     }
 
     // Le message d'action du panneau est lu par les lecteurs d'écran : copié après l'ouverture dans la région d'annonce, vide jusque-là.
@@ -344,8 +360,33 @@ export default class extends Controller {
         this.#fermerSansHistorique();
         this.#message('');
         sessionStorage.removeItem(CLE_POUSSE);
-        // RG-80, RG-137 : la sélection clavier est sur le lien de l'élément (nom de l'instrument, nom du fichier), à sa place dans la page.
-        document.querySelector(`a[data-panneau-lien][data-panneau-id="${this.#id}"]`)?.focus({ preventScroll: true });
+        this.#rendreLaSelection();
+    }
+
+    // RG-80, RG-137 : la sélection clavier est sur le lien de l'élément (nom de l'instrument, nom du fichier), à sa place dans la page.
+    // RG-248 : ouvert depuis le message, sur le nom dans le message ; à défaut dans le tableau ; à défaut (ligne masquée par la recherche, ou disparue
+    // parce que rattachée à une autre) sur le champ de recherche.
+    #rendreLaSelection() {
+        const origine = origineRetenue();
+        retenirLOrigine(null);
+        const liens = (id) => [...document.querySelectorAll(`a[data-panneau-lien][data-panneau-id="${id}"]`)];
+        const horsDuMessage = (id) => liens(id).find((lien) => !lien.closest(MESSAGE));
+        if (null === origine) {
+            horsDuMessage(this.#id)?.focus({ preventScroll: true });
+
+            return;
+        }
+
+        let cible = liens(origine).find((lien) => lien.closest(MESSAGE));
+        if (cible && null === cible.offsetParent) {
+            // La ligne est au-delà de la cinquième d'un message replié (RG-250) : il se déplie.
+            cible.dispatchEvent(new CustomEvent('panneau:montrer', { bubbles: true }));
+        }
+        cible ??= horsDuMessage(origine);
+        if (!cible || cible.closest('[hidden]')) {
+            cible = document.getElementById('recherche-texte');
+        }
+        cible?.focus({ preventScroll: true });
     }
 
     #recreerLeCadre() {

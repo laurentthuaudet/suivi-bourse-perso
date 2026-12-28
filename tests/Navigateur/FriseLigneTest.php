@@ -716,13 +716,13 @@ final class FriseLigneTest extends NavigateurTestCase
     }
 
     /**
-     * Graphiques Chart.js de la frise d'une ligne : celui de la frise du portefeuille, présent sur la liste (RG-196), n'est pas compté.
+     * Graphiques Chart.js de la page : celui de la frise d'une ligne.
      */
     private function nombreDeGraphiques(): int
     {
         $nombre = $this->pilote()->executeAsyncScript(<<<'JS'
             const terminer = arguments[arguments.length - 1];
-            import('chart.js').then(({ Chart }) => terminer(Object.values(Chart.instances).filter((g) => g.canvas.closest('#frise-portefeuille') === null).length));
+            import('chart.js').then(({ Chart }) => terminer(Object.values(Chart.instances).length));
             JS);
 
         return \is_int($nombre) ? $nombre : -1;

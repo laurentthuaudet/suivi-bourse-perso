@@ -154,7 +154,7 @@ final class AffichageEvenementsTest extends TestFonctionnel
         self::assertCount(1, $this->client->request('GET', '/')->filter('.evenements-titres'));
     }
 
-    #[TestDox('RG-174 / RG-90 / RG-198 — Événement de titres sans montant seul : « Aucun flux retenu pour le calcul. », pas de frise ni sur la ligne ni sur le portefeuille')]
+    #[TestDox('RG-174 / RG-90 — Événement de titres sans montant seul : « Aucun flux retenu pour le calcul. », pas de frise sur la ligne')]
     public function testRG174SansFlux(): void
     {
         $ligne = F::ligne('Alpha');
@@ -164,20 +164,16 @@ final class AffichageEvenementsTest extends TestFonctionnel
 
         self::assertSame('Aucun flux retenu pour le calcul.', $panneau->filter('#flux-retenus .vide-section')->text());
         self::assertSame('Aucun flux retenu pour le calcul : la frise ne peut pas être tracée.', $panneau->filter('#frise-sans-flux')->text());
-        self::assertCount(0, $this->client->request('GET', '/')->filter('#frise-portefeuille [data-controller="frise"]'));
     }
 
-    #[TestDox('RG-176 / RG-212 — Légendes des deux frises : « Dividende ou autre somme » et « Division ou autre événement de titres »')]
-    public function testRG176RG212Legendes(): void
+    #[TestDox('RG-176 — Légende de la frise : « Dividende ou autre somme » et « Division ou autre événement de titres »')]
+    public function testRG176Legende(): void
     {
         $ligne = $this->alpha([[TypeOperation::RemboursementCapital, '50'], [TypeOperation::Fusion, null]]);
 
-        $liLigne = $this->panneau($ligne)->filter('#frise-legende li')->each(static fn (Crawler $li): string => $li->text());
-        $liPortefeuille = $this->client->request('GET', '/')->filter('#frise-portefeuille-legende li')->each(static fn (Crawler $li): string => $li->text());
+        $legende = $this->panneau($ligne)->filter('#frise-legende li')->each(static fn (Crawler $li): string => $li->text());
 
-        foreach ([$liLigne, $liPortefeuille] as $legende) {
-            self::assertSame(['Dividende ou autre somme', 'Division ou autre événement de titres'], \array_slice($legende, -2));
-        }
+        self::assertSame(['Dividende ou autre somme', 'Division ou autre événement de titres'], \array_slice($legende, -2));
     }
 
     /**

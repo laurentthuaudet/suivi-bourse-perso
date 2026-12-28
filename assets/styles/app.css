@@ -533,6 +533,48 @@ label {
     font-weight: 600;
 }
 
+/* Lignes à corriger (RG-245 à RG-251) : aux couleurs d'un avertissement, sans la classe « message » des messages d'action. */
+.a-corriger {
+    margin: 0 0 1.5rem;
+    padding: .9rem 1.1rem;
+    border-radius: 12px;
+    background: var(--avertissement-fond);
+    color: var(--avertissement-texte);
+    /* Un nom d'instrument sans espace passe à la ligne au lieu d'élargir la page (RG-67). */
+    overflow-wrap: anywhere;
+}
+
+.a-corriger p {
+    margin: 0;
+    font-weight: 600;
+}
+
+.a-corriger ul {
+    margin: .5rem 0 0;
+    padding-left: 1.2rem;
+}
+
+.a-corriger a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.a-corriger button {
+    display: none;
+    margin-top: .75rem;
+}
+
+/* RG-250 : sans JavaScript, toutes les lignes restent visibles et le bouton n'apparaît pas. */
+@media (scripting: enabled) {
+    .a-corriger:not(.tout-affiche) li:nth-child(n+6) {
+        display: none;
+    }
+
+    .a-corriger:not(.tout-affiche) button {
+        display: inline-block;
+    }
+}
+
 /* Chiffres clés (RG-61) */
 .chiffres {
     display: grid;
@@ -1320,25 +1362,6 @@ body > turbo-frame#boite {
 
 .message-camembert[hidden] {
     display: none;
-}
-
-/* Frise du portefeuille de la liste des lignes (RG-196 à RG-213), qui reprend la présentation de la frise d'une ligne. */
-#frise-portefeuille {
-    margin: 0 0 1.5rem;
-    /* Un nom d'instrument sans espace (messages, légende, infobulle) passe à la ligne au lieu d'élargir la page (RG-67). */
-    overflow-wrap: anywhere;
-}
-
-#frise-portefeuille h2 {
-    margin: 0 0 .6rem;
-    font-size: .95rem;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    color: var(--discret);
-}
-
-#frise-portefeuille .vide-section {
-    margin-top: .5rem;
 }
 
 /* Frise des opérations d'une ligne (RG-166 à RG-176). */

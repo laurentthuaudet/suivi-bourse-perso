@@ -165,7 +165,6 @@ final class PanneauEffetsTest extends TestEffets
         self::assertContains('Place boursière (traité)', self::textes($page, '#historique .libelle'));
         self::assertContains($regroupement, self::textes($page, '#flux td.libelle'));
         $frise = $page->filter('#frise [data-controller="frise"]')->attr('data-frise-donnees-value') ?? '';
-        $portefeuille = $this->liste()->filter('#frise-portefeuille [data-controller="frise"]')->attr('data-frise-donnees-value') ?? '';
         $infobulles = static function (string $json): array {
             $donnees = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
 
@@ -182,8 +181,6 @@ final class PanneauEffetsTest extends TestEffets
         };
         self::assertContains($regroupement.' : 4,20 €', $infobulles($frise));
         self::assertContains('Place boursière (traité)', $infobulles($frise));
-        self::assertContains($regroupement.' · Alpha : 4,20 €', $infobulles($portefeuille));
-        self::assertContains('Place boursière (traité) · Alpha', $infobulles($portefeuille));
 
         $import = $this->client->request('GET', '/imports/'.$this->import->getId(), server: ['HTTP_TURBO_FRAME' => 'panneau']);
         $libelles = self::textes($import, 'td.type');

@@ -50,7 +50,6 @@ final class PanneauLigneTest extends NavigateurTestCase
         $lvmh = $this->portefeuille();
         $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 400));
         $this->ouvrirLaListe('/?tri=gain.desc&q=fr00');
-        $this->attendreFrisePortefeuille();
         $avant = $this->lignesVisibles();
         $this->script('document.querySelector("tr.ligne[data-isin=\\"'.self::LVMH.'\\"]").scrollIntoView({block: "center"})');
         $position = $this->script('return window.scrollY');
@@ -143,7 +142,6 @@ final class PanneauLigneTest extends NavigateurTestCase
         $this->portefeuille();
         $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 320));
         $this->ouvrirLaListe('/');
-        $this->attendreFrisePortefeuille();
         $this->script('document.querySelector("tr.ligne[data-isin=\\"'.self::LVMH.'\\"]").scrollIntoView({block: "center"})');
         $page = $this->script('return window.scrollY');
         $this->cliquerNom(self::LVMH);
