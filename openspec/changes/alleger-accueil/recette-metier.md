@@ -85,6 +85,8 @@ Vous pouvez encore les refuser. Ceux marqués « ajouté » l'ont été après v
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Lire l'accueil allégé | | |
-| 2. Corriger une ligne depuis le message | | |
-| 3. Garder le message sous les yeux | | |
+| 1. Lire l'accueil allégé | OK | |
+| 2. Corriger une ligne depuis le message | OK | |
+| 3. Garder le message sous les yeux | OK | |
+
+Recette acceptée par le donneur d'ordre le 28/12/2026 : « Tout OK ».
