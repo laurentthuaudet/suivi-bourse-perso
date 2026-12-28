@@ -63,14 +63,14 @@ Partout où RG-242 complète un libellé, une scission dont les actions reçues 
 - **THEN** les opérations importées affichent « Scission ou distribution de BSA (12 actions Delta reçues) »
 
 ### Requirement: RG-260 Actions reçues dans le panneau du titre reçu
-Le panneau d'une ligne qui a reçu des actions d'une autre ligne SHALL afficher, après la section éventuelle « Anciens titres » (RG-230), la section « Actions reçues lors d'une scission » : par date, « <n> actions reçues de <titre d'origine> · <code ISIN> le <date> » (singulier : RG-109), puis « Pour modifier ou annuler, ouvrez la ligne du titre d'origine. »
+Le panneau d'une ligne qui a reçu des actions d'une autre ligne SHALL afficher, après la section éventuelle « Anciens titres » (RG-230), la section « Actions reçues lors d'une scission » : par date, puis par nom et code ISIN du titre d'origine, « <n> actions reçues de <titre d'origine> · <code ISIN> le <date> » (singulier : RG-109), puis « Pour modifier ou annuler, ouvrez la ligne du titre d'origine. »
 
 #### Scenario: Panneau du titre reçu
 - **WHEN** 12 Delta reçues de Gamma, de code ISIN FR0000000003, sont saisies au 12/06/2023 et l'utilisateur ouvre le panneau de Delta
 - **THEN** la section affiche « 12 actions reçues de Gamma · FR0000000003 le 12/06/2023 »
 
 ### Requirement: RG-261 Actions reçues sur la frise
-Sur la frise d'une ligne qui a reçu des actions d'une autre ligne, chaque réception SHALL avoir à sa date un point gris, comme un événement de titres sans montant (RG-167), avec l'infobulle « <n> actions reçues de <titre d'origine> ». Ce point compte pour l'axe (RG-166). Sur la frise du titre d'origine, le point de la scission est inchangé.
+Sur la frise d'une ligne qui a reçu des actions d'une autre ligne, chaque réception SHALL avoir à sa date un point gris, comme un événement de titres sans montant (RG-167), avec l'infobulle « <n> actions reçues de <titre d'origine> », une ligne par réception dans l'ordre de RG-260. Ce point compte pour l'axe (RG-166). Sur la frise du titre d'origine, le point de la scission est inchangé.
 
 #### Scenario: Frise du titre reçu
 - **WHEN** 12 Delta reçues de Gamma le 12/06/2023 sont saisies et Delta a une vente totale le 15/09/2023

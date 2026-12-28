@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Commun;
 
+use App\Entity\ActionsRecues;
 use App\Entity\EffetTitres;
 use App\Entity\Ligne;
 use App\Entity\Operation;
@@ -13,7 +14,7 @@ use App\Portefeuille\Detention\ParcoursQuantites;
 
 /**
  * Les opérations d'une ligne, anciens titres compris, séparées en opérations retenues pour le calcul et opérations exclues (RG-95),
- * avec ses effets et rattachements et le parcours de ses quantités.
+ * avec ses effets et rattachements, ses actions reçues et le parcours de ses quantités.
  *
  * Seul endroit du code de calcul qui lit l'état d'exclusion : tout calcul part de `retenues`.
  */
@@ -38,10 +39,12 @@ final readonly class OperationsLigne
     }
 
     /**
-     * @param list<Operation>   $operations opérations d'une ligne, dans l'ordre du dépôt
-     * @param list<EffetTitres> $effets     effets et rattachements de la ligne ; ceux d'un même jour dans l'ordre d'application
+     * @param list<Operation>     $operations    opérations d'une ligne, dans l'ordre du dépôt
+     * @param list<EffetTitres>   $effets        effets et rattachements de la ligne ; ceux d'un même jour dans l'ordre d'application
+     * @param list<ActionsRecues> $receptions    actions reçues par un titre de la ligne (RG-255)
+     * @param list<ActionsRecues> $distributions actions reçues saisies sur un événement d'un titre de la ligne (RG-223)
      */
-    public static function depuis(array $operations, array $effets = []): self
+    public static function depuis(array $operations, array $effets = [], array $receptions = [], array $distributions = []): self
     {
         $retenues = array_values(array_filter($operations, static fn (Operation $o): bool => !$o->exclueDuCalcul));
 
@@ -49,7 +52,13 @@ final readonly class OperationsLigne
         $identifiants = array_flip(array_map(spl_object_id(...), $retenues));
         $effets = array_values(array_filter($effets, static fn (EffetTitres $e): bool => null === $e->operation || isset($identifiants[spl_object_id($e->operation)])));
 
+        // Actions reçues d'un événement exclu : ignorées comme lui (RG-95). L'événement peut être celui d'une autre ligne.
+        $receptions = array_values(array_filter($receptions, static fn (ActionsRecues $r): bool => !$r->operation->exclueDuCalcul));
+
         $pourvus = [];
+        foreach ($distributions as $distribution) {
+            $pourvus[spl_object_id($distribution->operation)] = true;
+        }
         foreach ($effets as $effet) {
             if (null !== $effet->operation) {
                 $pourvus[spl_object_id($effet->operation)] = true;
@@ -59,7 +68,7 @@ final readonly class OperationsLigne
         $enAttente = array_filter($retenues, static fn (Operation $o): bool => FamilleOperation::EvenementDeTitres === $o->type->famille()
             && !$o->evenementTraite && !isset($pourvus[spl_object_id($o)]));
 
-        $parcours = ParcoursQuantites::parcourir($retenues, $effets);
+        $parcours = ParcoursQuantites::parcourir($retenues, $effets, $receptions);
         $rattachements = self::parAnciennete(array_values(array_filter($parcours->effets, static fn (EffetApplique $e): bool => null !== $e->effet->ligneCible)));
         $anciensTitres = array_map(static fn (EffetApplique $e): Ligne => $e->effet->ligne, $rattachements);
 

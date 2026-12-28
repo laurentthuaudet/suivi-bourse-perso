@@ -24,6 +24,7 @@ use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\RendementTotal;
 use App\Portefeuille\Performance\SerieJournaliere;
 use App\Portefeuille\Titres\ChainesDeTitres;
+use App\Repository\ActionsRecuesRepository;
 use App\Repository\CoursCw8Repository;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EffetTitresRepository;
@@ -34,8 +35,8 @@ use App\Repository\TauxChangeRepository;
 use Symfony\Component\Clock\ClockInterface;
 
 /**
- * Charge les lignes, leurs effets et leurs opérations (trois requêtes, D9) et en déduit leur performance. Une ligne affichée réunit un titre
- * et ses anciens titres (RG-228), selon ChainesDeTitres.
+ * Charge les lignes, leurs effets, leurs actions reçues et leurs opérations (quatre requêtes) et en déduit leur performance. Une ligne
+ * affichée réunit un titre et ses anciens titres (RG-228), selon ChainesDeTitres.
  *
  * Seul point d'entrée des calculs : les opérations y passent par OperationsLigne, qui écarte les opérations exclues (RG-95).
  */
@@ -50,6 +51,7 @@ final readonly class Portefeuille
         private EtatHistoriqueLigneRepository $etatsLigne,
         private TauxChangeRepository $tauxChange,
         private EffetTitresRepository $effets,
+        private ActionsRecuesRepository $actionsRecues,
     ) {
     }
 
@@ -215,11 +217,11 @@ final readonly class Portefeuille
     }
 
     /**
-     * Effets et rattachements de tous les titres, en une requête.
+     * Effets, rattachements et actions reçues de tous les titres, en deux requêtes.
      */
     public function chaines(): ChainesDeTitres
     {
-        return new ChainesDeTitres($this->effets->tous());
+        return new ChainesDeTitres($this->effets->tous(), $this->actionsRecues->toutes());
     }
 
     /**

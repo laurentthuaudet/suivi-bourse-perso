@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
+use App\Entity\ActionsRecues;
 use App\Entity\EffetTitres;
 use App\Entity\Operation;
 use App\Enum\FamilleOperation;
@@ -16,7 +17,8 @@ use BcMath\Number;
  * 1. les divisions avec ratio multiplient le solde de leur titre ; une division sans ratio est ignorée et signalée ;
  * 2. les effets et rattachements s'appliquent, dans l'ordre reçu : le solde du titre devient le nombre obtenu, ajouté au solde du nouveau
  *    titre s'il est rattaché, les deux n'en faisant plus qu'un ;
- * 3. les achats et transferts entrants s'ajoutent au solde courant de leur titre, puis les ventes s'en retranchent.
+ * 3. les achats, les transferts entrants et les actions reçues lors d'une scission (RG-255) s'ajoutent au solde courant de leur titre, puis
+ *    les ventes s'en retranchent.
  *
  * Seuls les titres rattachés ont un solde à part jusqu'à leur rattachement ; tous les autres partagent celui de la ligne. La quantité de la
  * ligne est la somme des soldes ; elle peut être négative ou nulle.
@@ -42,10 +44,11 @@ final readonly class ParcoursQuantites
     }
 
     /**
-     * @param list<Operation>   $operations opérations retenues pour le calcul (RG-95)
-     * @param list<EffetTitres> $effets     effets et rattachements de la ligne ; ceux d'un même jour dans l'ordre d'application
+     * @param list<Operation>     $operations opérations retenues pour le calcul (RG-95)
+     * @param list<EffetTitres>   $effets     effets et rattachements de la ligne ; ceux d'un même jour dans l'ordre d'application
+     * @param list<ActionsRecues> $receptions actions reçues par les titres de la ligne, leurs événements retenus pour le calcul
      */
-    public static function parcourir(array $operations, array $effets = []): self
+    public static function parcourir(array $operations, array $effets = [], array $receptions = []): self
     {
         $operationsParJour = [];
         foreach ($operations as $operation) {
@@ -61,7 +64,12 @@ final readonly class ParcoursQuantites
             }
         }
 
-        $dates = array_keys($operationsParJour + $effetsParJour);
+        $receptionsParJour = [];
+        foreach ($receptions as $reception) {
+            $receptionsParJour[$reception->operation->date->format('Y-m-d')][] = $reception;
+        }
+
+        $dates = array_keys($operationsParJour + $effetsParJour + $receptionsParJour);
         sort($dates);
 
         $soldes = [self::LIGNE => new Number(0)];
@@ -71,6 +79,7 @@ final readonly class ParcoursQuantites
         foreach ($dates as $jour) {
             $operationsDuJour = $operationsParJour[$jour] ?? [];
             $effetsDuJour = $effetsParJour[$jour] ?? [];
+            $receptionsDuJour = $receptionsParJour[$jour] ?? [];
 
             foreach ($operationsDuJour as $operation) {
                 if (TypeOperation::Division !== $operation->type) {
@@ -108,6 +117,10 @@ final readonly class ParcoursQuantites
                     $soldes[$groupe] = ($soldes[$groupe] ?? new Number(0))->add(self::quantite($operation));
                 }
             }
+            foreach ($receptionsDuJour as $reception) {
+                $groupe = $groupes[spl_object_id($reception->ligne)] ?? self::LIGNE;
+                $soldes[$groupe] = ($soldes[$groupe] ?? new Number(0))->add($reception->quantite());
+            }
             $apresAchats = self::somme($soldes);
             foreach ($operationsDuJour as $operation) {
                 if (FamilleOperation::Vente === $operation->type->famille()) {
@@ -116,7 +129,7 @@ final readonly class ParcoursQuantites
                 }
             }
 
-            $date = $operationsDuJour[0]->date ?? $effetsDuJour[0]->date;
+            $date = $operationsDuJour[0]->date ?? $effetsDuJour[0]->date ?? $receptionsDuJour[0]->operation->date;
             $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $apresAchats, self::somme($soldes));
         }
 

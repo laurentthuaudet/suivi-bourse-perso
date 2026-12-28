@@ -146,8 +146,8 @@ final class DivisionNonSuivieTest extends TestEffets
 
         self::assertCount($deux, $this->requetesDeLaListe());
         self::assertCount(4, $this->client->getCrawler()->filter('#lignes-a-corriger li'));
-        // Plafond du relevé fait avant ce changement : 8 requêtes avec une division publiée et une devise étrangère.
-        self::assertLessThanOrEqual(8, $deux);
+        // Plafond : 9 requêtes avec une division publiée et une devise étrangère, dont la lecture des actions reçues lors d'une scission.
+        self::assertLessThanOrEqual(9, $deux);
     }
 
     #[TestDox('RG-249 — Sans division publiée : les cours des lignes ne sont pas lus')]

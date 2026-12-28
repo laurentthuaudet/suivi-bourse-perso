@@ -134,6 +134,7 @@ Affichage :
 - RG-261, RG-169, RG-170 — entre la réception et le premier flux, l'argent net engagé et le placement CW8 valent 0,00 €.
 - RG-262, RG-178 — aucun cours du titre reçu à la date de la scission ou avant : message de RG-178, valeur non tracée.
 - RG-262, RG-239 — actions reçues par un ancien titre de la ligne : sans effet sur les cours demandés.
+- RG-261 — plusieurs réceptions le même jour : un seul point gris, une ligne d'infobulle par réception, par nom du titre d'origine, puis par code ISIN (ordre de RG-260).
 
 ## Choix par défaut
 
@@ -145,11 +146,11 @@ Affichage :
 - RG-265 — un avertissement affiché dans la boîte, plutôt qu'un refus : l'application ne sait pas distinguer un BSA d'une action.
 - RG-257 — la clé de contrôle du code ISIN est vérifiée : une faute de frappe créerait une ligne sans cours.
 - RG-255 — le nombre reçu n'est pas recalculé si les opérations de l'ancien titre changent : c'est celui du courtier.
-- RG-258 — pas de confirmation, même si une ligne sans opération disparaît : la saisie se refait en deux champs.
+- RG-258 — pas de confirmation, même si une ligne sans opération disparaît : la saisie se refait en quelques champs.
 - RG-33 — une ligne qui a encore des actions reçues est conservée plutôt que supprimée avec ses opérations.
 - RG-93 — une scission dont les actions reçues sont saisies ne s'exclut pas : il faut d'abord annuler la saisie.
 - RG-260 — la saisie se modifie depuis le titre d'origine seulement ; à date égale, tri par nom du titre d'origine, puis code ISIN.
-- RG-261 — point gris, comme un événement de titres sans montant.
+- RG-261 — point gris, comme un événement de titres sans montant ; réceptions du même jour dans l'ordre de RG-260.
 - RG-174 — pas de frise pour une ligne sans aucun flux, comme aujourd'hui.
 
 ## Questions ouvertes
@@ -174,3 +175,4 @@ Aucune.
 - 28/12/2026 — RG-254, RG-258, RG-265 : champs du nouveau titre toujours affichés, nom erroné corrigé par une annulation, avertissement sur les BSA encore détenus (analyste, après `design.md`)
 - 28/12/2026 — signalement d'une scission publiée comme une division laissé inchangé, pour ne modifier que le nécessaire (analyste)
 - 28/12/2026 — proposition validée, choix par défaut compris ; une action reçue encore détenue et sans cours affiche « — » pour tout le portefeuille, RG-15 inchangée (donneur d'ordre)
+- 28/12/2026 — RG-260, RG-261 : réceptions du même jour par nom du titre d'origine, puis par code ISIN, dans le panneau comme dans l'infobulle (analyste)

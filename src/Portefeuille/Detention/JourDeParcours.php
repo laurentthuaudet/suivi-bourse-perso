@@ -8,13 +8,13 @@ use App\Entity\Operation;
 use BcMath\Number;
 
 /**
- * Un jour du parcours des quantités (opérations, effets ou rattachements) : ses opérations et la quantité détenue de la ligne après les
- * achats puis après les ventes.
+ * Un jour du parcours des quantités (opérations, effets, rattachements ou actions reçues) : ses opérations et la quantité détenue de la ligne
+ * après les achats, actions reçues comprises, puis après les ventes.
  */
 final readonly class JourDeParcours
 {
     /**
-     * @param list<Operation> $operations opérations du jour, dans l'ordre reçu ; vide pour un rattachement sans événement ni opération
+     * @param list<Operation> $operations opérations du jour, dans l'ordre reçu ; vide un jour sans opération (rattachement sans événement, actions reçues)
      */
     public function __construct(
         public \DateTimeImmutable $date,
