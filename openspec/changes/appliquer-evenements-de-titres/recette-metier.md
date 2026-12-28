@@ -93,6 +93,8 @@ Vous pouvez encore les refuser. Celui marqué « précisé » l'a été après v
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Réunir un ancien titre et le nouveau | | |
-| 2. Corriger une ligne que vous aviez écartée | | |
-| 3. Marquer un événement comme traité, puis revenir en arrière | | |
+| 1. Réunir un ancien titre et le nouveau | OK | |
+| 2. Corriger une ligne que vous aviez écartée | OK | |
+| 3. Marquer un événement comme traité, puis revenir en arrière | OK | |
+
+Recette acceptée par le donneur d'ordre le 28/12/2026 : « Tout OK ».
