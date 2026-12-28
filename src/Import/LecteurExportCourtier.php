@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Import;
 
 use App\Decimal\Decimal;
+use App\Enum\FamilleOperation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use BcMath\Number;
@@ -57,7 +58,18 @@ final class LecteurExportCourtier
 
     private const array EVENEMENTS = [
         'Dividende en espèces' => TypeOperation::Dividende,
+        'Réinvestissement de dividendes' => TypeOperation::ReinvestissementDividendes,
+        'Dividende optionnel' => TypeOperation::DividendeOptionnel,
+        'Dividende en espèces - Contre-passation' => TypeOperation::ContrePassationDividende,
+        'Remboursement de prime d\'émission' => TypeOperation::RemboursementPrime,
+        'Remboursement de capital' => TypeOperation::RemboursementCapital,
         'Division d\'actions' => TypeOperation::Division,
+        'Fusion' => TypeOperation::Fusion,
+        'Regroupement d\'actions' => TypeOperation::Regroupement,
+        'Scission ou distribution de BSA' => TypeOperation::Scission,
+        'Scission ou distribution de BSA - Contre-passation' => TypeOperation::ContrePassationScission,
+        'Change' => TypeOperation::Change,
+        'Place boursière' => TypeOperation::PlaceBoursiere,
     ];
 
     /**
@@ -221,7 +233,13 @@ final class LecteurExportCourtier
         $instrument = $this->instrument($numero, $cellules);
         $symbole = $this->symbole($numero, $cellules);
         $date = $this->date($numero, $cellules, self::normaliser(self::DATE_PAIEMENT));
-        $montant = TypeOperation::Dividende === $type ? $this->montant($numero, $cellules) : null;
+        $montant = match ($type->famille()) {
+            FamilleOperation::SommePercue => $this->montant($numero, $cellules),
+            FamilleOperation::EvenementDeTitres => $this->montantFacultatif($numero, $cellules),
+            // RG-06 : le montant d'une division n'est pas lu.
+            FamilleOperation::Division => null,
+            FamilleOperation::Acquisition, FamilleOperation::Vente => throw new \LogicException('Ce type ne vient pas d\'un export « Opérations sur titres ».'),
+        };
 
         return new OperationLue(
             ligneFichier: $numero,
@@ -298,6 +316,19 @@ final class LecteurExportCourtier
     }
 
     /**
+     * Montant d'un événement de titres (RG-217) : `null` s'il est vide, « - » ou arrondi à 0,00 € ; illisible, il refuse le fichier (RG-21).
+     */
+    private function montantFacultatif(int $numero, CellulesLigne $cellules): ?Number
+    {
+        if (\in_array(mb_trim($cellules->texte(self::normaliser(self::MONTANT))), ['', '-'], true)) {
+            return null;
+        }
+        $montant = $this->montant($numero, $cellules);
+
+        return 0 === $montant->compare(0) ? null : $montant;
+    }
+
+    /**
      * Cours au format « <nombre> <DEVISE> » (ex. « 200.00 USD »).
      *
      * @return array{?Number, ?string}
@@ -322,7 +353,7 @@ final class LecteurExportCourtier
 
     public static function normaliser(string $texte): string
     {
-        $texte = str_replace('’', '\'', trim($texte));
+        $texte = str_replace('’', '\'', mb_trim($texte));
 
         $normalise = \Normalizer::normalize($texte, \Normalizer::FORM_C);
 

@@ -36,7 +36,7 @@ Un événement de titres (RG-216) dont le montant n'est pas nul SHALL être auss
 - **THEN** l'événement est importé sans montant et la ligne n'a pas de nouveau flux
 
 ### Requirement: RG-218 Nom annoté par le courtier
-Une opération dont le nom d'instrument commence par « * » (« **See Alpha », « *Delisted Alpha ») SHALL ne pas remplacer le nom ni le symbole d'une ligne dont le nom ne commence pas par « * ». À l'inverse, une opération au nom sans « * » remplace un nom qui commence par « * », quelle que soit sa date. Cette règle prime sur RG-05, RG-36, RG-39 et RG-40.
+Une opération dont le nom d'instrument commence par « * » (« **See Alpha », « *Delisted Alpha ») SHALL ne modifier ni le nom ni le symbole, même absent, d'une ligne dont le nom ne commence pas par « * ». À l'inverse, une opération au nom sans « * » remplace un nom qui commence par « * » et, si elle en a un, le symbole, quelle que soit sa date. Entre deux noms commençant par « * », RG-05, RG-36, RG-39 et RG-40 s'appliquent ; sinon, cette règle prime sur elles.
 
 #### Scenario: Titre radié après la vente
 - **WHEN** la ligne « Alpha » a une vente de 2024 et l'utilisateur importe une « Fusion » de 2025 nommée « *Delisted Alpha »

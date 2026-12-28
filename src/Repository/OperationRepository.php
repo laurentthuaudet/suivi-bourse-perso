@@ -235,9 +235,12 @@ class OperationRepository extends ServiceEntityRepository
         $lignes = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT o.date AS date, l.isin AS isin, o.type AS type, o.montant_eur AS montant, COUNT(*) AS nombre
             FROM operation o JOIN ligne l ON l.id = o.ligne_id
-            WHERE o.type IN (:dividende, :division) AND l.isin IN (SELECT json_array_elements_text(CAST(:isins AS json)))
+            WHERE o.type IN (SELECT json_array_elements_text(CAST(:types AS json))) AND l.isin IN (SELECT json_array_elements_text(CAST(:isins AS json)))
             GROUP BY o.date, l.isin, o.type, o.montant_eur',
-            ['dividende' => TypeOperation::Dividende->value, 'division' => TypeOperation::Division->value, 'isins' => json_encode($isins, \JSON_THROW_ON_ERROR)],
+            [
+                'types' => json_encode(array_map(static fn (TypeOperation $type): string => $type->value, TypeOperation::surTitres()), \JSON_THROW_ON_ERROR),
+                'isins' => json_encode($isins, \JSON_THROW_ON_ERROR),
+            ],
         );
 
         $resultat = [];

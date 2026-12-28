@@ -6,7 +6,7 @@ namespace App\Portefeuille\Performance;
 
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
-use App\Enum\TypeOperation;
+use App\Enum\FamilleOperation;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\PeriodesDetention;
@@ -33,12 +33,12 @@ final class CalculPerformance
         $flux = [];
         foreach ($operations->retenues as $operation) {
             $montant = $operation->montantEur();
-            if (!$operation->type->estUnFlux() || null === $montant) {
+            if (null === $montant) {
                 continue;
             }
             $flux[] = new Flux($operation->date, $montant);
-            match ($operation->type) {
-                TypeOperation::Achat, TypeOperation::TransfertEntrant => $totalInvesti = $totalInvesti->add(Decimal::abs($montant)),
+            match ($operation->type->famille()) {
+                FamilleOperation::Acquisition => $totalInvesti = $totalInvesti->add(Decimal::abs($montant)),
                 default => $totalPercu = $totalPercu->add($montant),
             };
         }
@@ -68,6 +68,7 @@ final class CalculPerformance
             gain: self::gain($detenue, $quantite->divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
             flux: $flux,
             nombreExclues: $operations->nombreExclues,
+            nombreEvenementsDeTitres: $operations->nombreEvenementsDeTitres,
             fluxOperations: $fluxOperations,
             periodes: PeriodesDetention::calculer($operations->retenues),
         );

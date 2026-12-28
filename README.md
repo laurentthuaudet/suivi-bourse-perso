@@ -6,7 +6,7 @@ Un seul utilisateur, une interface en français, et pas de compte à créer : l'
 
 ## Ce qu'elle fait
 
-- **Import des exports du courtier** : « Opérations » (achats, ventes, transferts entrants) et « Opérations sur titres » (dividendes, divisions d'actions), un ou plusieurs fichiers à la fois. Un fichier invalide est refusé en entier, avec la ligne et le motif ; les opérations déjà importées sont ignorées.
+- **Import des exports du courtier** : « Opérations » (achats, ventes, transferts entrants) et « Opérations sur titres » (dividendes, remboursements et autres sommes perçues, divisions d'actions, fusions, regroupements et autres événements de titres, dont l'effet sur les quantités n'est pas pris en compte), un ou plusieurs fichiers à la fois. Un fichier invalide est refusé en entier, avec la ligne et le motif ; les opérations déjà importées sont ignorées.
 - **Liste des lignes** : quantité détenue, valeur actuelle, total investi, total perçu, gain et performance annualisée de chaque action, détenue ou soldée. On peut la trier par colonne et y chercher une ligne par nom ou code ISIN, directement dans le navigateur.
 - **Chiffres clés du portefeuille** : valeur actuelle, total investi, total perçu, gain total et performance globale.
 - **Historique d'une ligne** : tous ses flux, son cours à jour et la saisie du ratio d'une division d'actions.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Performance;
 
 use App\Entity\Operation;
+use App\Enum\FamilleOperation;
 use App\Enum\TypeOperation;
 use BcMath\Number;
 
@@ -23,7 +24,7 @@ final readonly class FluxRetenu
     }
 
     /**
-     * Flux des opérations (sans les divisions) par date, puis achats et transferts entrants, ventes, dividendes ; à rang égal, ordre d'entrée ;
+     * Flux des opérations qui ont un montant, par date, puis achats et transferts entrants, ventes, autres sommes ; à rang égal, ordre d'entrée ;
      * « Valeur actuelle » à la fin pour une ligne détenue.
      *
      * @param list<Operation> $operations opérations retenues pour le calcul (RG-95)
@@ -34,7 +35,7 @@ final readonly class FluxRetenu
     {
         $flux = [];
         foreach ($operations as $rang => $operation) {
-            if (!$operation->type->estUnFlux() || null === $operation->montantEur()) {
+            if (null === $operation->montantEur()) {
                 continue;
             }
             $flux[] = [$operation->date->format('Y-m-d'), self::rang($operation->type), $rang, new self($operation->date, $operation->type->libelle(), $operation->montantEur())];
@@ -51,10 +52,10 @@ final readonly class FluxRetenu
 
     private static function rang(TypeOperation $type): int
     {
-        return match ($type) {
-            TypeOperation::Achat, TypeOperation::TransfertEntrant => 0,
-            TypeOperation::Vente => 1,
-            default => 2,
+        return match ($type->famille()) {
+            FamilleOperation::Acquisition => 0,
+            FamilleOperation::Vente => 1,
+            FamilleOperation::SommePercue, FamilleOperation::Division, FamilleOperation::EvenementDeTitres => 2,
         };
     }
 }

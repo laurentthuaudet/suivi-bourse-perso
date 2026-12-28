@@ -64,7 +64,7 @@ final readonly class TronconDeFrise
         $paires = [];
         foreach ($retenues as $operation) {
             $montant = $operation->montantEur();
-            if (!$operation->type->estUnFlux() || null === $montant) {
+            if (null === $montant) {
                 continue;
             }
             $paires[] = [$operation, new Flux($operation->date, $montant)];

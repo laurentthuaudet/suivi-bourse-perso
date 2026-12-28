@@ -237,7 +237,7 @@ final class ValeurLigneFriseTest extends TestFonctionnel
 
         $legende = $this->afficher($ligne)->filter('#frise-legende li')->each(static fn (Crawler $li): string => $li->text());
 
-        self::assertSame(['Période de détention', 'Argent net engagé', 'Valeur de la ligne', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende'], $legende);
+        self::assertSame(['Période de détention', 'Argent net engagé', 'Valeur de la ligne', 'CW8 à flux identiques', 'Achat ou transfert entrant', 'Vente', 'Dividende ou autre somme'], $legende);
     }
 
     #[TestDox('RG-16 / RG-11 — La valeur actuelle, la performance et la comparaison au CW8 du panneau sont les mêmes avec et sans historique conservé')]

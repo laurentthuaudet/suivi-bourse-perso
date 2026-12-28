@@ -19,6 +19,11 @@
         <p id="resume" class="statut-ligne"><span class="statut">{{ performance.statut }}</span> · Quantité détenue : <span class="quantite">{{ performance.quantite|nombre }}{% if performance.divisionARenseigner %} (division à renseigner){% endif %}</span></p>
     </header>
 
+    {# RG-220 : la quantité peut être inexacte. #}
+    {% if performance.nombreEvenementsDeTitres > 0 %}
+        <p id="avertissement-titres" class="message message-avertissement">Événement(s) de titres non pris en compte : {{ performance.nombreEvenementsDeTitres }}. La quantité détenue, la valeur actuelle et la performance peuvent être inexactes.</p>
+    {% endif %}
+
     <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
         <div class="chiffre" id="ligne-performance">
             <dt>Performance annualisée</dt>
@@ -48,7 +53,7 @@
             <dt>Capital max engagé</dt>
             <dd class="valeur">{{ panneau.capitalMax is null ? '—' : panneau.capitalMax|montant }}</dd>
         </div>
-        {# RG-83 : total perçu de la ligne (ventes et dividendes), sans signe ni couleur. #}
+        {# RG-83 : total perçu de la ligne (ventes, sommes perçues et parts en argent, RG-23), sans « + » ni couleur. #}
         <div class="chiffre" id="ligne-percu">
             <dt>Total perçu</dt>
             <dd class="valeur">{{ performance.totalPercu|montant }}</dd>

@@ -7,6 +7,7 @@ namespace App\Tests\Functional;
 use App\Cours\DivisionPubliee;
 use App\Cours\EtatHistorique;
 use App\Entity\Ligne;
+use App\Enum\TypeOperation;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
 use App\Tests\Double\HistoriqueCw8EnMemoire;
@@ -68,7 +69,7 @@ final class FrisePortefeuilleTest extends TestFonctionnel
         self::assertNotNull($donnees['ligne']);
         self::assertNotNull($donnees['cw8']);
         self::assertSame('Valeur du portefeuille', $crawler->filter('#frise-portefeuille [data-controller="frise"]')->attr('data-frise-libelle-valeur-value'));
-        self::assertSame(['Période de détention', 'Argent net engagé', 'Valeur du portefeuille', 'CW8 à flux identiques', 'Valeur actuelle', 'Achat ou transfert entrant', 'Vente', 'Dividende'], self::legende($crawler));
+        self::assertSame(['Période de détention', 'Argent net engagé', 'Valeur du portefeuille', 'CW8 à flux identiques', 'Valeur actuelle', 'Achat ou transfert entrant', 'Vente', 'Dividende ou autre somme'], self::legende($crawler));
     }
 
     #[TestDox('RG-196 — Aucune ligne : pas de section, seul le message de RG-08')]
@@ -229,7 +230,7 @@ final class FrisePortefeuilleTest extends TestFonctionnel
         self::assertCount(1, $cadre->filter('#frise'));
     }
 
-    #[TestDox('RG-196 — Le nombre de requêtes de la liste ne dépend pas du nombre de lignes ayant des cours')]
+    #[TestDox('RG-196 / RG-219 — Le nombre de requêtes de la liste ne dépend pas du nombre de lignes ayant des cours et un événement de titres signalé')]
     public function testNombreDeRequetesConstant(): void
     {
         $this->ligneAvecCours('Alpha', 'FR0000000001');
@@ -241,6 +242,7 @@ final class FrisePortefeuilleTest extends TestFonctionnel
         $this->requeteDeLaListe();
 
         self::assertSame($unSeul, $this->nombreDeRequetes());
+        self::assertCount(3, $this->client->getCrawler()->filter('#lignes .evenements-titres'));
     }
 
     private function requeteDeLaListe(): void
@@ -281,7 +283,11 @@ final class FrisePortefeuilleTest extends TestFonctionnel
     private function ligneAvecCours(string $nom, string $isin): void
     {
         $ligne = F::ligne($nom, $isin, '100', '2026-12-08');
-        $this->enregistrer($ligne, [F::achat($ligne, '2025-01-02', '1', '-100', self::nouvelImport())]);
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [
+            F::achat($ligne, '2025-01-02', '1', '-100', $import),
+            F::operation($ligne, TypeOperation::Fusion, '2025-03-03', null, null, $import),
+        ]);
         $this->conserver($ligne, ['2025-01-02' => '100', '2026-12-08' => '100']);
         $this->conserverCoursCw8(['2025-01-02' => '100', '2026-12-08' => '110']);
     }

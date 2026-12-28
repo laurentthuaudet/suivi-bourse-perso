@@ -6,6 +6,7 @@ namespace App\Portefeuille\Panneau\Frise;
 
 use App\Decimal\Decimal;
 use App\Entity\Operation;
+use App\Enum\FamilleOperation;
 use App\Enum\TypeOperation;
 use App\Format\FormatNombres;
 use App\Portefeuille\Commun\Jours;
@@ -53,8 +54,8 @@ final readonly class FriseLigne
     public const string LEGENDE_VALEUR = 'Valeur actuelle';
     public const string LEGENDE_ACHAT = 'Achat ou transfert entrant';
     public const string LEGENDE_VENTE = 'Vente';
-    public const string LEGENDE_DIVIDENDE = 'Dividende';
-    public const string LEGENDE_DIVISION = 'Division d\'actions';
+    public const string LEGENDE_DIVIDENDE = 'Dividende ou autre somme';
+    public const string LEGENDE_DIVISION = 'Division ou autre événement de titres';
 
     /** Étendue minimale de l'axe, en jours (RG-166). */
     private const int AXE_MINIMUM = 30;
@@ -210,12 +211,7 @@ final readonly class FriseLigne
         foreach ($retenues as $operation) {
             $cle = $operation->date->format('Y-m-d');
             $parJour[$cle] ??= ['j' => Jours::numero($operation->date), 'd' => $operation->date->format('d/m/Y'), 't' => [], 'l' => []];
-            $type = match ($operation->type) {
-                TypeOperation::Achat, TypeOperation::TransfertEntrant => 'achat',
-                TypeOperation::Vente => 'vente',
-                TypeOperation::Dividende => 'dividende',
-                TypeOperation::Division => 'division',
-            };
+            $type = self::typeDePoint($operation);
             if (!\in_array($type, $parJour[$cle]['t'], true)) {
                 $parJour[$cle]['t'][] = $type;
             }
@@ -227,19 +223,49 @@ final readonly class FriseLigne
     }
 
     /**
-     * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « Dividende : <montant> » ou le libellé de la division ; avec `$instrument`,
-     * l'instrument est nommé (RG-199) : « Achat de 2 actions Sanofi : <montant> », « Dividende de Sanofi : <montant> ».
+     * RG-167, RG-198 : type du point d'une opération, commun aux deux frises : `dividende` (petit point vert) pour une somme perçue ou un événement de
+     * titres avec montant, `division` (point gris) pour une division ou un événement de titres sans montant.
+     *
+     * @return 'achat'|'vente'|'dividende'|'division'
+     */
+    public static function typeDePoint(Operation $operation): string
+    {
+        return match ($operation->type->famille()) {
+            FamilleOperation::Acquisition => 'achat',
+            FamilleOperation::Vente => 'vente',
+            FamilleOperation::SommePercue => 'dividende',
+            FamilleOperation::Division => 'division',
+            FamilleOperation::EvenementDeTitres => null === $operation->montantEur() ? 'division' : 'dividende',
+        };
+    }
+
+    /**
+     * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « <libellé> : <montant> » pour un événement, le libellé seul pour un événement sans
+     * montant ou celui de la division ; avec `$instrument`, l'instrument est nommé (RG-199, RG-222) : « Achat de 2 actions Sanofi : <montant> »,
+     * « Dividende de Sanofi : <montant> », « Fusion · Sanofi ».
      */
     public static function texte(Operation $operation, FormatNombres $format, ?string $instrument = null): string
     {
-        $montant = $format->montant($operation->montantEur());
-        $nomme = null === $instrument ? '' : ' '.$instrument;
+        $famille = $operation->type->famille();
+        if (FamilleOperation::Division === $famille) {
+            return ElementHistorique::libelleDivision($operation->ratioDivision(), $instrument);
+        }
 
-        return match ($operation->type) {
-            TypeOperation::Division => ElementHistorique::libelleDivision($operation->ratioDivision(), $instrument),
-            TypeOperation::Dividende => \sprintf('%s%s : %s', $operation->type->libelle(), null === $instrument ? '' : ' de '.$instrument, $montant),
-            default => \sprintf('%s de %s%s : %s', $operation->type->libelle(), $format->actions(Decimal::abs($operation->quantite() ?? new Number(0))), $nomme, $montant),
+        $libelle = $operation->type->libelle();
+        $montant = $operation->montantEur();
+        if (FamilleOperation::Acquisition === $famille || FamilleOperation::Vente === $famille) {
+            $nomme = null === $instrument ? '' : ' '.$instrument;
+
+            return \sprintf('%s de %s%s : %s', $libelle, $format->actions(Decimal::abs($operation->quantite() ?? new Number(0))), $nomme, $format->montant($montant));
+        }
+
+        $nomme = match (true) {
+            null === $instrument => '',
+            TypeOperation::Dividende === $operation->type => ' de '.$instrument,
+            default => ' · '.$instrument,
         };
+
+        return null === $montant ? $libelle.$nomme : \sprintf('%s%s : %s', $libelle, $nomme, $format->montant($montant));
     }
 
     /**

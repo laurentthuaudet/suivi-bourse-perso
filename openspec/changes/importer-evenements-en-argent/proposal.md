@@ -71,9 +71,11 @@ Lignes :
 - RG-101 — montant négatif d'un événement : achète des parts de CW8, comme tout flux négatif.
 - RG-169 — montant négatif d'un événement : augmente l'argent net engagé.
 - RG-33 — import supprimé : une ligne créée par un seul événement disparaît avec lui.
-- RG-218 — ligne créée avec un nom annoté : elle garde ce nom jusqu'à une opération au nom sans « * », même plus ancienne ou ignorée (RG-04).
+- RG-218 — ligne créée avec un nom annoté : elle garde ce nom jusqu'à une opération au nom sans « * », même plus ancienne ou ignorée (RG-04) ; cette opération remplace aussi le symbole si elle en a un, sinon le symbole est conservé.
+- RG-218 — ligne « Alpha » sans symbole, opération « *Delisted Alpha » avec un symbole : la ligne reste sans symbole, son cours est cherché par son code ISIN.
 - RG-218 — deux noms annotés : le plus récent l'emporte (RG-05).
-- RG-218 — après la suppression d'un import, un import ne contenant que des noms annotés laisse le nom en place ; le remplacement (RG-36) reste attendu.
+- RG-218 — remplacement attendu après une suppression (RG-36), ligne au nom sans « * », import ne contenant que des noms annotés : nom et symbole restent en place, le remplacement reste attendu.
+- RG-218 — même situation, ligne au nom déjà annoté : le nom annoté le plus récent de l'import remplace l'ancien (RG-36), son symbole suit RG-39, et le remplacement n'est plus attendu ; un nom sans « * » le remplacera toujours, quelle que soit sa date.
 
 Signalement et affichage :
 
@@ -93,7 +95,7 @@ Signalement et affichage :
 - RG-90 — à la même date, les événements viennent après les achats, transferts et ventes, comme les dividendes, dans l'ordre du fichier.
 - RG-167 — un montant négatif a le même petit point vert qu'un dividende.
 - RG-215 — chaque ligne du fichier reste une opération distincte : un remboursement et sa taxe ne sont pas fusionnés.
-- RG-218 — un nom commençant par « * » n'est retenu que faute de mieux.
+- RG-218 — un nom commençant par « * » n'est retenu que faute de mieux, et son symbole avec lui : il ne complète pas une ligne au nom sans « * », car il peut désigner un titre remplacé ou une place fictive.
 - RG-219 — toute la famille est signalée, place boursière comprise ; exclure l'événement retire la mention sans changer les chiffres s'il n'a pas de montant.
 - RG-219, RG-220 — signalement dans la liste et le panneau seulement, ni sur les chiffres clés du portefeuille, ni sur la page « Portefeuille actuel ».
 
@@ -118,3 +120,4 @@ Aucune.
 - 28/12/2026 — RG-217 : le montant éventuel d'une fusion, d'un regroupement, d'un change ou d'une place boursière est ajouté au « Total perçu », comme pour une scission (donneur d'ordre)
 - 28/12/2026 — proposition validée, choix par défaut compris (donneur d'ordre)
 - 28/12/2026 — RG-21 : le refus pour montant illisible ne vise ni la « Division d'actions » ni le « Transfert entrant » ; RG-220 : la « Fusion » du scénario est sans montant ; précisions de texte, sans changement de règle (analyste)
+- 28/12/2026 — RG-218 : le symbole d'une opération annotée ne complète pas une ligne au nom sans « * » ; une opération au nom sans « * » remplace aussi le symbole si elle en a un ; entre deux noms annotés, les règles habituelles s'appliquent, remplacement après suppression compris (analyste)

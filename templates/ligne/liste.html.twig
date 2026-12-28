@@ -126,7 +126,7 @@
                                 {%- for tri, position in entree.positions %} data-tri-{{ tri }}="{{ position }}"{% endfor %}>
                                 <td class="instrument">
                                     <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-id="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
-                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}</span>
+                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}{% if ligne.nombreEvenementsDeTitres > 0 %} · <span class="evenements-titres">{{ ligne.nombreEvenementsDeTitres }} {{ ligne.nombreEvenementsDeTitres == 1 ? 'événement de titres non pris en compte' : 'événements de titres non pris en compte' }}</span>{% endif %}</span>
                                 </td>
                                 <td class="statut">
                                     {# RG-109 : pastille de statut ; la quantité d'une ligne soldée n'est pas affichée. #}
