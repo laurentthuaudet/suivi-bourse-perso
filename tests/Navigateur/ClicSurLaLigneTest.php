@@ -371,6 +371,8 @@ final class ClicSurLaLigneTest extends NavigateurTestCase
             fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null && document.querySelector("#lignes tbody.cliquable") !== null'),
             'La liste n\'est pas prête : Turbo, le contrôleur du panneau ou celui de la liste n\'est pas connecté.',
         );
+        // La frise, au-dessus du tableau, déplace les lignes en se dessinant : les points de clic ne sont relevés qu'ensuite.
+        $this->attendreFrisePortefeuille();
     }
 
     /**
