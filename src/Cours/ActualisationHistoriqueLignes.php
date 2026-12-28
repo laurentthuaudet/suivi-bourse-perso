@@ -97,20 +97,18 @@ final readonly class ActualisationHistoriqueLignes
         }
 
         // Taux des devises déjà connues ; celles qui n'apparaissent qu'avec les réponses sont demandées dans terminer().
-        $besoins = [];
+        $connues = [];
         foreach ($plans as [$performance, $etat, , $plusAncienne]) {
-            $devise = $etat->devise ?? $performance->ligne->coursDevise();
-            if (null !== $devise && 'EUR' !== $devise) {
-                $besoins[$devise] = isset($besoins[$devise]) ? min($besoins[$devise], $plusAncienne) : $plusAncienne;
-            }
+            $connues[] = [$etat->devise ?? $performance->ligne->coursDevise(), $plusAncienne];
         }
+        $besoins = self::besoinsParDevise($connues);
         $bornesTaux = $this->taux->bornes();
         $demandesTaux = [];
         foreach ($besoins as $devise => $plusAncienne) {
             $demandesTaux[$devise] = $this->demanderTaux($devise, $plusAncienne, $bornesTaux[$devise] ?? null);
         }
 
-        return new EnCoursLignes($enCours, $demandesTaux);
+        return new EnCoursLignes($enCours, $demandesTaux, $besoins);
     }
 
     public function terminer(EnCoursLignes $enCours): void
@@ -142,20 +140,36 @@ final readonly class ActualisationHistoriqueLignes
             $decisions[$id] = $this->decisionComplet($ligne, $attendu?->reponse(), $jourMeme);
         }
 
-        // 2. Taux des devises apparues dans les réponses et pas encore demandées.
-        $demandesTaux = $enCours->taux;
-        $bornesTaux = $this->taux->bornes();
+        // 2. Taux des devises apparues dans les réponses : demandés si la devise ne l'est pas encore, complétés si une ligne plus ancienne la révèle.
+        $revelees = [];
         foreach ($enCours->lignes as $ligne) {
-            $decision = $decisions[$ligne->id] ?? null;
-            $devise = null === $decision ? null : $decision->etat->devise;
-            if (null !== $devise && 'EUR' !== $devise && !isset($demandesTaux[$devise])) {
-                $demandesTaux[$devise] = $this->demanderTaux($devise, $ligne->plusAncienneOperation, $bornesTaux[$devise] ?? null);
+            $revelees[] = [($decisions[$ligne->id] ?? null)?->etat->devise, $ligne->plusAncienneOperation];
+        }
+        $demandesTaux = $enCours->taux;
+        $complements = [];
+        $bornesTaux = $this->taux->bornes();
+        foreach (self::besoinsParDevise($revelees) as $devise => $plusAncienne) {
+            $dejaCouverte = $enCours->besoins[$devise] ?? null;
+            if (null === $dejaCouverte) {
+                $demandesTaux[$devise] = $this->demanderTaux($devise, $plusAncienne, $bornesTaux[$devise] ?? null);
+            } elseif ($plusAncienne < $dejaCouverte) {
+                $complements[$devise] = $this->demanderComplementTaux($devise, $plusAncienne, $dejaCouverte, $bornesTaux[$devise] ?? null);
             }
         }
-        $taux = [];
+        $taux = $echecs = [];
         foreach ($demandesTaux as $devise => $demandes) {
             foreach ($demandes as $attendus) {
-                $taux[$devise] = ($taux[$devise] ?? []) + ($attendus->taux() ?? []);
+                $recus = $attendus->taux();
+                if (null === $recus) {
+                    $echecs[$devise] = true;
+                }
+                $taux[$devise] = ($taux[$devise] ?? []) + ($recus ?? []);
+            }
+        }
+        // Un complément précède les demandes de lancer() : conservé après l'échec de l'une d'elles, il laisserait un trou jamais redemandé.
+        foreach (array_filter($complements) as $devise => $attendus) {
+            if (!isset($echecs[$devise])) {
+                $taux[$devise] += $attendus->taux() ?? [];
             }
         }
 
@@ -299,17 +313,67 @@ final readonly class ActualisationHistoriqueLignes
      */
     private function demanderTaux(string $devise, \DateTimeImmutable $plusAncienneOperation, ?array $bornes): array
     {
-        $besoin = $plusAncienneOperation->modify('-'.self::MARGE_TAUX);
+        $besoin = self::debutDesTaux($plusAncienneOperation);
         if (null === $bornes) {
             return [$this->fournisseurTaux->demander($devise, $besoin)];
         }
 
         $demandes = [$this->fournisseurTaux->demander($devise, $bornes[1])];
-        if (Jours::entre($besoin, $bornes[0]) > self::ECART_TAUX) {
+        if (self::commencentTropTard($bornes[0], $besoin)) {
             $demandes[] = $this->fournisseurTaux->demander($devise, $besoin, $bornes[0]);
         }
 
         return $demandes;
+    }
+
+    /**
+     * Complément d'une devise demandée pour des opérations moins anciennes (RG-184) : du nouveau besoin à ce que couvrent déjà la demande et
+     * les taux conservés, ou `null` s'il n'y manque rien.
+     *
+     * @param array{\DateTimeImmutable, \DateTimeImmutable}|null $bornes premier et dernier jour conservés
+     */
+    private function demanderComplementTaux(string $devise, \DateTimeImmutable $plusAncienneOperation, \DateTimeImmutable $dejaCouverte, ?array $bornes): ?TauxAttendus
+    {
+        $besoin = self::debutDesTaux($plusAncienneOperation);
+        $couvert = self::debutDesTaux($dejaCouverte);
+        // Sans remontée demandée par lancer(), la couverture commence au premier taux conservé.
+        if (null !== $bornes && !self::commencentTropTard($bornes[0], $couvert)) {
+            if (!self::commencentTropTard($bornes[0], $besoin)) {
+                return null;
+            }
+            $couvert = $bornes[0];
+        }
+
+        return $this->fournisseurTaux->demander($devise, $besoin, $couvert);
+    }
+
+    /**
+     * Plus ancienne opération de chaque devise étrangère connue.
+     *
+     * @param list<array{string|null, \DateTimeImmutable}> $lignes devise et plus ancienne opération de chaque ligne
+     *
+     * @return array<string, \DateTimeImmutable>
+     */
+    private static function besoinsParDevise(array $lignes): array
+    {
+        $besoins = [];
+        foreach ($lignes as [$devise, $plusAncienne]) {
+            if (null !== $devise && 'EUR' !== $devise) {
+                $besoins[$devise] = isset($besoins[$devise]) ? min($besoins[$devise], $plusAncienne) : $plusAncienne;
+            }
+        }
+
+        return $besoins;
+    }
+
+    private static function debutDesTaux(\DateTimeImmutable $plusAncienneOperation): \DateTimeImmutable
+    {
+        return $plusAncienneOperation->modify('-'.self::MARGE_TAUX);
+    }
+
+    private static function commencentTropTard(\DateTimeImmutable $premierTaux, \DateTimeImmutable $besoin): bool
+    {
+        return Jours::entre($besoin, $premierTaux) > self::ECART_TAUX;
     }
 
     /**

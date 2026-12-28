@@ -21,6 +21,9 @@ final class HistoriqueTauxEnMemoire implements FournisseurHistoriqueTaux
     /** @var list<string> */
     private static array $enEchec = [];
 
+    /** @var list<array{string, string}> */
+    private static array $enEchecDepuis = [];
+
     /** @var list<array{string, string, string|null}> */
     private static array $demandes = [];
 
@@ -28,6 +31,7 @@ final class HistoriqueTauxEnMemoire implements FournisseurHistoriqueTaux
     {
         self::$publies = [];
         self::$enEchec = [];
+        self::$enEchecDepuis = [];
         self::$demandes = [];
     }
 
@@ -39,6 +43,14 @@ final class HistoriqueTauxEnMemoire implements FournisseurHistoriqueTaux
     public static function rendreEnEchec(string $devise): void
     {
         self::$enEchec[] = $devise;
+    }
+
+    /**
+     * Met en échec la seule demande qui commence ce jour-là.
+     */
+    public static function rendreEnEchecDepuis(string $devise, string $du): void
+    {
+        self::$enEchecDepuis[] = [$devise, $du];
     }
 
     /**
@@ -54,7 +66,7 @@ final class HistoriqueTauxEnMemoire implements FournisseurHistoriqueTaux
     public function demander(string $devise, \DateTimeImmutable $du, ?\DateTimeImmutable $au = null): TauxAttendus
     {
         self::$demandes[] = [$devise, $du->format('Y-m-d'), $au?->format('Y-m-d')];
-        if (\in_array($devise, self::$enEchec, true)) {
+        if (\in_array($devise, self::$enEchec, true) || \in_array([$devise, $du->format('Y-m-d')], self::$enEchecDepuis, true)) {
             return new TauxAttendus(static fn (): ?array => null);
         }
 

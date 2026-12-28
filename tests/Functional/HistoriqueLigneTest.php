@@ -423,6 +423,73 @@ final class HistoriqueLigneTest extends TestFonctionnel
         self::assertSame(['2024-01-02' => '1.095'], $this->taux('USD'));
     }
 
+    #[TestDox('RG-184 — Plusieurs lignes d\'une devise apparue avec les réponses, la plus récente lue en premier : taux demandés en une fois depuis la plus ancienne opération de toutes, moins 14 jours')]
+    public function testRG184DeviseApparueSurPlusieursLignes(): void
+    {
+        $this->soldeeEnDollars('Alpha', self::LVMH, '2024-07-24');
+        $this->soldeeEnDollars('Beta', self::SANOFI, '2024-03-11');
+        HistoriqueTauxEnMemoire::publier('USD', '2024-03-11', '1.0900');
+
+        $this->actualiserLesCours();
+
+        self::assertSame([['USD', '2024-02-26', null]], HistoriqueTauxEnMemoire::demandes());
+        self::assertSame(['2024-03-11' => '1.09'], $this->taux('USD'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, list<array{string, string, string|null}>}>
+     */
+    public static function complementsDeTaux(): iterable
+    {
+        yield 'aucun taux conservé' => [[], [['USD', '2023-12-19', null], ['USD', '2023-02-15', '2023-12-19']]];
+        yield 'taux conservés couvrant la ligne connue' => [
+            ['2023-12-20' => '1.1'],
+            [['USD', '2023-12-20', null], ['USD', '2023-02-15', '2023-12-20']],
+        ];
+        yield 'remontée déjà demandée pour la ligne connue' => [
+            ['2026-01-02' => '1.1'],
+            [['USD', '2026-01-02', null], ['USD', '2023-12-19', '2026-01-02'], ['USD', '2023-02-15', '2023-12-19']],
+        ];
+        yield 'taux conservés couvrant déjà la ligne ancienne' => [['2023-02-16' => '1.1'], [['USD', '2023-02-16', null]]];
+    }
+
+    /**
+     * @param array<string, string>                    $conserves
+     * @param list<array{string, string, string|null}> $demandes
+     */
+    #[DataProvider('complementsDeTaux')]
+    #[TestDox('RG-184 — Devise déjà demandée, une ligne plus ancienne la révèle dans sa réponse : seul le complément manquant est demandé dans la même actualisation')]
+    public function testRG184ComplementPourUneLignePlusAncienne(array $conserves, array $demandes): void
+    {
+        $this->conserver($this->nvidia(), ['2024-01-02' => '48'], devise: 'USD');
+        HistoriqueLigneEnMemoire::definir(self::NVIDIA, ['2026-12-08' => '180'], 'USD');
+        $this->soldeeEnDollars('Ancienne', self::SANOFI, '2023-03-01');
+        static::getContainer()->get(TauxChangeRepository::class)->remplacer('USD', array_map(F::nombre(...), $conserves));
+        HistoriqueTauxEnMemoire::publier('USD', '2023-03-01', '1.0700');
+
+        $this->actualiserLesCours();
+
+        self::assertSame($demandes, HistoriqueTauxEnMemoire::demandes());
+        if (!isset($conserves['2023-02-16'])) {
+            self::assertSame('1.07', $this->taux('USD')['2023-03-01'] ?? null);
+        }
+    }
+
+    #[TestDox('RG-184 — Remontée des taux en échec : le complément plus ancien n\'est pas conservé, pour ne pas laisser de trou ; tout est redemandé à l\'actualisation suivante')]
+    public function testRG184ComplementSansRemontee(): void
+    {
+        $this->conserver($this->nvidia(), ['2024-01-02' => '48'], devise: 'USD');
+        HistoriqueLigneEnMemoire::definir(self::NVIDIA, ['2026-12-08' => '180'], 'USD');
+        $this->soldeeEnDollars('Ancienne', self::SANOFI, '2023-03-01');
+        static::getContainer()->get(TauxChangeRepository::class)->remplacer('USD', ['2026-01-02' => F::nombre('1.1')]);
+        HistoriqueTauxEnMemoire::publier('USD', '2023-03-01', '1.0700');
+        HistoriqueTauxEnMemoire::rendreEnEchecDepuis('USD', '2023-12-19');
+
+        $this->actualiserLesCours();
+
+        self::assertSame(['2026-01-02' => '1.1'], $this->taux('USD'));
+    }
+
     #[TestDox('RG-184 — Devise sans série de taux : rien n\'est conservé, redemandée à chaque actualisation ; taux en échec : silencieux')]
     public function testRG184DeviseSansSerie(): void
     {
@@ -792,6 +859,17 @@ final class HistoriqueLigneTest extends TestFonctionnel
         $this->enregistrer($ligne, [F::transfert($ligne, '2021-01-05', '30', '-2400', $import), F::vente($ligne, '2024-03-01', '30', '2696.50', $import)]);
 
         return $ligne;
+    }
+
+    /**
+     * Ligne soldée cotée en dollars, sans devise connue avant la réponse de son historique.
+     */
+    private function soldeeEnDollars(string $instrument, string $isin, string $dateAchat): void
+    {
+        $ligne = F::ligne($instrument, $isin);
+        $import = self::nouvelImport();
+        $this->enregistrer($ligne, [F::achat($ligne, $dateAchat, '5', '-250', $import), F::vente($ligne, '2024-09-02', '5', '400', $import)]);
+        HistoriqueLigneEnMemoire::definir($isin, [$dateAchat => '48', '2024-09-02' => '80'], 'USD');
     }
 
     /**
