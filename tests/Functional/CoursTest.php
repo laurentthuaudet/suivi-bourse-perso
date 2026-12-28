@@ -192,6 +192,16 @@ final class CoursTest extends TestFonctionnel
         self::assertSame('150.000000', $this->ligne(self::NVIDIA)->coursEur()?->value);
     }
 
+    #[TestDox('RG-16 — L\'actualisation n\'est pas coupée par la limite d\'exécution de PHP')]
+    public function testRG16SansLimiteDExecution(): void
+    {
+        set_time_limit(30);
+
+        $this->actualiserLesCours();
+
+        self::assertSame('0', \ini_get('max_execution_time'));
+    }
+
     private function detenue(string $instrument, string $isin, ?string $coursEur = null, ?string $coursDate = null): Ligne
     {
         $ligne = F::ligne($instrument, $isin, $coursEur, $coursDate);

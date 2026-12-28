@@ -50,7 +50,7 @@ final class BceHistoriqueTauxTest extends TestCase
         yield 'avant la première publication' => ['2024-12-20', null];
     }
 
-    #[TestDox('RG-184 — Requête : EXR/D.<devise>.EUR.SP00.A en csvdata, startPeriod = début, endPeriod = jour de fin moins un jour ou aujourd\'hui, délai de 10 s')]
+    #[TestDox('RG-184 — Requête : EXR/D.<devise>.EUR.SP00.A en csvdata, startPeriod = début, endPeriod = jour de fin moins un jour ou aujourd\'hui, délai de 30 s')]
     #[DataProvider('periodes')]
     public function testRG184Requete(string $du, ?string $au, string $fin): void
     {
@@ -70,7 +70,7 @@ final class BceHistoriqueTauxTest extends TestCase
         self::assertSame($du, $parametres['startPeriod']);
         self::assertSame($fin, $parametres['endPeriod']);
         self::assertSame('csvdata', $parametres['format']);
-        self::assertEqualsWithDelta(10.0, $options['max_duration'], 0.1);
+        self::assertEqualsWithDelta(30.0, $options['max_duration'], 0.1);
         self::assertCount(4, $taux ?? []);
     }
 
