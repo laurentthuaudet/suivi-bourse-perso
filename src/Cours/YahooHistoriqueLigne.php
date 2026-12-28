@@ -21,16 +21,20 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * qu'ensuite, sur la réponse. Le cours corrigé des dividendes (`adjclose`) n'est jamais lu.
  */
 #[AsAlias(FournisseurHistoriqueLigne::class)]
-final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
+final class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
 {
+    /** Borne des premières demandes, comptée de leur lancement, puis, commune à toutes les lignes, borne de leurs suites, comptée de la première lecture. */
     private const float DUREE_MAX = 10.0;
 
     /** Chiffres significatifs d'une clôture lue : élimine le bruit des flottants simple précision de la source, sans rien arrondir avant la reconstitution (D1). */
     private const int CHIFFRES_CLOTURE = 7;
 
+    /** @var list<\Generator<int, null, float, ReponseHistorique>> chaînes de demandes lancées et pas encore lues */
+    private array $aLire = [];
+
     public function __construct(
-        private HttpClientInterface $yahooClient,
-        private ClockInterface $horloge,
+        private readonly HttpClientInterface $yahooClient,
+        private readonly ClockInterface $horloge,
     ) {
     }
 
@@ -45,27 +49,64 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
 
     public function demander(Ligne $ligne, PeriodeHistorique $periode): HistoriqueLigneAttendu
     {
-        $fin = HorlogeEnSecondes::maintenant($this->horloge) + self::DUREE_MAX;
-        $ticker = TickerYahoo::depuisSymbole($ligne->symbole);
-        $premiere = null === $ticker ? $this->rechercher($ligne->isin, $fin) : $this->chart($ticker, $periode, $fin);
+        $chaine = $this->chaine($ligne, $periode);
+        // Envoie la première demande.
+        $chaine->current();
+        $this->aLire[] = $chaine;
 
-        return new HistoriqueLigneAttendu(function () use ($ligne, $periode, $fin, $ticker, $premiere): ReponseHistorique {
-            if (null === $ticker) {
-                return $this->depuisRecherche($premiere, $periode, $fin);
+        return new HistoriqueLigneAttendu(function () use ($chaine): ReponseHistorique {
+            if ($chaine->valid()) {
+                $this->poursuivre();
             }
 
-            $reponse = self::lireChart($premiere);
-
-            // Symbole sans cours chez Yahoo : le code ISIN en secours, comme pour le dernier cours. Des cours hors de la période demandée
-            // ne comptent pas : le secours retrouverait la même action et ferait deux demandes de plus pour rien.
-            return IssueHistorique::SansResultat === $reponse->issue
-                ? $this->depuisRecherche($this->rechercher($ligne->isin, $fin), $periode, $fin)
-                : self::dansLaPeriode($reponse, $periode);
+            return $chaine->getReturn();
         });
     }
 
-    private function depuisRecherche(?ResponseInterface $recherche, PeriodeHistorique $periode, float $fin): ReponseHistorique
+    /**
+     * À la première lecture, les suites de toutes les lignes partent ensemble, une vague après l'autre. Leur borne ne commence qu'ici :
+     * l'attente d'une autre source depuis le lancement (la BCE met jusqu'à 14 s) ne la consomme pas. Les réponses déjà demandées,
+     * elles, sont reçues pendant cette attente.
+     */
+    private function poursuivre(): void
     {
+        $fin = HorlogeEnSecondes::maintenant($this->horloge) + self::DUREE_MAX;
+        $chaines = $this->aLire;
+        $this->aLire = [];
+
+        while ([] !== $chaines) {
+            foreach ($chaines as $rang => $chaine) {
+                $chaine->send($fin);
+                if (!$chaine->valid()) {
+                    unset($chaines[$rang]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Demandes successives d'une ligne : après chaque envoi, la chaîne attend d'être reprise pour lire la réponse, et reçoit alors la borne
+     * de la demande suivante.
+     *
+     * @return \Generator<int, null, float, ReponseHistorique>
+     */
+    private function chaine(Ligne $ligne, PeriodeHistorique $periode): \Generator
+    {
+        $fin = HorlogeEnSecondes::maintenant($this->horloge) + self::DUREE_MAX;
+        $ticker = TickerYahoo::depuisSymbole($ligne->symbole);
+        if (null !== $ticker) {
+            $premiere = $this->chart($ticker, $periode, $fin);
+            $fin = yield;
+            $reponse = self::lireChart($premiere);
+            // Symbole sans cours chez Yahoo : le code ISIN en secours, comme pour le dernier cours. Des cours hors de la période demandée
+            // ne comptent pas : le secours retrouverait la même action et ferait deux demandes de plus pour rien.
+            if (IssueHistorique::SansResultat !== $reponse->issue) {
+                return self::dansLaPeriode($reponse, $periode);
+            }
+        }
+
+        $recherche = $this->rechercher($ligne->isin, $fin);
+        $fin = yield;
         if (null === $recherche) {
             return ReponseHistorique::echec();
         }
@@ -74,10 +115,15 @@ final readonly class YahooHistoriqueLigne implements FournisseurHistoriqueLigne
         } catch (ExceptionInterface) {
             return ReponseHistorique::echec();
         }
-
         $ticker = TickerYahoo::depuisRecherche($donnees);
+        if (null === $ticker) {
+            return ReponseHistorique::sansResultat();
+        }
 
-        return null === $ticker ? ReponseHistorique::sansResultat() : self::dansLaPeriode(self::lireChart($this->chart($ticker, $periode, $fin)), $periode);
+        $seconde = $this->chart($ticker, $periode, $fin);
+        yield;
+
+        return self::dansLaPeriode(self::lireChart($seconde), $periode);
     }
 
     private function rechercher(string $isin, float $fin): ?ResponseInterface

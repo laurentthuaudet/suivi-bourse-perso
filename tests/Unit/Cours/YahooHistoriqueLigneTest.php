@@ -9,6 +9,7 @@ use App\Cours\PeriodeHistorique;
 use App\Cours\ReponseHistorique;
 use App\Cours\YahooHistoriqueLigne;
 use App\Decimal\Decimal;
+use App\Entity\Ligne;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -169,6 +170,111 @@ final class YahooHistoriqueLigneTest extends TestCase
         self::assertStringContainsString('/v8/finance/chart/NVDA?', $urls[1]);
     }
 
+    // RG-180 — Le délai des demandes Yahoo ne compte que l'attente de Yahoo
+
+    #[TestDox('RG-180 — Place inconnue, BCE de 14 s entre le lancement et la lecture : la demande de cours part quand même, avec 10 s')]
+    public function testRG180AttenteAvantLectureSecoursPlaceInconnue(): void
+    {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $journal = [];
+        $attendu = self::source(self::yahoo($journal), $horloge)->demander(self::ligneDe('US0000000001', 'NVDA:xxxx'), self::periode());
+
+        $horloge->sleep(14);
+
+        self::assertSame(IssueHistorique::Obtenu, $attendu->reponse()->issue);
+        self::assertSame(['search US0000000001', 'chart NVDA'], array_column($journal, 0));
+        self::assertEqualsWithDelta(10.0, $journal[1][1], 0.001);
+    }
+
+    #[TestDox('RG-180 / RG-186 — Symbole sans cours (404), BCE de 14 s avant la lecture : recherche par code ISIN puis demande de cours partent quand même')]
+    public function testRG180AttenteAvantLectureSymboleSansResultat(): void
+    {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $journal = [];
+        $attendu = self::source(self::yahoo($journal), $horloge)->demander(self::ligneDe('US0000000001', 'MORT:xnys'), self::periode());
+
+        $horloge->sleep(14);
+
+        self::assertSame(IssueHistorique::Obtenu, $attendu->reponse()->issue);
+        self::assertSame(['chart MORT', 'search US0000000001', 'chart NVDA'], array_column($journal, 0));
+    }
+
+    #[TestDox('RG-180 — Plusieurs lignes en secours : à la première lecture, les suites de toutes les lignes partent ensemble, par vagues, avec le même délai')]
+    public function testRG180SuitesEnvoyeesEnsemble(): void
+    {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $journal = [];
+        $source = self::source(self::yahoo($journal), $horloge);
+        $attendus = [
+            $source->demander(self::ligneDe('US0000000001', 'UN:xxxx'), self::periode()),
+            $source->demander(self::ligneDe('US0000000002', 'MORT:xnys'), self::periode()),
+            $source->demander(self::ligneDe('US0000000003', 'TROIS:xxxx'), self::periode()),
+        ];
+
+        $horloge->sleep(14);
+        $premiere = $attendus[0]->reponse();
+
+        self::assertSame([
+            'search US0000000001', 'chart MORT', 'search US0000000003',
+            'chart NVDA', 'search US0000000002', 'chart NVDA',
+            'chart NVDA',
+        ], array_column($journal, 0));
+        self::assertSame(IssueHistorique::Obtenu, $premiere->issue);
+        self::assertSame(IssueHistorique::Obtenu, $attendus[1]->reponse()->issue);
+        self::assertSame(IssueHistorique::Obtenu, $attendus[2]->reponse()->issue);
+        self::assertCount(7, $journal);
+    }
+
+    #[TestDox('RG-183 — Source muette sur les suites : le délai de 10 s est commun aux lignes, les demandes restantes sont abandonnées')]
+    public function testRG183SourceMuetteDelaiCommunAuxLignes(): void
+    {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $demandes = [];
+        $client = new MockHttpClient(static function (string $methode, string $url, array $options) use (&$demandes, $horloge): MockResponse {
+            $demandes[] = $url;
+            if (str_contains($url, '/v1/finance/search')) {
+                return new JsonMockResponse(['quotes' => [['quoteType' => 'EQUITY', 'symbol' => 'NVDA']]]);
+            }
+            // La demande de cours reste sans réponse jusqu'à son échéance, comptée de son envoi : parties ensemble, elles expirent ensemble.
+            self::assertIsFloat($options['max_duration']);
+            $echeance = $horloge->now()->modify(\sprintf('+%d microseconds', (int) round($options['max_duration'] * 1_000_000)));
+
+            return new MockResponse((static function () use ($horloge, $echeance): \Generator {
+                $reste = (float) $echeance->format('U.u') - (float) $horloge->now()->format('U.u');
+                $horloge->sleep(max(0.0, $reste));
+                yield '';
+            })());
+        }, 'https://yahoo.test');
+        $source = self::source($client, $horloge);
+        $attendus = [];
+        foreach (range(1, 30) as $rang) {
+            $attendus[] = $source->demander(self::ligneDe('US000000'.$rang, 'A:xxxx'), self::periode());
+        }
+
+        $debut = $horloge->now();
+        foreach ($attendus as $attendu) {
+            self::assertSame(IssueHistorique::Echec, $attendu->reponse()->issue);
+        }
+
+        // Une seule attente de Yahoo pour les trente lignes, pas une par ligne.
+        self::assertEqualsWithDelta(10.0, (float) $horloge->now()->format('U.u') - (float) $debut->format('U.u'), 0.01);
+        self::assertCount(60, $demandes);
+    }
+
+    #[TestDox('RG-185 — Demande lancée après la lecture des premières (rechargement sur rupture) : elle a son propre délai')]
+    public function testRG185DemandeApresLectureDelaiPropre(): void
+    {
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $journal = [];
+        $source = self::source(self::yahoo($journal), $horloge);
+        $source->demander(self::ligneDe('US0000000001', 'UN:xxxx'), self::periode())->reponse();
+
+        $horloge->sleep(20);
+        $reponse = $source->demander(self::ligneDe('US0000000002', 'MORT:xnys'), self::periode())->reponse();
+
+        self::assertSame(IssueHistorique::Obtenu, $reponse->issue);
+    }
+
     // RG-186 — Sans résultat
 
     #[TestDox('RG-186 — Sans résultat : 404 de « chart », recherche par code ISIN sans action, réponse lisible sans aucun cours, période sans cours')]
@@ -237,9 +343,8 @@ final class YahooHistoriqueLigneTest extends TestCase
             self::assertIsFloat($options['max_duration']);
             self::assertIsFloat($options['timeout']);
             $restes[] = [$options['max_duration'], $options['timeout']];
-            $horloge->sleep(0.1);
 
-            return new MockResponse('', ['http_code' => 404]);
+            return self::lente($horloge, 0.1);
         }, 'https://yahoo.test');
 
         self::lire($client, '2024-06-03', null, 'NVDA:xnas', $horloge);
@@ -261,9 +366,8 @@ final class YahooHistoriqueLigneTest extends TestCase
         $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
         $client = new MockHttpClient(static function () use (&$demandes, $horloge): MockResponse {
             ++$demandes;
-            $horloge->sleep(10.5);
 
-            return new MockResponse('', ['http_code' => 404]);
+            return self::lente($horloge, 10.5);
         }, 'https://yahoo.test');
 
         $reponse = self::lire($client, '2024-06-03', null, 'NVDA:xnas', $horloge);
@@ -324,6 +428,55 @@ final class YahooHistoriqueLigneTest extends TestCase
         $reponse = self::lire(new MockHttpClient(self::construite([['2025-03-07 14:30:00', 10.0], ['2025-03-10 14:30:00', 15.0]], 'USD', [['2025-03-10 14:30:00', 3.0, 2.0]], 'America/New_York', '1740787200'), 'https://yahoo.test'), '2025-03-01');
 
         self::assertSame('2025-03-10', $reponse->divisions[0]->jour);
+    }
+
+    /**
+     * « 404 » dont la lecture prend le temps donné.
+     */
+    private static function lente(MockClock $horloge, float $secondes): MockResponse
+    {
+        return new MockResponse((static function () use ($horloge, $secondes): \Generator {
+            $horloge->sleep($secondes);
+            yield 'Not Found';
+        })(), ['http_code' => 404]);
+    }
+
+    /**
+     * Yahoo répond : « MORT » introuvable, toute recherche trouve « NVDA ».
+     *
+     * @param list<array{string, mixed}> $journal demandes reçues et leur délai
+     */
+    private static function yahoo(array &$journal): MockHttpClient
+    {
+        return new MockHttpClient(static function (string $methode, string $url, array $options) use (&$journal): MockResponse {
+            $chemin = (string) parse_url($url, \PHP_URL_PATH);
+            if (str_contains($chemin, '/v1/finance/search')) {
+                parse_str((string) parse_url($url, \PHP_URL_QUERY), $parametres);
+                self::assertIsString($parametres['q']);
+                $journal[] = ['search '.$parametres['q'], $options['max_duration']];
+
+                return new JsonMockResponse(['quotes' => [['quoteType' => 'EQUITY', 'symbol' => 'NVDA']]]);
+            }
+            $ticker = basename($chemin);
+            $journal[] = ['chart '.$ticker, $options['max_duration']];
+
+            return 'MORT' === $ticker ? new MockResponse('Not Found', ['http_code' => 404]) : self::fixture('nvda-sans-evenements.json');
+        }, 'https://yahoo.test');
+    }
+
+    private static function source(MockHttpClient $client, MockClock $horloge): YahooHistoriqueLigne
+    {
+        return new YahooHistoriqueLigne($client, $horloge);
+    }
+
+    private static function ligneDe(string $isin, string $symbole): Ligne
+    {
+        return F::ligne('NVIDIA Corp.', $isin, null, null, $symbole);
+    }
+
+    private static function periode(): PeriodeHistorique
+    {
+        return new PeriodeHistorique(new \DateTimeImmutable('2024-06-03'), null);
     }
 
     private static function fixture(string $nom): MockResponse
