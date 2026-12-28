@@ -282,6 +282,154 @@ final class LecteurExportCourtierTest extends TestCase
     }
 
     /**
+     * @param list<string> $entetes
+     * @param list<mixed>  $ligne
+     */
+    #[TestDox('RG-06 — Chaque export accepté avec chacune des deux colonnes de montant, mêmes montants')]
+    #[DataProvider('exportsAvecChaqueColonne')]
+    public function testRG06ChaqueExportAvecChaqueColonne(array $entetes, array $ligne, string $montantAttendu): void
+    {
+        $export = new LecteurExportCourtier()->lire(Classeur::creer($entetes, [$ligne]));
+
+        self::assertSame($montantAttendu, $export->operations[0]->montantEur?->value);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<mixed>, string}>
+     */
+    public static function exportsAvecChaqueColonne(): iterable
+    {
+        yield 'RG-06 — Opérations, « Quantité (EUR) »' => [Classeur::ENTETES_OPERATIONS, self::achat('1'), '-151.00'];
+        yield 'RG-06 — Opérations, « Montant comptabilisé (EUR) »' => [Classeur::ENTETES_OPERATIONS_PEA, self::achat('1'), '-151.00'];
+        yield 'RG-06 — Opérations sur titres, « Quantité (EUR) »' => [Classeur::ENTETES_TITRES, self::dividende(), '10.00'];
+        yield 'RG-06 — Opérations sur titres, « Montant comptabilisé (EUR) »' => [Classeur::ENTETES_TITRES_PEA, self::dividende(), '10.00'];
+    }
+
+    #[TestDox('RG-06 — Export « Opérations » du PEA, en-têtes réels complets : montant lu dans « Montant comptabilisé (EUR) »')]
+    public function testRG06EnTetesReelsOperationsPea(): void
+    {
+        $export = new LecteurExportCourtier()->lire(Classeur::creer(
+            ['ID client', 'Date d\'opération', 'Date de valeur', 'Instrument ', 'Code ISIN de l\'instrument', 'Devise de l\'instrument', 'Description de la place boursière', 'Symbole', 'Produit', 'Achat/Vente', 'Ouv./Clôture', 'Quantité', 'Cours', 'Valeur négociée', 'Compte ID', 'Ordre ID ', 'ID d\'opération', 'Taux de change', 'Montant comptabilisé (EUR)', 'B/P réalisés (EUR)', 'Coût total (EUR)', 'De dérivés', 'Type d\'actif sous-jacent'],
+            [['0', new \DateTimeImmutable('2021-01-05'), new \DateTimeImmutable('2021-01-07'), 'Air Liquide SA', self::ISIN, 'EUR', 'Euronext Paris', 'AI:xpar', 'Actions', 'Acheter', 'Ouverture', 1, '150.00 EUR', -150.0, '0', '555', '1001', 1, -151.0, 0, 151.0, 'Non', '']],
+        ));
+
+        self::assertSame(TypeImport::Operations, $export->type);
+        self::assertSame('-151.00', $export->operations[0]->montantEur?->value);
+        self::assertSame('Air Liquide SA', $export->operations[0]->instrument);
+        self::assertSame('1001', $export->operations[0]->idCourtier);
+    }
+
+    #[TestDox('RG-06 — Export « Opérations sur titres » du PEA, en-têtes réels complets : montant lu dans « Montant comptabilisé (EUR) »')]
+    public function testRG06EnTetesReelsOperationsSurTitresPea(): void
+    {
+        $export = new LecteurExportCourtier()->lire(Classeur::creer(
+            ['ID client', 'Instrument', 'Code ISIN de l\'instrument', 'Devise de l\'instrument', 'Description de la place boursière', 'Symbole', 'Date de paiement', 'Événement', 'Devise', 'Taux de change', 'Montant dividende (EUR)', 'Total taxes (EUR)', 'Montant comptabilisé (EUR)'],
+            [['0', 'Air Liquide SA', self::ISIN, 'EUR', 'Euronext Paris', 'AI:xpar', new \DateTimeImmutable('2022-05-10'), 'Dividende en espèces', 'EUR', 1, 120.0, -19.2, 100.8]],
+        ));
+
+        self::assertSame(TypeImport::OperationsSurTitres, $export->type);
+        self::assertSame('100.80', $export->operations[0]->montantEur?->value);
+    }
+
+    /**
+     * @param list<string> $entetes
+     * @param list<mixed>  $ligne
+     */
+    #[TestDox('RG-214 — Export avec les deux colonnes de montant : refusé, même si l\'une est vide ou si les montants sont égaux')]
+    #[DataProvider('exportsAvecLesDeuxColonnes')]
+    public function testRG214DeuxColonnesDeMontant(array $entetes, array $ligne): void
+    {
+        $this->expectExceptionObject(ImportRefuse::deuxColonnesDeMontant());
+
+        new LecteurExportCourtier()->lire(Classeur::creer($entetes, [$ligne]));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<mixed>}>
+     */
+    public static function exportsAvecLesDeuxColonnes(): iterable
+    {
+        $exports = [
+            'Opérations' => [Classeur::ENTETES_OPERATIONS, self::achat('1', montant: -151.0), -151.0],
+            'Opérations sur titres' => [Classeur::ENTETES_TITRES, self::dividende(), 10],
+        ];
+        foreach ($exports as $nom => [$entetes, $ligne, $montant]) {
+            $entetes = [...$entetes, 'Montant comptabilisé (EUR)'];
+            $sansMontant = \array_slice($ligne, 0, -1);
+            yield \sprintf('RG-214 — %s, montants égaux', $nom) => [$entetes, [...$ligne, $montant]];
+            yield \sprintf('RG-214 — %s, montants différents', $nom) => [$entetes, [...$ligne, 1]];
+            yield \sprintf('RG-214 — %s, « Montant comptabilisé (EUR) » vide', $nom) => [$entetes, [...$ligne, '']];
+            yield \sprintf('RG-214 — %s, « Quantité (EUR) » vide', $nom) => [$entetes, [...$sansMontant, '', $montant]];
+        }
+    }
+
+    /**
+     * @param list<string> $entetes
+     */
+    #[TestDox('RG-214 / RG-02 — Deux colonnes de montant mais une autre colonne requise manquante : « Fichier non reconnu »')]
+    #[DataProvider('exportsSansColonneRequise')]
+    public function testRG214ColonneRequiseManquante(array $entetes): void
+    {
+        $this->expectExceptionObject(ImportRefuse::fichierNonReconnu());
+
+        new LecteurExportCourtier()->lire(Classeur::creer([...$entetes, 'Montant comptabilisé (EUR)'], []));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>}>
+     */
+    public static function exportsSansColonneRequise(): iterable
+    {
+        yield 'RG-214 — Opérations sans « Symbole »' => [array_values(array_diff(Classeur::ENTETES_OPERATIONS, ['Symbole']))];
+        yield 'RG-214 — Opérations sur titres sans « Événement »' => [array_values(array_diff(Classeur::ENTETES_TITRES, ['Événement']))];
+    }
+
+    /**
+     * @param list<string> $entetes
+     */
+    #[TestDox('RG-02 — Aucune des deux colonnes de montant : « Fichier non reconnu »')]
+    #[DataProvider('exportsSansMontant')]
+    public function testRG02AucuneColonneDeMontant(array $entetes): void
+    {
+        $this->expectExceptionObject(ImportRefuse::fichierNonReconnu());
+
+        new LecteurExportCourtier()->lire(Classeur::creer($entetes, []));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>}>
+     */
+    public static function exportsSansMontant(): iterable
+    {
+        yield 'RG-02 — Opérations' => [\array_slice(Classeur::ENTETES_OPERATIONS, 0, -1)];
+        yield 'RG-02 — Opérations sur titres' => [\array_slice(Classeur::ENTETES_TITRES, 0, -1)];
+    }
+
+    /**
+     * @param list<string> $entetes
+     * @param list<mixed>  $ligne
+     */
+    #[TestDox('RG-21 — Montant absent ou illisible dans « Montant comptabilisé (EUR) » : « montant en euros manquant »')]
+    #[DataProvider('montantsComptabilisesInvalides')]
+    public function testRG21MontantComptabiliseInvalide(array $entetes, array $ligne): void
+    {
+        $this->expectExceptionMessage('Import refusé : ligne 2 du fichier, montant en euros manquant. Aucune opération n\'a été importée.');
+
+        new LecteurExportCourtier()->lire(Classeur::creer($entetes, [$ligne]));
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<mixed>}>
+     */
+    public static function montantsComptabilisesInvalides(): iterable
+    {
+        foreach (['vide' => '', '« - »' => '-', '« abc »' => 'abc'] as $cas => $montant) {
+            yield \sprintf('RG-21 — achat au montant %s', $cas) => [Classeur::ENTETES_OPERATIONS_PEA, self::achat('1', montant: $montant)];
+            yield \sprintf('RG-21 — dividende au montant %s', $cas) => [Classeur::ENTETES_TITRES_PEA, Classeur::titre('10/05/2022', 'Air Liquide SA', 'AI:xpar', self::ISIN, 'Dividende en espèces', $montant)];
+        }
+    }
+
+    /**
      * @return list<mixed>
      */
     private static function achat(string $id, string $type = 'Acheter', string $isin = self::ISIN, string $date = '05/01/2021', int|float|string $quantite = 1, string $cours = '150.00 EUR', int|float|string $montant = -151.0, string $instrument = 'Air Liquide SA', string $symbole = 'AI:xpar'): array

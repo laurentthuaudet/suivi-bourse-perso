@@ -394,6 +394,21 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
         self::assertStringNotContainsString('<b>', (string) $this->client->getResponse()->getContent());
     }
 
+    #[TestDox('RG-214, RG-52, RG-53 — Un des fichiers a les deux colonnes de montant : message précédé de son nom, aucun fichier importé')]
+    public function testRG214ParmiPlusieursFichiers(): void
+    {
+        $crawler = $this->importerPlusieurs([
+            self::fichier(self::fichierUnique(1), 'valide.xlsx'),
+            self::fichier(Classeur::creer([...Classeur::ENTETES_TITRES, 'Montant comptabilisé (EUR)'], []), 'deux-colonnes.xlsx'),
+        ]);
+
+        self::assertSame([
+            '« deux-colonnes.xlsx » — '.ImportRefuse::DEUX_COLONNES_DE_MONTANT,
+            'Aucun des 2 fichiers choisis n\'a été importé.',
+        ], self::messages($crawler));
+        self::assertSame(0, $this->nombreOperations());
+    }
+
     // RG-55 — Trop de fichiers
 
     #[TestDox('RG-55 — 15 fichiers : acceptés')]
