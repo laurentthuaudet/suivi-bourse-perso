@@ -18,7 +18,11 @@ final class TickerYahoo
         'xmad' => '.MC', 'xetr' => '.DE', 'xfra' => '.F', 'xlon' => '.L', 'xswx' => '.SW',
         'xvtx' => '.SW', 'xsto' => '.ST', 'xcse' => '.CO', 'xhel' => '.HE', 'xosl' => '.OL',
         'xwbo' => '.VI', 'xdub' => '.IR', 'xnas' => '', 'xnys' => '', 'arcx' => '', 'bats' => '',
+        'xtks' => '.T', 'xses' => '.SI', 'xhkg' => '.HK', 'xtse' => '.TO', 'xtsx' => '.V', 'xasx' => '.AX', 'xome' => '.ST',
     ];
+
+    /** Places dont la classe d'actions, séparée par « _ » dans l'export, l'est par « - » chez Yahoo (« INVE_A » → « INVE-A »). */
+    private const array CLASSES_AVEC_TIRET = ['xome', 'xtse'];
 
     private function __construct()
     {
@@ -32,9 +36,23 @@ final class TickerYahoo
         if (null === $symbole || 1 !== preg_match('/^([^:\s]+):([a-z0-9]+)$/i', trim($symbole), $parties)) {
             return null;
         }
-        $suffixe = self::SUFFIXES[strtolower($parties[2])] ?? null;
+        $place = strtolower($parties[2]);
+        $suffixe = self::SUFFIXES[$place] ?? null;
 
-        return null === $suffixe ? null : strtoupper($parties[1]).$suffixe;
+        return null === $suffixe ? null : self::code(strtoupper($parties[1]), $place).$suffixe;
+    }
+
+    /**
+     * Code de l'action tel que Yahoo l'écrit, quand il diffère de celui de l'export.
+     */
+    private static function code(string $code, string $place): string
+    {
+        // Hong Kong : quatre chiffres au moins, sans autre zéro de tête (« 00992 » → « 0992 »).
+        if ('xhkg' === $place && ctype_digit($code)) {
+            return str_pad(ltrim($code, '0'), 4, '0', \STR_PAD_LEFT);
+        }
+
+        return \in_array($place, self::CLASSES_AVEC_TIRET, true) ? str_replace('_', '-', $code) : $code;
     }
 
     /**
