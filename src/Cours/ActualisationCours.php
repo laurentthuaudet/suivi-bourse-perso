@@ -41,10 +41,11 @@ final readonly class ActualisationCours
             array_filter($performances, static fn (PerformanceLigne $p): bool => $p->estDetenue()),
         ));
         $cours = $this->fournisseurCours->coursDes($detenues);
+        $taux = $this->tauxDesCours($cours);
         $obtenus = 0;
         $indisponibles = [];
         foreach ($detenues as $ligne) {
-            if ($this->actualiserLigne($ligne, $cours[$ligne->isin] ?? null)) {
+            if ($this->actualiserLigne($ligne, $cours[$ligne->isin] ?? null, $taux[$ligne->isin] ?? null)) {
                 ++$obtenus;
             } else {
                 $indisponibles[] = self::messageIndisponible($ligne);
@@ -58,13 +59,27 @@ final readonly class ActualisationCours
         return new ResultatActualisation($obtenus, \count($detenues), $indisponibles, $avertissementCw8);
     }
 
-    private function actualiserLigne(Ligne $ligne, ?CoursObtenu $cours): bool
+    /**
+     * RG-18 : les taux de tous les cours en devise étrangère sont demandés ensemble.
+     *
+     * @param array<string, CoursObtenu> $cours par code ISIN
+     *
+     * @return array<string, Number> par code ISIN
+     */
+    private function tauxDesCours(array $cours): array
+    {
+        $etrangers = array_filter($cours, static fn (CoursObtenu $c): bool => 'EUR' !== $c->devise);
+
+        return $this->tauxChange->tauxGroupes(array_map(static fn (CoursObtenu $c): array => [$c->devise, $c->date], $etrangers));
+    }
+
+    private function actualiserLigne(Ligne $ligne, ?CoursObtenu $cours, ?Number $tauxObtenu): bool
     {
         if (null === $cours) {
             return false;
         }
 
-        $taux = 'EUR' === $cours->devise ? new Number(1) : $this->tauxChange->taux($cours->devise, $cours->date);
+        $taux = 'EUR' === $cours->devise ? new Number(1) : $tauxObtenu;
         if (null === $taux) {
             return false;
         }

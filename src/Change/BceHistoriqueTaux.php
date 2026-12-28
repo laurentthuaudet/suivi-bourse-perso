@@ -15,7 +15,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 #[AsAlias(FournisseurHistoriqueTaux::class)]
 final readonly class BceHistoriqueTaux implements FournisseurHistoriqueTaux
 {
-    private const float DUREE_MAX = 10.0;
+    /** La BCE met jusqu'à 14 s à répondre : même borne que le client « bce.client » (config/packages/http_client.yaml). */
+    private const float DUREE_MAX = 30.0;
 
     public function __construct(
         private HttpClientInterface $bceClient,

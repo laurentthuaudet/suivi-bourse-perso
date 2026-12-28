@@ -62,4 +62,17 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
 
         return SerieTaux::applicable(self::$publies[$devise] ?? [], $jour);
     }
+
+    public function tauxGroupes(array $demandes): array
+    {
+        $taux = [];
+        foreach ($demandes as $cle => [$devise, $jour]) {
+            $retenu = $this->taux($devise, $jour);
+            if (null !== $retenu) {
+                $taux[$cle] = $retenu;
+            }
+        }
+
+        return $taux;
+    }
 }

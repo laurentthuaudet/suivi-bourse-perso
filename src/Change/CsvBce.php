@@ -21,24 +21,50 @@ final class CsvBce
      */
     public static function lire(string $csv): array
     {
+        $publies = [];
+        foreach (self::observations($csv) as [$jour, $taux]) {
+            $publies[$jour] = $taux;
+        }
+
+        return $publies;
+    }
+
+    /**
+     * Réponse à une demande de plusieurs devises : une devise inconnue de la BCE en est absente.
+     *
+     * @return array<string, array<string, Number>> par devise, taux publiés par jour « AAAA-MM-JJ »
+     */
+    public static function lireParDevise(string $csv): array
+    {
+        $publies = [];
+        foreach (self::observations($csv) as [$jour, $taux, $devise]) {
+            $publies[$devise][$jour] = $taux;
+        }
+
+        return $publies;
+    }
+
+    /**
+     * @return iterable<array{string, Number, string}> jour, taux et devise (vide sans colonne « CURRENCY ») de chaque taux publié
+     */
+    private static function observations(string $csv): iterable
+    {
         $lignes = preg_split('/\R/', trim($csv)) ?: [];
         $entete = str_getcsv(array_shift($lignes) ?? '', escape: '');
         $colonneJour = array_search('TIME_PERIOD', $entete, true);
         $colonneTaux = array_search('OBS_VALUE', $entete, true);
+        $colonneDevise = array_search('CURRENCY', $entete, true);
         if (false === $colonneJour || false === $colonneTaux) {
-            return [];
+            return;
         }
 
-        $publies = [];
         foreach ($lignes as $ligne) {
             $valeurs = str_getcsv($ligne, escape: '');
             $publication = $valeurs[$colonneJour] ?? null;
             $taux = Decimal::depuisTexte($valeurs[$colonneTaux] ?? '');
             if (null !== $publication && 1 === preg_match('/^\d{4}-\d{2}-\d{2}$/', $publication) && null !== $taux && $taux->compare(0) > 0) {
-                $publies[$publication] = $taux;
+                yield [$publication, $taux, false === $colonneDevise ? '' : $valeurs[$colonneDevise] ?? ''];
             }
         }
-
-        return $publies;
     }
 }

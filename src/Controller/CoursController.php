@@ -24,6 +24,9 @@ final class CoursController extends AbstractController
         $formulaire->handleRequest($request);
 
         if ($formulaire->isSubmitted() && $formulaire->isValid()) {
+            // La BCE et les historiques durent parfois plus que la limite de 30 s du serveur : sans délai maximal (RG-16), pour cette requête seulement.
+            set_time_limit(0);
+
             $resultat = $actualisation->actualiser();
             $this->addFlash('succes', $resultat->message());
             foreach ($resultat->avertissements() as $message) {

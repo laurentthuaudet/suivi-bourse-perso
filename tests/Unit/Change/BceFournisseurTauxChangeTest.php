@@ -10,6 +10,8 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
+use Symfony\Component\Yaml\Yaml;
 
 final class BceFournisseurTauxChangeTest extends TestCase
 {
@@ -48,6 +50,34 @@ final class BceFournisseurTauxChangeTest extends TestCase
         self::assertStringStartsWith('https://bce.test/service/data/EXR/D.USD.EUR.SP00.A?', $reponse->getRequestUrl());
         self::assertStringContainsString('endPeriod=2026-03-07', $reponse->getRequestUrl());
         self::assertStringContainsString('format=csvdata', $reponse->getRequestUrl());
+    }
+
+    #[TestDox('RG-18 — Demande groupée : au plus 14 jours avant le jour du cours, comme pour un jour seul ; code de devise invalide sans demande')]
+    public function testRG18DemandeGroupeeBorneeParJourDeCours(): void
+    {
+        $fournisseur = new BceFournisseurTauxChange(new MockHttpClient(new MockResponse(self::CSV), 'https://bce.test'));
+
+        $taux = $fournisseur->tauxGroupes([
+            'quatorze jours' => ['USD', new \DateTimeImmutable('2026-03-20')],
+            'quinze jours' => ['USD', new \DateTimeImmutable('2026-03-21')],
+            'code invalide' => ['GBp', new \DateTimeImmutable('2026-03-06')],
+        ]);
+
+        self::assertSame(['quatorze jours'], array_keys($taux));
+        self::assertSame('1.1111', $taux['quatorze jours']->value);
+        self::assertSame([], new BceFournisseurTauxChange(new MockHttpClient([], 'https://bce.test'))->tauxGroupes(['x' => ['GBp', new \DateTimeImmutable('2026-03-06')]]));
+    }
+
+    #[TestDox('RG-18 — La BCE met jusqu\'à 14 s à répondre : le délai accordé est plus long, et borné')]
+    public function testRG18DelaiAccordeALaBce(): void
+    {
+        $configuration = Yaml::parseFile(__DIR__.'/../../../config/packages/http_client.yaml');
+
+        self::assertIsArray($configuration);
+        $client = new PropertyAccessor()->getValue($configuration, '[framework][http_client][scoped_clients][bce.client]');
+        self::assertIsArray($client);
+        self::assertSame(30, $client['timeout']);
+        self::assertSame(30, $client['max_duration']);
     }
 
     #[TestDox('RG-07 / RG-18 — Source injoignable, erreur HTTP ou réponse vide : taux indisponible')]
