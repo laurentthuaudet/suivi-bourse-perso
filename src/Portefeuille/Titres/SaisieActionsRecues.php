@@ -14,7 +14,8 @@ use BcMath\Number;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Saisie, modification et annulation des actions reçues lors d'une scission (RG-252 à RG-258). Chaque écriture relit l'état en base sous le
+ * Saisie, modification et annulation des actions reçues lors d'une scission (RG-252 à RG-258) ou d'une émission d'actions gratuites
+ * (RG-266). Chaque écriture relit l'état en base sous le
  * verrou des écritures d'opérations et le revérifie (RG-238) ; un refus est un résultat, jamais une exception.
  *
  * Chaque relecture des chaînes recharge les entités : les changements en mémoire sont écrits (`flush()`) avant.
@@ -31,7 +32,7 @@ final readonly class SaisieActionsRecues
     }
 
     /**
-     * @param int      $idEvenement scission dont les actions reçues sont saisies
+     * @param int      $idEvenement événement dont les actions reçues sont saisies
      * @param int|null $idSaisie    saisie à modifier, `null` pour une première saisie
      *
      * @return ContexteReception|null `null` si l'événement n'existe plus sur cette ligne ou si son état ne permet plus la saisie (RG-238)
@@ -54,7 +55,8 @@ final readonly class SaisieActionsRecues
     /**
      * Enregistre ou modifie les actions reçues. La marque « traité » de l'événement est effacée.
      *
-     * @param int|null    $idTitre titre choisi dans la liste, `null` pour un titre absent de la liste (RG-254)
+     * @param int|null    $idTitre titre choisi dans la liste, `null` pour un titre absent de la liste (RG-254) ; non lu, comme `$nom` et
+     *                             `$isin`, quand le titre reçu est celui de l'événement (RG-266)
      * @param string|null $nom     nom du titre à créer
      * @param string|null $isin    code ISIN du titre à créer, en majuscules et sans espaces
      */
@@ -67,7 +69,9 @@ final readonly class SaisieActionsRecues
             }
             $evenement = $contexte->evenement;
 
-            if (null === $idTitre) {
+            if (!$evenement->type->titreRecuAuChoix()) {
+                $titre = $evenement->ligne;
+            } elseif (null === $idTitre) {
                 if (null === $nom || null === $isin) {
                     throw new \LogicException('Un titre à créer a un nom et un code ISIN.');
                 }
@@ -102,7 +106,7 @@ final readonly class SaisieActionsRecues
     }
 
     /**
-     * Annule les actions reçues saisies sur une scission de la ligne (RG-258).
+     * Annule les actions reçues saisies sur un événement de la ligne (RG-258).
      *
      * @return ResultatSaisie|null `null` si la saisie n'existe plus sur cette ligne (RG-238)
      */

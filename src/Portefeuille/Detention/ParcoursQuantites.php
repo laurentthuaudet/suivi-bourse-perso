@@ -17,7 +17,7 @@ use BcMath\Number;
  * 1. les divisions avec ratio multiplient le solde de leur titre ; une division sans ratio est ignorée et signalée ;
  * 2. les effets et rattachements s'appliquent, dans l'ordre reçu : le solde du titre devient le nombre obtenu, ajouté au solde du nouveau
  *    titre s'il est rattaché, les deux n'en faisant plus qu'un ;
- * 3. les achats, les transferts entrants et les actions reçues lors d'une scission (RG-255) s'ajoutent au solde courant de leur titre, puis
+ * 3. les achats, les transferts entrants et les actions reçues (RG-255, RG-267) s'ajoutent au solde courant de leur titre, puis
  *    les ventes s'en retranchent.
  *
  * Seuls les titres rattachés ont un solde à part jusqu'à leur rattachement ; tous les autres partagent celui de la ligne. La quantité de la
@@ -145,6 +145,22 @@ final readonly class ParcoursQuantites
     public function quantitesParJour(): array
     {
         return array_map(static fn (JourDeParcours $jour): Number => $jour->apresVentes, $this->jours);
+    }
+
+    /**
+     * Quantité détenue à la fin de la veille d'un jour « AAAA-MM-JJ » ; nulle avant la première opération (RG-269).
+     */
+    public function quantiteLaVeille(string $jour): Number
+    {
+        $quantite = new Number(0);
+        foreach ($this->jours as $parcouru => $unJour) {
+            if ($parcouru >= $jour) {
+                break;
+            }
+            $quantite = $unJour->apresVentes;
+        }
+
+        return $quantite;
     }
 
     /**

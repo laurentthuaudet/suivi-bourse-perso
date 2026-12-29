@@ -68,6 +68,7 @@ final class LecteurExportCourtier
         'Regroupement d\'actions' => TypeOperation::Regroupement,
         'Scission ou distribution de BSA' => TypeOperation::Scission,
         'Scission ou distribution de BSA - Contre-passation' => TypeOperation::ContrePassationScission,
+        'Émission d\'actions gratuites' => TypeOperation::ActionsGratuites,
         'Change' => TypeOperation::Change,
         'Place boursière' => TypeOperation::PlaceBoursiere,
     ];

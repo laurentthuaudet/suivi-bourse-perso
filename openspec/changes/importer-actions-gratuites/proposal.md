@@ -114,6 +114,13 @@ Suppression et affichage :
 - RG-167, RG-168 — point gris sans montant, petit point vert avec montant ; l'infobulle porte le libellé de RG-259.
 - RG-260, RG-261 — aucune section « Actions reçues lors d'une scission », aucun second point sur la frise.
 
+Précisions sur RG-269, après le développement :
+
+- RG-269 — émission datée après le dernier cours conservé : elle concorde quand même avec une division publiée, à la différence d'une division du courtier (RG-188).
+- RG-269 — aucune action détenue la veille et moins d'une action reçue : concorde avec toute division publiée à 7 jours près.
+- RG-269 — division du courtier le jour même de l'émission : la comparaison reste faite sur la quantité de la veille ; la division publiée pour l'émission peut être signalée comme absente des opérations.
+- RG-269, RG-188 — division publiée qui convient à la fois à l'émission et à une division du courtier : elle va à la plus proche en date ; si la division du courtier reste seule, la valeur n'est pas tracée.
+
 ## Choix par défaut
 
 - RG-266 — seul le nombre est demandé, sans choix du titre.
@@ -143,3 +150,4 @@ Aucune.
 - 29/12/2026 — importer l'événement et saisir le nombre d'actions reçues, à valeur zéro (donneur d'ordre, besoin)
 - 29/12/2026 — saisie limitée au nombre, titre de l'événement (analyste, d'après le besoin)
 - 29/12/2026 — proposition validée, choix par défaut compris (donneur d'ordre)
+- 29/12/2026 — RG-269 : quatre lectures du développeur confirmées, sans changement de règle ; les trois dernières sont des cas rarissimes laissés sans traitement particulier (analyste)

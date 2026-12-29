@@ -21,7 +21,7 @@ final readonly class ChainesDeTitres
 
     /**
      * @param list<EffetTitres>   $effets     tous les effets et rattachements, dans l'ordre de leur saisie
-     * @param list<ActionsRecues> $receptions toutes les actions reçues lors de scissions (RG-252)
+     * @param list<ActionsRecues> $receptions toutes les actions reçues (RG-252, RG-266)
      */
     public function __construct(
         private array $effets,

@@ -78,7 +78,7 @@ final readonly class OperationsLigne
         $rattachements = self::parAnciennete(array_values(array_filter($parcours->effets, static fn (EffetApplique $e): bool => null !== $e->effet->ligneCible)));
         $anciensTitres = array_map(static fn (EffetApplique $e): Ligne => $e->effet->ligne, $rattachements);
 
-        // Titre reçu et titre d'origine dans la même ligne : la scission figure déjà dans ses opérations (RG-260, RG-261).
+        // Titre reçu et titre d'origine dans la même ligne : l'événement figure déjà dans ses opérations (RG-260, RG-261, RG-267).
         $externes = array_values(array_filter($receptions, static fn (ActionsRecues $r): bool => !\in_array($r, $distributions, true)));
 
         return new self($operations, $retenues, \count($operations) - \count($retenues), \count($enAttente), $rattachements, $anciensTitres, $parcours, self::parOrigine($externes), $distributions);

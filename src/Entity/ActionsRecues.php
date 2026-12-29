@@ -10,7 +10,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Actions d'un titre reçues lors d'une scission (RG-252) : elles s'ajoutent à sa quantité détenue à la date de l'événement, sans flux
+ * Actions d'un titre reçues lors d'une scission (RG-252) ou d'une émission d'actions gratuites (RG-266) : elles s'ajoutent à sa quantité détenue à la date de l'événement, sans flux
  * (RG-255, RG-256). Le titre reçu peut être celui de l'événement.
  *
  * L'unicité de l'événement et le contrôle de la quantité sont garantis en base. La clé vers le titre reçu n'a pas de cascade : supprimer un

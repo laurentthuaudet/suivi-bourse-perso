@@ -61,6 +61,7 @@ final class TypeOperationTest extends TestCase
         yield 'regroupement' => [TypeOperation::Regroupement, $titres, 'Regroupement d\'actions'];
         yield 'scission' => [TypeOperation::Scission, $titres, 'Scission ou distribution de BSA'];
         yield 'contre-passation de scission' => [TypeOperation::ContrePassationScission, $titres, 'Scission ou distribution de BSA - Contre-passation'];
+        yield 'actions gratuites' => [TypeOperation::ActionsGratuites, $titres, 'Émission d\'actions gratuites'];
         yield 'change' => [TypeOperation::Change, $titres, 'Change'];
         yield 'place boursière' => [TypeOperation::PlaceBoursiere, $titres, 'Place boursière'];
     }

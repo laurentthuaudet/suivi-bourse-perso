@@ -25,12 +25,12 @@ final class ImportEvenementsTest extends TestFonctionnel
         'Scission ou distribution de BSA - Contre-passation', 'Change', 'Place boursière',
     ];
 
-    #[TestDox('RG-216 — Dividende et fusion : « 2 opération(s) importée(s), 0 déjà présente(s) ignorée(s). » (scénario)')]
+    #[TestDox('RG-216 — Dividende, fusion et actions gratuites : « 3 opération(s) importée(s), 0 déjà présente(s) ignorée(s). » (scénario)')]
     public function testRG216FichierAvecUneFusion(): void
     {
-        $crawler = $this->titres([self::titre('Dividende en espèces', 10), self::titre('Fusion', 0)]);
+        $crawler = $this->titres([self::titre('Dividende en espèces', 10), self::titre('Fusion', 0), self::titre('Émission d’actions gratuites', 0)]);
 
-        self::assertSame(['2 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], self::messages($crawler));
+        self::assertSame(['3 opération(s) importée(s), 0 déjà présente(s) ignorée(s).'], self::messages($crawler));
     }
 
     #[TestDox('RG-216 / RG-09 — Regroupement : la ligne affiche toujours 1 000 actions (scénario)')]

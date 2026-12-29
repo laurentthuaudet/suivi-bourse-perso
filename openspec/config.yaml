@@ -15,7 +15,9 @@ context: |
   - opération : achat, vente ou transfert entrant de l'export « Opérations » ;
   - opération sur titres : opération de l'export « Opérations sur titres » : division d'actions, événement en argent (RG-215 : dividende,
     réinvestissement de dividendes, remboursement de capital ou de prime d'émission…) ou événement de titres (RG-216 : fusion, regroupement,
-    scission, change, place boursière) ;
+    scission, émission d'actions gratuites, change, place boursière) ;
+  - émission d'actions gratuites : événement de titres par lequel des actions du même titre sont reçues sans rien payer ; le courtier n'en
+    donne pas le nombre, saisi par l'utilisateur (RG-266) ;
   - flux : montant en euros d'une opération, négatif quand l'argent sort, positif quand il rentre ;
   - valeur actuelle : quantité détenue × dernier cours récupéré en ligne, en euros ;
   - performance annualisée : XIRR des flux d'une ligne (année de 365 jours), plus sa valeur actuelle.

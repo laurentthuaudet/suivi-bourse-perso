@@ -17,8 +17,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Saisie des actions reçues lors d'une scission (RG-252 à RG-257). « Nom du titre » et « Code ISIN » sont toujours affichés et ne comptent
- * que pour un titre absent de la liste (RG-254).
+ * Saisie des actions reçues lors d'une scission (RG-252 à RG-257) : « Nom du titre » et « Code ISIN » sont toujours affichés et ne comptent
+ * que pour un titre absent de la liste (RG-254). Pour une émission d'actions gratuites, le nombre est seul demandé (RG-266, RG-268) :
+ * l'option `titre_au_choix` est fausse.
  *
  * @extends AbstractType<array{titre: ?int, nom: ?string, isin: ?string, nombre: ?string}>
  */
@@ -35,10 +36,36 @@ final class ActionsRecuesType extends AbstractType
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        /** @var list<Ligne> $titres */
-        $titres = $options['titres'];
-        /** @var list<Ligne> $anciens */
-        $anciens = $options['anciens'];
+        $aide = 'Ne comptez pas les rompus versés en argent.';
+        if ($options['titre_au_choix']) {
+            /** @var list<Ligne> $titres */
+            $titres = $options['titres'];
+            /** @var list<Ligne> $anciens */
+            $anciens = $options['anciens'];
+            self::ajouterLeTitre($builder, $titres, $anciens);
+        } else {
+            $aide = 'Indiquez seulement les actions nouvelles, pas le total détenu. '.$aide;
+        }
+
+        $builder
+            ->add('nombre', TextType::class, [
+                'label' => 'Nombre d\'actions reçues',
+                'help' => $aide,
+                'required' => false,
+                'constraints' => [new Assert\Callback(EffetTitresType::validerLeNombre(...))],
+            ])
+            ->add('enregistrer', SubmitType::class, ['label' => 'Enregistrer']);
+    }
+
+    /**
+     * « Titre reçu », puis « Nom du titre » et « Code ISIN » d'un titre absent de la liste (RG-253, RG-254).
+     *
+     * @param FormBuilderInterface<array{titre: ?int, nom: ?string, isin: ?string, nombre: ?string}|null> $builder
+     * @param list<Ligne>                                                                                 $titres
+     * @param list<Ligne>                                                                                 $anciens
+     */
+    private static function ajouterLeTitre(FormBuilderInterface $builder, array $titres, array $anciens): void
+    {
         $choix = [];
         foreach ($titres as $titre) {
             $choix[$titre->instrument.' · '.$titre->isin.(\in_array($titre, $anciens, true) ? ' (ancien titre)' : '')] = $titre->getId();
@@ -72,14 +99,7 @@ final class ActionsRecuesType extends AbstractType
                 'required' => false,
                 'invalid_message' => self::ISIN_INCORRECT,
                 'constraints' => [new Assert\Callback(static fn (mixed $isin, ExecutionContextInterface $contexte) => self::validerLIsin($isin, $contexte, $isinsConnus))],
-            ])
-            ->add('nombre', TextType::class, [
-                'label' => 'Nombre d\'actions reçues',
-                'help' => 'Ne comptez pas les rompus versés en argent.',
-                'required' => false,
-                'constraints' => [new Assert\Callback(EffetTitresType::validerLeNombre(...))],
-            ])
-            ->add('enregistrer', SubmitType::class, ['label' => 'Enregistrer']);
+            ]);
 
         // RG-257 : en majuscules et sans espaces avant tout contrôle.
         $builder->get('isin')->addViewTransformer(new CallbackTransformer(
@@ -120,7 +140,8 @@ final class ActionsRecuesType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['csrf_message' => PageExpiree::MESSAGE, 'titres' => [], 'anciens' => []]);
+        $resolver->setDefaults(['csrf_message' => PageExpiree::MESSAGE, 'titre_au_choix' => true, 'titres' => [], 'anciens' => []]);
+        $resolver->setAllowedTypes('titre_au_choix', 'bool');
         $resolver->setAllowedTypes('titres', 'array');
         $resolver->setAllowedTypes('anciens', 'array');
     }
