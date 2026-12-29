@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Panneau;
 
+use App\Entity\ActionsRecues;
 use App\Portefeuille\Detention\DureeDetention;
 use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\PeriodeDetention;
@@ -24,6 +25,7 @@ final readonly class PanneauLigne
      * @param list<ElementHistorique>  $elements          opérations importées
      * @param list<FluxRetenu>         $flux
      * @param list<EffetApplique>      $anciensTitres     rattachements des anciens titres, dans l'ordre de RG-230
+     * @param list<ActionsRecues>      $receptions        actions reçues d'une autre ligne, dans l'ordre de RG-260
      * @param list<\DateTimeImmutable> $datesAVerifier    dates des saisies recalculées en proportion, une fois chacune (RG-231)
      * @param bool                     $peutEtreRattachee il existe une autre ligne à laquelle rattacher celle-ci (RG-227)
      */
@@ -39,9 +41,23 @@ final readonly class PanneauLigne
         public ResultatCw8 $cw8,
         public FriseLigne $frise,
         public array $anciensTitres,
+        public array $receptions,
         public array $datesAVerifier,
         public bool $peutEtreRattachee,
     ) {
+    }
+
+    /**
+     * RG-260 : « <n> actions reçues de <titre d'origine> · <code ISIN> le <date> ».
+     */
+    public function texteReception(ActionsRecues $reception): string
+    {
+        return \sprintf(
+            '%s · %s le %s',
+            ComplementLibelle::reception($reception),
+            $reception->operation->ligne->isin,
+            $reception->operation->date->format('d/m/Y'),
+        );
     }
 
     /**

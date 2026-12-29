@@ -12,11 +12,8 @@ use App\Enum\TypeOperation;
 use App\Portefeuille\Portefeuille;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\Fabrique as F;
-use Doctrine\Bundle\DoctrineBundle\DataCollector\DoctrineDataCollector;
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\DomCrawler\Crawler;
-use Symfony\Component\HttpKernel\Profiler\Profile;
 
 /**
  * Un ancien titre et le nouveau ne font qu'une ligne (RG-228) ; les rattachements sont posés directement en base, données fictives.
@@ -26,8 +23,6 @@ final class UneSeuleLigneTest extends TestFonctionnel
     private const string ALPHA = 'FR0000000001';
     private const string ALPHA_NV = 'NL0000000002';
     private const string ALPHA_SE = 'DE0000000003';
-    private const string REPERE = 'debut_de_la_page';
-
     private Import $import;
 
     protected function setUp(): void
@@ -365,30 +360,5 @@ final class UneSeuleLigneTest extends TestFonctionnel
     private static function chiffres(Crawler $liste): array
     {
         return [$liste->filter('#chiffre-total-investi dd')->text(), $liste->filter('#chiffre-total-percu dd')->text()];
-    }
-
-    private function nombreDeRequetes(string $adresse): int
-    {
-        $this->client->enableProfiler();
-        static::getContainer()->get(Connection::class)->executeQuery('SELECT 1 AS '.self::REPERE);
-        $this->client->request('GET', $adresse, server: str_starts_with($adresse, '/ligne/') ? ['HTTP_TURBO_FRAME' => 'panneau'] : []);
-        self::assertResponseIsSuccessful();
-        $profil = $this->client->getProfile();
-        self::assertInstanceOf(Profile::class, $profil);
-        $collecteur = $profil->getCollector('db');
-        self::assertInstanceOf(DoctrineDataCollector::class, $collecteur);
-
-        // Seules les requêtes qui suivent le repère comptent : le collecteur contient parfois celles de la mise en place.
-        $toutes = [];
-        foreach ($collecteur->getQueries() as $requetes) {
-            foreach (is_iterable($requetes) ? $requetes : [] as $requete) {
-                $sql = \is_array($requete) ? ($requete['sql'] ?? '') : '';
-                self::assertIsString($sql);
-                $toutes[] = $sql;
-            }
-        }
-        $reperes = array_keys(array_filter($toutes, static fn (string $sql): bool => str_contains($sql, self::REPERE)));
-
-        return \count([] === $reperes ? $toutes : \array_slice($toutes, array_last($reperes) + 1));
     }
 }

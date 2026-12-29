@@ -12,20 +12,7 @@
                 {%- else %}Actions détenues aujourd'hui : {{ quantite|nombre }}.
                 {%- endif -%}
             </p>
-            {% set premier = true %}
-            {% for champ in formulaire|filter(champ => champ.vars.name in ['titre', 'date', 'nombre']) %}
-                <div class="champ champ-{{ champ.vars.name }}">
-                    {{ form_label(champ) }}
-                    {{ form_widget(champ, {attr: premier ? {autofocus: 'autofocus'} : {}}) }}
-                    {{ form_help(champ) }}
-                    <div class="boite-erreurs erreurs-champ">
-                        {% for erreur in champ.vars.errors %}
-                            <p class="message message-erreur">{{ erreur.message }}</p>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% set premier = false %}
-            {% endfor %}
+            {{ include('ligne/_champs.html.twig') }}
         </div>
         <div class="boite-actions">
             {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': '', class: 'principal'}}) }}

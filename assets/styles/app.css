@@ -1091,8 +1091,9 @@ td.calcul form + form {
     margin: 0 0 .75rem;
 }
 
-/* Anciens titres (RG-230) : le texte puis ses boutons, sur la même ligne s'il y a la place. */
-.anciens-titres {
+/* Anciens titres (RG-230) : le texte puis ses boutons, sur la même ligne s'il y a la place. Les actions reçues (RG-260) ont la même liste. */
+.anciens-titres,
+ul.actions-recues {
     padding: 0;
     list-style: none;
 }

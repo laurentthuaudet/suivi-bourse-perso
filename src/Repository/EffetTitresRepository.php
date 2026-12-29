@@ -6,8 +6,8 @@ namespace App\Repository;
 
 use App\Entity\EffetTitres;
 use App\Entity\Import;
-use App\Entity\Operation;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -21,27 +21,21 @@ class EffetTitresRepository extends ServiceEntityRepository
         parent::__construct($registry, EffetTitres::class);
     }
 
-    public function existePourEvenement(Operation $evenement): bool
-    {
-        return $this->count(['operation' => $evenement]) > 0;
-    }
-
     /**
      * Saisies que la suppression d'un import emportera (RG-31, RG-240), chacune comptée une fois : les marques « traité » de ses événements,
-     * les effets de ses événements, et tout rattachement dont un des titres n'aura plus aucune opération.
+     * les actions reçues et les effets de ses événements, et tout rattachement dont un des titres sera supprimé.
+     *
+     * @param list<int> $idsSupprimes titres que la suppression de l'import supprimera
      */
-    public function nombreSupprimesAvecLImport(Import $import): int
+    public function nombreSupprimesAvecLImport(Import $import, array $idsSupprimes): int
     {
-        $sansAutreOperation = 'NOT EXISTS (SELECT 1 FROM operation a WHERE a.ligne_id = e.%s AND a.import_id <> :import)';
         $nombre = $this->getEntityManager()->getConnection()->fetchOne(
-            \sprintf(
-                'SELECT (SELECT COUNT(*) FROM operation WHERE import_id = :import AND evenement_traite)
-                    + (SELECT COUNT(*) FROM effet_titres e LEFT JOIN operation o ON o.id = e.operation_id
-                        WHERE o.import_id = :import OR %s OR (e.ligne_cible_id IS NOT NULL AND %s))',
-                \sprintf($sansAutreOperation, 'ligne_id'),
-                \sprintf($sansAutreOperation, 'ligne_cible_id'),
-            ),
-            ['import' => $import->getId()],
+            'SELECT (SELECT COUNT(*) FROM operation WHERE import_id = :import AND evenement_traite)
+                + (SELECT COUNT(*) FROM actions_recues r JOIN operation s ON s.id = r.operation_id WHERE s.import_id = :import)
+                + (SELECT COUNT(*) FROM effet_titres e LEFT JOIN operation o ON o.id = e.operation_id
+                    WHERE o.import_id = :import OR e.ligne_id IN (:supprimes) OR e.ligne_cible_id IN (:supprimes))',
+            ['import' => $import->getId(), 'supprimes' => $idsSupprimes],
+            ['supprimes' => ArrayParameterType::INTEGER],
         );
 
         return is_numeric($nombre) ? (int) $nombre : throw new \UnexpectedValueException('Nombre d\'effets illisible.');

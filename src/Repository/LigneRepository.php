@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\ActionsRecues;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
@@ -52,24 +53,34 @@ class LigneRepository extends ServiceEntityRepository
     }
 
     /**
-     * Lignes d'un import qui n'auraient plus aucune opération sans lui (RG-31).
+     * Lignes que la suppression de l'import supprimera (RG-31, RG-33) : elles ont une opération ou des actions reçues de cet import, et
+     * aucune d'un autre.
+     *
+     * @return list<int>
      */
-    public function nombreSansAutreOperation(Import $import): int
+    public function idsSupprimesAvecLImport(Import $import): array
     {
-        return (int) $this->getEntityManager()->createQuery(
-            'SELECT COUNT(l.id) FROM '.Ligne::class.' l
-            WHERE EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l AND o.import = :import)
-            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' a WHERE a.ligne = l AND a.import != :import)',
-        )->setParameter('import', $import)->getSingleScalarResult();
+        $recues = 'SELECT 1 FROM '.ActionsRecues::class.' %1$s JOIN %1$s.operation %1$se WHERE %1$s.ligne = l AND %1$se.import %2$s :import';
+        $ids = $this->getEntityManager()->createQuery(
+            'SELECT l.id FROM '.Ligne::class.' l
+            WHERE (EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l AND o.import = :import)
+                OR EXISTS ('.\sprintf($recues, 'r', '=').'))
+            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' a WHERE a.ligne = l AND a.import != :import)
+            AND NOT EXISTS ('.\sprintf($recues, 's', '!=').')',
+        )->setParameter('import', $import)->getSingleColumnResult();
+
+        $entiers = array_values(array_filter($ids, is_int(...)));
+
+        return \count($entiers) === \count($ids) ? $entiers : throw new \UnexpectedValueException('Identifiant de ligne illisible.');
     }
 
     /**
-     * Supprime, parmi les lignes données, celles qui n'ont aucune opération ; renvoie leur nombre (RG-33).
+     * Supprime, parmi les lignes données, celles qui n'ont ni opération ni action reçue ; renvoie leur nombre (RG-33, RG-258).
      * À n'appeler que dans `EcritureOperations::executer()` (RG-153).
      *
      * @param list<int> $ids
      */
-    public function supprimerSansOperation(array $ids): int
+    public function supprimerVides(array $ids): int
     {
         if ([] === $ids) {
             return 0;
@@ -77,7 +88,8 @@ class LigneRepository extends ServiceEntityRepository
 
         $supprimees = $this->getEntityManager()->createQuery(
             'DELETE '.Ligne::class.' l WHERE l.id IN (:ids)
-            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l)',
+            AND NOT EXISTS (SELECT 1 FROM '.Operation::class.' o WHERE o.ligne = l)
+            AND NOT EXISTS (SELECT 1 FROM '.ActionsRecues::class.' r WHERE r.ligne = l)',
         )->setParameter('ids', $ids)->execute();
 
         return \is_int($supprimees) ? $supprimees : throw new \UnexpectedValueException('Nombre de lignes supprimées illisible.');

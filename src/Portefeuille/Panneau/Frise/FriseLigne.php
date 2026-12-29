@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Panneau\Frise;
 
 use App\Decimal\Decimal;
+use App\Entity\ActionsRecues;
 use App\Entity\Operation;
 use App\Enum\FamilleOperation;
 use App\Format\FormatNombres;
@@ -81,7 +82,11 @@ final readonly class FriseLigne
     public static function calculer(PerformanceLigne $performance, OperationsLigne $operations, SerieCw8 $serie, \DateTimeImmutable $aujourdhui, ?CoursDeLaLigne $coursLigne = null): self
     {
         $flux = $performance->fluxOperations;
-        $dates = array_map(static fn (Operation $o): \DateTimeImmutable => $o->date, $operations->retenues);
+        // RG-261 : les réceptions d'actions d'une autre ligne comptent pour l'axe.
+        $dates = [
+            ...array_map(static fn (Operation $o): \DateTimeImmutable => $o->date, $operations->retenues),
+            ...array_map(static fn (ActionsRecues $r): \DateTimeImmutable => $r->operation->date, $operations->receptions),
+        ];
         if ([] === $flux || [] === $dates) {
             return new self(true, false, null, null, null, ['debut' => 0, 'fin' => 0, 'graduations' => 'mois', 'bandes' => [], 'operations' => [], 'escalier' => [], 'ligne' => null, 'cw8' => null, 'valeur' => null], []);
         }
@@ -201,7 +206,17 @@ final readonly class FriseLigne
             if (!\in_array($type, $parJour[$cle]['t'], true)) {
                 $parJour[$cle]['t'][] = $type;
             }
-            $parJour[$cle]['l'][] = self::texte($operation, $format, $operations->effetDe($operation));
+            $parJour[$cle]['l'][] = self::texte($operation, $format, $operations->effetDe($operation), $operations->distributionDe($operation));
+        }
+        // RG-261 : après les opérations du jour, un point gris par jour et une ligne d'infobulle par réception.
+        foreach ($operations->receptions as $reception) {
+            $date = $reception->operation->date;
+            $cle = $date->format('Y-m-d');
+            $parJour[$cle] ??= ['j' => Jours::numero($date), 'd' => $date->format('d/m/Y'), 't' => [], 'l' => []];
+            if (!\in_array('division', $parJour[$cle]['t'], true)) {
+                $parJour[$cle]['t'][] = 'division';
+            }
+            $parJour[$cle]['l'][] = ComplementLibelle::reception($reception);
         }
         ksort($parJour);
 
@@ -229,14 +244,14 @@ final readonly class FriseLigne
      * RG-168 : « <libellé> de <quantité> action(s) : <montant> », « <libellé> : <montant> » pour un événement ou une somme, le libellé seul
      * pour un événement sans montant ou celui de la division. Le libellé d'un événement porte son complément (RG-242).
      */
-    public static function texte(Operation $operation, FormatNombres $format, ?EffetApplique $effet = null): string
+    public static function texte(Operation $operation, FormatNombres $format, ?EffetApplique $effet = null, ?ActionsRecues $distribution = null): string
     {
         $famille = $operation->type->famille();
         if (FamilleOperation::Division === $famille) {
             return ElementHistorique::libelleDivision($operation->ratioDivision());
         }
 
-        $libelle = $operation->type->libelle().ComplementLibelle::de($operation, $effet);
+        $libelle = $operation->type->libelle().ComplementLibelle::de($operation, $effet, $distribution);
         $montant = $operation->montantEur();
         if (FamilleOperation::Acquisition === $famille || FamilleOperation::Vente === $famille) {
             return \sprintf('%s de %s : %s', $libelle, $format->actions(Decimal::abs($operation->quantite() ?? new Number(0))), $format->montant($montant));

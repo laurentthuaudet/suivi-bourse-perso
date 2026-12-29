@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Titres;
 
+use App\Entity\ActionsRecues;
 use App\Entity\EffetTitres;
 use App\Entity\Ligne;
 use App\Entity\Operation;
@@ -19,10 +20,12 @@ final readonly class ChainesDeTitres
     private array $rattachements;
 
     /**
-     * @param list<EffetTitres> $effets tous les effets et rattachements, dans l'ordre de leur saisie
+     * @param list<EffetTitres>   $effets     tous les effets et rattachements, dans l'ordre de leur saisie
+     * @param list<ActionsRecues> $receptions toutes les actions reçues lors de scissions (RG-252)
      */
     public function __construct(
         private array $effets,
+        private array $receptions = [],
     ) {
         $rattachements = [];
         foreach ($effets as $effet) {
@@ -46,7 +49,7 @@ final readonly class ChainesDeTitres
             $effets[$rang] = $saisie;
         }
 
-        return new self(array_values($effets));
+        return new self(array_values($effets), $this->receptions);
     }
 
     /**
@@ -63,6 +66,45 @@ final readonly class ChainesDeTitres
     public function effetDe(Operation $evenement): ?EffetTitres
     {
         return array_find($this->effets, static fn (EffetTitres $e): bool => $e->operation === $evenement);
+    }
+
+    /**
+     * Actions reçues enregistrées sous cet identifiant.
+     */
+    public function reception(int $id): ?ActionsRecues
+    {
+        return array_find($this->receptions, static fn (ActionsRecues $r): bool => $r->getId() === $id);
+    }
+
+    /**
+     * Actions reçues saisies sur un événement.
+     */
+    public function receptionDe(Operation $evenement): ?ActionsRecues
+    {
+        return array_find($this->receptions, static fn (ActionsRecues $r): bool => $r->operation === $evenement);
+    }
+
+    /**
+     * Un événement pourvu d'un effet ou d'actions reçues ne s'exclut pas (RG-93) et ne se marque pas comme traité (RG-232).
+     */
+    public function estPourvu(Operation $evenement): bool
+    {
+        return null !== $this->effetDe($evenement) || null !== $this->receptionDe($evenement);
+    }
+
+    /**
+     * Titres triés par nom d'instrument, puis code ISIN.
+     *
+     * @param list<Ligne> $titres
+     *
+     * @return list<Ligne>
+     */
+    public static function trierParNom(array $titres): array
+    {
+        $collator = new \Collator('fr_FR');
+        usort($titres, static fn (Ligne $a, Ligne $b): int => ($collator->compare($a->instrument, $b->instrument) ?: 0) ?: ($a->isin <=> $b->isin));
+
+        return $titres;
     }
 
     /**
@@ -96,9 +138,9 @@ final readonly class ChainesDeTitres
     }
 
     /**
-     * Opérations et effets d'une ligne affichée. Les opérations sont triées par date, puis les anciens titres d'abord, le plus ancien maillon
-     * de la chaîne en premier (RG-230). Les effets suivent l'ordre des opérations importées, puis les rattachements sans événement celui de
-     * leur saisie (RG-225).
+     * Opérations, effets et actions reçues d'une ligne affichée. Les opérations sont triées par date, puis les anciens titres d'abord, le
+     * plus ancien maillon de la chaîne en premier (RG-230). Les effets suivent l'ordre des opérations importées, puis les rattachements sans
+     * événement celui de leur saisie (RG-225).
      *
      * @param list<Operation> $operations opérations de tous les titres de la ligne, dans l'ordre du dépôt
      */
@@ -117,7 +159,10 @@ final readonly class ChainesDeTitres
         usort($effets, static fn (EffetTitres $a, EffetTitres $b): int => (null === $a->operation ? \PHP_INT_MAX : $rangs[spl_object_id($a->operation)] ?? \PHP_INT_MAX)
             <=> (null === $b->operation ? \PHP_INT_MAX : $rangs[spl_object_id($b->operation)] ?? \PHP_INT_MAX));
 
-        return OperationsLigne::depuis($operations, $effets);
+        $receptions = array_values(array_filter($this->receptions, static fn (ActionsRecues $r): bool => isset($titres[spl_object_id($r->ligne)])));
+        $distributions = array_values(array_filter($this->receptions, static fn (ActionsRecues $r): bool => isset($titres[spl_object_id($r->operation->ligne)])));
+
+        return OperationsLigne::depuis($operations, $effets, $receptions, $distributions);
     }
 
     /**
@@ -142,10 +187,7 @@ final readonly class ChainesDeTitres
             return $candidat !== $titre && (null === $successeur || $successeur === $modifie || $candidat === $modifie?->ligneCible);
         }));
 
-        $collator = new \Collator('fr_FR');
-        usort($cibles, static fn (Ligne $a, Ligne $b): int => ($collator->compare($a->instrument, $b->instrument) ?: 0) ?: ($a->isin <=> $b->isin));
-
-        return $cibles;
+        return self::trierParNom($cibles);
     }
 
     /**

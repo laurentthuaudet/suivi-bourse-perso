@@ -6,6 +6,7 @@ namespace App\Portefeuille;
 
 use App\Entity\Ligne;
 use App\Entity\Operation;
+use App\Enum\FamilleOperation;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\EffetApplique;
 use App\Portefeuille\Detention\QuantiteDetenue;
@@ -24,6 +25,7 @@ use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\RendementTotal;
 use App\Portefeuille\Performance\SerieJournaliere;
 use App\Portefeuille\Titres\ChainesDeTitres;
+use App\Repository\ActionsRecuesRepository;
 use App\Repository\CoursCw8Repository;
 use App\Repository\CoursLigneRepository;
 use App\Repository\EffetTitresRepository;
@@ -34,8 +36,8 @@ use App\Repository\TauxChangeRepository;
 use Symfony\Component\Clock\ClockInterface;
 
 /**
- * Charge les lignes, leurs effets et leurs opérations (trois requêtes, D9) et en déduit leur performance. Une ligne affichée réunit un titre
- * et ses anciens titres (RG-228), selon ChainesDeTitres.
+ * Charge les lignes, leurs effets, leurs actions reçues et leurs opérations (quatre requêtes) et en déduit leur performance. Une ligne
+ * affichée réunit un titre et ses anciens titres (RG-228), selon ChainesDeTitres.
  *
  * Seul point d'entrée des calculs : les opérations y passent par OperationsLigne, qui écarte les opérations exclues (RG-95).
  */
@@ -50,6 +52,7 @@ final readonly class Portefeuille
         private EtatHistoriqueLigneRepository $etatsLigne,
         private TauxChangeRepository $tauxChange,
         private EffetTitresRepository $effets,
+        private ActionsRecuesRepository $actionsRecues,
     ) {
     }
 
@@ -179,7 +182,7 @@ final readonly class Portefeuille
 
     /**
      * Lignes données qui sont détenues (RG-10, RG-153), calculées comme sur les pages (exclusions RG-95, divisions RG-09, anciens titres
-     * RG-229) ; une ligne sans aucune opération n'est pas détenue. Un titre rattaché n'est pas une ligne : il est absent du résultat, ses
+     * RG-229, actions reçues RG-255) ; une ligne sans opération ni action reçue n'est pas détenue. Un titre rattaché n'est pas une ligne : il est absent du résultat, ses
      * objectifs sont donc conservés (RG-241). Lit les seules opérations de ces lignes, relues en base.
      *
      * @param list<int> $idsLignes
@@ -215,11 +218,32 @@ final readonly class Portefeuille
     }
 
     /**
-     * Effets et rattachements de tous les titres, en une requête.
+     * Événement de titres retrouvé par son identifiant sur la ligne affichée d'une ligne, anciens titres compris (RG-228).
+     */
+    public function evenement(ChainesDeTitres $chaines, Ligne $ligne, int $id): ?Operation
+    {
+        return array_find(
+            $this->operationsDeLaLigne($chaines, $chaines->racine($ligne)),
+            static fn (Operation $o): bool => $o->getId() === $id && FamilleOperation::EvenementDeTitres === $o->type->famille(),
+        );
+    }
+
+    /**
+     * Opérations de tous les titres d'une ligne affichée, relues en base.
+     *
+     * @return list<Operation>
+     */
+    public function operationsDeLaLigne(ChainesDeTitres $chaines, Ligne $racine): array
+    {
+        return $this->operations->desLignes(array_map(self::id(...), $chaines->titres($racine)));
+    }
+
+    /**
+     * Effets, rattachements et actions reçues de tous les titres, en deux requêtes.
      */
     public function chaines(): ChainesDeTitres
     {
-        return new ChainesDeTitres($this->effets->tous());
+        return new ChainesDeTitres($this->effets->tous(), $this->actionsRecues->toutes());
     }
 
     /**
@@ -242,19 +266,21 @@ final readonly class Portefeuille
                     $o,
                     $operations->effetDe($o),
                     $o->ligne === $ligne ? null : $o->ligne,
-                    ComplementLibelle::de($o, $operations->effetDe($o)),
+                    ComplementLibelle::de($o, $operations->effetDe($o), $operations->distributionDe($o)),
+                    $operations->distributionDe($o),
                 ),
                 $operations->toutes,
             ),
             periodes: $performance->periodes,
             aujourdhui: $aujourdhui,
-            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle, $operations->parcours->effets),
+            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle, $operations->parcours->effets, $operations->distributions),
             rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
             cw8: ComparaisonCw8::ligne($performance, $serie),
             frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
             anciensTitres: $operations->rattachements,
+            receptions: $operations->receptions,
             datesAVerifier: self::datesDistinctes($operations->saisiesAVerifier()),
             peutEtreRattachee: [] !== $chaines->ciblesPossibles($ligne, $this->lignes->toutes()),
         );

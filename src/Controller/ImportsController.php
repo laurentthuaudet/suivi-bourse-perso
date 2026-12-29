@@ -71,15 +71,16 @@ final class ImportsController extends AbstractController
         }
 
         $nbOperations = $operations->nombreDeLImport($import);
+        $idsSupprimes = $lignes->idsSupprimesAvecLImport($import);
 
         return $this->render('imports/confirmation.html.twig', [
             'retour' => $this->generateUrl('imports_liste'),
             'import' => $import,
             'nb_operations' => $nbOperations,
             'nb_ratios' => $operations->nombreRatiosDeLImport($import),
-            'nb_effets' => $effets->nombreSupprimesAvecLImport($import),
+            'nb_effets' => $effets->nombreSupprimesAvecLImport($import, $idsSupprimes),
             'nb_exclues' => $operations->nombreExcluesDeLImport($import),
-            'nb_lignes' => $lignes->nombreSansAutreOperation($import),
+            'nb_lignes' => \count($idsSupprimes),
             'avertissement' => $nbOperations > 0 && $imports->aUnPlusRecentAvecDesIgnorees($import),
             'formulaire' => $this->createForm(SuppressionImportType::class, null, [
                 'action' => $this->generateUrl('import_suppression', ['id' => $id]),

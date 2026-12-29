@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Performance;
 
+use App\Entity\ActionsRecues;
 use App\Entity\Operation;
 use App\Enum\FamilleOperation;
 use App\Enum\TypeOperation;
@@ -29,12 +30,13 @@ final readonly class FluxRetenu
      * Flux des opérations qui ont un montant, par date, puis achats et transferts entrants, ventes, autres sommes ; à rang égal, ordre d'entrée ;
      * « Valeur actuelle » à la fin pour une ligne détenue.
      *
-     * @param list<Operation>     $operations opérations retenues pour le calcul (RG-95)
-     * @param list<EffetApplique> $effets     effets saisis, qui complètent le libellé de leur événement (RG-242)
+     * @param list<Operation>     $operations    opérations retenues pour le calcul (RG-95)
+     * @param list<EffetApplique> $effets        effets saisis, qui complètent le libellé de leur événement (RG-242)
+     * @param list<ActionsRecues> $distributions actions reçues saisies, qui complètent de même leur événement (RG-259)
      *
      * @return list<self>
      */
-    public static function depuis(array $operations, bool $detenue, ?Number $valeurActuelle, ?\DateTimeImmutable $dateValeurActuelle, array $effets = []): array
+    public static function depuis(array $operations, bool $detenue, ?Number $valeurActuelle, ?\DateTimeImmutable $dateValeurActuelle, array $effets = [], array $distributions = []): array
     {
         $flux = [];
         foreach ($operations as $rang => $operation) {
@@ -42,7 +44,8 @@ final readonly class FluxRetenu
                 continue;
             }
             $effet = array_find($effets, static fn (EffetApplique $e): bool => $e->effet->operation === $operation);
-            $libelle = $operation->type->libelle().ComplementLibelle::de($operation, $effet);
+            $distribution = array_find($distributions, static fn (ActionsRecues $r): bool => $r->operation === $operation);
+            $libelle = $operation->type->libelle().ComplementLibelle::de($operation, $effet, $distribution);
             $flux[] = [$operation->date->format('Y-m-d'), self::rang($operation->type), $rang, new self($operation->date, $libelle, $operation->montantEur())];
         }
         usort($flux, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
