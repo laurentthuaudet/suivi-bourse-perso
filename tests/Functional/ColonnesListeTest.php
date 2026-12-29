@@ -11,7 +11,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -20,16 +19,9 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class ColonnesListeTest extends TestFonctionnel
 {
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        Clock::set(new MockClock('2026-12-05 10:00:00', 'UTC'));
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-05 10:00:00', 'UTC');
     }
 
     // RG-109 — Colonne « Statut »

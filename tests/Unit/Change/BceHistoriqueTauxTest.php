@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Change;
 use App\Change\BceHistoriqueTaux;
 use App\Change\CsvBce;
 use App\Change\SerieTaux;
+use BcMath\Number;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
@@ -83,6 +84,43 @@ final class BceHistoriqueTauxTest extends TestCase
         yield 'remontée jusqu\'à la veille du premier jour conservé' => ['2019-12-01', '2024-12-24', '2024-12-23'];
     }
 
+    #[TestDox('RG-183 — Réponse 200 illisible (page HTML, autre format) : échec, pas une période sans taux')]
+    #[DataProvider('reponsesIllisibles')]
+    public function testRG183ReponseIllisible(string $corps): void
+    {
+        self::assertNull(self::demanderUnWeekEnd(new MockResponse($corps)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function reponsesIllisibles(): iterable
+    {
+        yield 'page HTML' => ['<html><body>Maintenance</body></html>'];
+        yield 'JSON' => ['{"error": "indisponible"}'];
+        yield 'en-têtes inattendus' => ["A,B\n1,2"];
+        yield 'en-tête sans la colonne des taux' => ["KEY,TIME_PERIOD\nx,2024-12-27"];
+    }
+
+    #[TestDox('RG-183 / RG-184 — Période sans taux publié (week-end, férié) : corps vide, en-tête seul, taux vide ou 404, série vide et non un échec')]
+    #[DataProvider('periodesSansTaux')]
+    public function testRG184PeriodeSansTauxPublie(string $corps, int $statut): void
+    {
+        self::assertSame([], self::demanderUnWeekEnd(new MockResponse($corps, ['http_code' => $statut])));
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function periodesSansTaux(): iterable
+    {
+        yield 'corps vide, réponse de la BCE pour un week-end' => ['', 200];
+        yield 'corps fait d\'espaces' => [" \r\n", 200];
+        yield 'en-tête seul' => ["KEY,CURRENCY,TIME_PERIOD,OBS_VALUE\n", 200];
+        yield 'jour sans valeur' => ["KEY,CURRENCY,TIME_PERIOD,OBS_VALUE\nx,USD,2024-12-28,\n", 200];
+        yield 'aucun résultat (404)' => ['No results found.', 404];
+    }
+
     #[TestDox('RG-184 — Devise sans série BCE (404) : série vide, redemandée à chaque clic ; source injoignable ou HTTP 500 : échec (RG-183)')]
     public function testRG184DeviseSansSerieEtEchec(): void
     {
@@ -93,5 +131,15 @@ final class BceHistoriqueTauxTest extends TestCase
         self::assertNull(new BceHistoriqueTaux(new MockHttpClient(new MockResponse('', ['error' => 'Injoignable']), 'https://bce.test'), $horloge)->demander('USD', $du)->taux());
         self::assertNull(new BceHistoriqueTaux(new MockHttpClient(new MockResponse('Erreur', ['http_code' => 500]), 'https://bce.test'), $horloge)->demander('USD', $du)->taux());
         self::assertSame([], new BceHistoriqueTaux(new MockHttpClient(static fn (): MockResponse => throw new \LogicException('Aucune requête attendue.'), 'https://bce.test'), $horloge)->demander('usd', $du)->taux());
+    }
+
+    /**
+     * @return array<string, Number>|null
+     */
+    private static function demanderUnWeekEnd(MockResponse $reponse): ?array
+    {
+        $source = new BceHistoriqueTaux(new MockHttpClient($reponse, 'https://bce.test'), new MockClock('2026-12-09 10:00:00', 'UTC'));
+
+        return $source->demander('USD', new \DateTimeImmutable('2024-12-28'), new \DateTimeImmutable('2024-12-30'))->taux();
     }
 }

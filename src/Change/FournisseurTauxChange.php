@@ -12,13 +12,8 @@ use BcMath\Number;
 interface FournisseurTauxChange
 {
     /**
-     * Taux publié pour le jour donné ou, à défaut, le dernier publié avant (unités de devise pour 1 euro) ;
-     * null si aucun taux ne peut être obtenu.
-     */
-    public function taux(string $devise, \DateTimeImmutable $jour): ?Number;
-
-    /**
-     * Même taux que taux() pour plusieurs devises et jours à la fois, obtenus en une seule demande à la source (RG-18).
+     * Taux de plusieurs devises et jours à la fois, obtenus en une seule demande à la source (RG-07, RG-18) : pour chacun, le taux publié
+     * le jour donné ou, à défaut, le dernier publié avant (unités de devise pour 1 euro).
      *
      * @param array<string, array{string, \DateTimeImmutable}> $demandes devise et jour
      *

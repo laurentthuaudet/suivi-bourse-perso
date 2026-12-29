@@ -17,6 +17,16 @@ final class CsvBce
     }
 
     /**
+     * Le texte porte l'en-tête des taux de la BCE ; un texte non vide sans cet en-tête (page d'erreur, autre format) ne dit rien de la période demandée (RG-183).
+     */
+    public static function estLisible(string $csv): bool
+    {
+        $entete = str_getcsv(preg_split('/\R/', trim($csv), 2)[0] ?? '', escape: '');
+
+        return \in_array('TIME_PERIOD', $entete, true) && \in_array('OBS_VALUE', $entete, true);
+    }
+
+    /**
      * @return array<string, Number> taux publiés (devise pour 1 euro), par jour « AAAA-MM-JJ »
      */
     public static function lire(string $csv): array

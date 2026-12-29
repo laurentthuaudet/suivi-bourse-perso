@@ -46,8 +46,17 @@ final readonly class BceHistoriqueTaux implements FournisseurHistoriqueTaux
 
         return new TauxAttendus(static function () use ($reponse): ?array {
             try {
-                // La BCE répond 404 quand aucun taux n'est publié sur la période : devise sans série.
-                return 404 === $reponse->getStatusCode() ? [] : CsvBce::lire($reponse->getContent());
+                // La BCE répond 404 pour une devise sans série, et 200 avec un corps vide pour une période sans taux publié (week-end).
+                if (404 === $reponse->getStatusCode()) {
+                    return [];
+                }
+                $csv = $reponse->getContent();
+                if ('' === trim($csv)) {
+                    return [];
+                }
+
+                // Une réponse illisible est un échec : lue comme une période sans taux, elle laisserait un trou jamais redemandé (RG-183).
+                return CsvBce::estLisible($csv) ? CsvBce::lire($csv) : null;
             } catch (ExceptionInterface) {
                 return null;
             }

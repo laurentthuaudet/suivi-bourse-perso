@@ -24,6 +24,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpKernel\Profiler\Profile;
@@ -37,9 +39,21 @@ abstract class TestFonctionnel extends WebTestCase
 
     protected KernelBrowser $client;
 
+    /**
+     * Horloge d'un test daté ; `null` : l'horloge réelle. Elle est posée avant le cours du CW8 du jour, et retirée après le test.
+     */
+    protected static function horlogeSimulee(): ?MockClock
+    {
+        return null;
+    }
+
     protected function setUp(): void
     {
         $this->client = static::createClient();
+        $horloge = static::horlogeSimulee();
+        if (null !== $horloge) {
+            Clock::set($horloge);
+        }
         CoursEnMemoire::reinitialiser();
         HistoriqueCw8EnMemoire::reinitialiser();
         // Source disponible par défaut, avec un cours du jour même (sans cours sur la période demandée, elle ne répond pas, comme la vraie) :
@@ -54,6 +68,7 @@ abstract class TestFonctionnel extends WebTestCase
     protected function tearDown(): void
     {
         ClasseurExport::nettoyer();
+        Clock::set(new NativeClock());
         parent::tearDown();
     }
 

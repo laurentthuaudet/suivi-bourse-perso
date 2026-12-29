@@ -8,12 +8,9 @@ use App\Decimal\Decimal;
 use App\Entity\Ligne;
 use App\Repository\CoursLigneRepository;
 use App\Tests\Double\CoursEnMemoire;
-use App\Tests\Double\HistoriqueCw8EnMemoire;
 use App\Tests\Double\HistoriqueLigneEnMemoire;
 use PHPUnit\Framework\Attributes\TestDox;
-use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 
 /**
  * Historique des cours d'un titre qui a reçu des actions lors d'une scission (RG-262), données fictives. Nous sommes le 08/12/2026 ;
@@ -21,17 +18,9 @@ use Symfony\Component\Clock\NativeClock;
  */
 final class HistoriqueActionsRecuesTest extends TestActionsRecues
 {
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        Clock::set(new MockClock('2026-12-08 10:00:00', 'UTC'));
-        HistoriqueCw8EnMemoire::definir('2026-12-08', '100');
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-08 10:00:00', 'UTC');
     }
 
     #[TestDox('RG-262 — Titre reçu puis vendu, cours conservés depuis la vente : récupérés à partir de la scission, valeur tracée depuis elle (scénario)')]

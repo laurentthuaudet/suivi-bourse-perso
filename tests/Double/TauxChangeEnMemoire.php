@@ -22,13 +22,17 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
     /** @var list<string> */
     private static array $demandes = [];
 
-    /** @var (\Closure(): void)|null appelé à chaque demande de taux : permet d'agir pendant la lecture d'un envoi (RG-52) */
+    /** @var list<int> nombre de taux de chaque demande à la source */
+    private static array $appels = [];
+
+    /** @var (\Closure(): void)|null appelé à chaque demande à la source : permet d'agir pendant la lecture d'un envoi (RG-52) */
     private static ?\Closure $espion = null;
 
     public static function reinitialiser(): void
     {
         self::$publies = [];
         self::$demandes = [];
+        self::$appels = [];
         self::$espion = null;
     }
 
@@ -46,6 +50,16 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
     }
 
     /**
+     * Demandes faites à la source : le nombre de taux de chacune.
+     *
+     * @return list<int>
+     */
+    public static function appels(): array
+    {
+        return self::$appels;
+    }
+
+    /**
      * @param \Closure(): void $espion
      */
     public static function espionner(\Closure $espion): void
@@ -53,21 +67,21 @@ final class TauxChangeEnMemoire implements FournisseurTauxChange
         self::$espion = $espion;
     }
 
-    public function taux(string $devise, \DateTimeImmutable $jour): ?Number
+    public function tauxGroupes(array $demandes): array
     {
-        self::$demandes[] = $devise.' '.$jour->format('Y-m-d');
+        // Comme la source réelle : rien à demander, pas de demande.
+        if ([] === $demandes) {
+            return [];
+        }
+        self::$appels[] = \count($demandes);
         if (null !== self::$espion) {
             (self::$espion)();
         }
 
-        return SerieTaux::applicable(self::$publies[$devise] ?? [], $jour);
-    }
-
-    public function tauxGroupes(array $demandes): array
-    {
         $taux = [];
         foreach ($demandes as $cle => [$devise, $jour]) {
-            $retenu = $this->taux($devise, $jour);
+            self::$demandes[] = $devise.' '.$jour->format('Y-m-d');
+            $retenu = SerieTaux::applicable(self::$publies[$devise] ?? [], $jour);
             if (null !== $retenu) {
                 $taux[$cle] = $retenu;
             }
