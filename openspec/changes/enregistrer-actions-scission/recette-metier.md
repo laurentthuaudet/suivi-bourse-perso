@@ -108,6 +108,6 @@ Vous pouvez encore les refuser. Ceux marqués « précisé » l'ont été après
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Enregistrer une scission simple | | |
-| 2. Enregistrer une scission inscrite en plusieurs rangées | | |
-| 3. Se tromper, puis se rattraper | | |
+| 1. Enregistrer une scission simple | OK | Accepté le 29/12/2026 : « Tout OK » |
+| 2. Enregistrer une scission inscrite en plusieurs rangées | OK | Accepté le 29/12/2026 : « Tout OK » |
+| 3. Se tromper, puis se rattraper | OK | Accepté le 29/12/2026 : « Tout OK » |
