@@ -18,9 +18,7 @@ use App\Tests\Double\HistoriqueLigneEnMemoire;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
-use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -30,16 +28,9 @@ final class FriseEtEnsembleTest extends TestEffets
 {
     private const string REGROUPEMENT = 'Regroupement d\'actions du 03/03/2025';
 
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        Clock::set(new MockClock('2026-12-09 10:00:00', 'Europe/Paris'));
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-09 10:00:00', 'Europe/Paris');
     }
 
     #[TestDox('RG-236 / RG-167 — Ligne avec un ancien titre : valeur non tracée, points conservés, chiffres clés complets')]

@@ -376,6 +376,28 @@ final class YahooHistoriqueLigneTest extends TestCase
         self::assertSame(IssueHistorique::Echec, $reponse->issue);
     }
 
+    #[TestDox('RG-183 — Borne de 10 s atteinte pendant la recherche par code ISIN : la demande de cours n\'est pas lancée, la réponse est en échec et non « sans résultat »')]
+    public function testRG183BorneAtteinteEntreRechercheEtCours(): void
+    {
+        $urls = [];
+        $horloge = new MockClock('2026-12-09 10:00:00', 'UTC');
+        $client = new MockHttpClient(static function (string $methode, string $url) use (&$urls, $horloge): MockResponse {
+            $urls[] = $url;
+
+            // La recherche trouve l'action, mais sa réponse n'est lue qu'au-delà de la borne.
+            return new MockResponse((static function () use ($horloge): \Generator {
+                $horloge->sleep(10.5);
+                yield '{"quotes": [{"quoteType": "EQUITY", "symbol": "NVDA"}]}';
+            })());
+        }, 'https://yahoo.test');
+
+        $reponse = self::lire($client, '2024-06-03', null, null, $horloge);
+
+        self::assertCount(1, $urls);
+        self::assertStringContainsString('/v1/finance/search', $urls[0]);
+        self::assertSame(IssueHistorique::Echec, $reponse->issue);
+    }
+
     // RG-183 — Échec
 
     #[TestDox('RG-183 — Échec : source injoignable, délai dépassé, HTTP 429 ou 500, JSON illisible, devise absente')]

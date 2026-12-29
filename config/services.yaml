@@ -33,6 +33,10 @@ when@test:
             resource: '../tests/Double/'
             public: true
 
+        # La vraie source BCE reste accessible : un test vérifie le délai de ses demandes, que ReseauInterdit refuse.
+        App\Change\BceFournisseurTauxChange:
+            public: true
+
         App\Change\FournisseurTauxChange: '@App\Tests\Double\TauxChangeEnMemoire'
         App\Cours\FournisseurCours: '@App\Tests\Double\CoursEnMemoire'
         App\Cours\FournisseurHistoriqueCw8: '@App\Tests\Double\HistoriqueCw8EnMemoire'

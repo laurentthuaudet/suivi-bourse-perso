@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Change;
 
 use App\Change\BceFournisseurTauxChange;
+use BcMath\Number;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\PropertyAccess\PropertyAccessor;
-use Symfony\Component\Yaml\Yaml;
 
 final class BceFournisseurTauxChangeTest extends TestCase
 {
@@ -27,7 +26,7 @@ final class BceFournisseurTauxChangeTest extends TestCase
     {
         $client = new MockHttpClient(new MockResponse(self::CSV), 'https://bce.test');
 
-        $taux = new BceFournisseurTauxChange($client)->taux('USD', new \DateTimeImmutable($jour));
+        $taux = self::tauxUsd($client, $jour);
 
         self::assertSame($attendu, $taux?->value);
     }
@@ -45,7 +44,7 @@ final class BceFournisseurTauxChangeTest extends TestCase
     public function testRG07RG18Requete(): void
     {
         $reponse = new MockResponse(self::CSV);
-        new BceFournisseurTauxChange(new MockHttpClient($reponse, 'https://bce.test'))->taux('USD', new \DateTimeImmutable('2026-03-07'));
+        self::tauxUsd(new MockHttpClient($reponse, 'https://bce.test'), '2026-03-07');
 
         self::assertStringStartsWith('https://bce.test/service/data/EXR/D.USD.EUR.SP00.A?', $reponse->getRequestUrl());
         self::assertStringContainsString('endPeriod=2026-03-07', $reponse->getRequestUrl());
@@ -68,23 +67,11 @@ final class BceFournisseurTauxChangeTest extends TestCase
         self::assertSame([], new BceFournisseurTauxChange(new MockHttpClient([], 'https://bce.test'))->tauxGroupes(['x' => ['GBp', new \DateTimeImmutable('2026-03-06')]]));
     }
 
-    #[TestDox('RG-18 — La BCE met jusqu\'à 14 s à répondre : le délai accordé est plus long, et borné')]
-    public function testRG18DelaiAccordeALaBce(): void
-    {
-        $configuration = Yaml::parseFile(__DIR__.'/../../../config/packages/http_client.yaml');
-
-        self::assertIsArray($configuration);
-        $client = new PropertyAccessor()->getValue($configuration, '[framework][http_client][scoped_clients][bce.client]');
-        self::assertIsArray($client);
-        self::assertSame(30, $client['timeout']);
-        self::assertSame(30, $client['max_duration']);
-    }
-
     #[TestDox('RG-07 / RG-18 — Source injoignable, erreur HTTP ou réponse vide : taux indisponible')]
     #[DataProvider('echecs')]
     public function testRG07RG18TauxIndisponible(MockResponse $reponse): void
     {
-        $taux = new BceFournisseurTauxChange(new MockHttpClient($reponse, 'https://bce.test'))->taux('USD', new \DateTimeImmutable('2026-03-02'));
+        $taux = self::tauxUsd(new MockHttpClient($reponse, 'https://bce.test'), '2026-03-02');
 
         self::assertNull($taux);
     }
@@ -99,5 +86,10 @@ final class BceFournisseurTauxChangeTest extends TestCase
         yield 'erreur serveur' => [new MockResponse('', ['http_code' => 503])];
         yield 'réponse vide' => [new MockResponse('')];
         yield 'en-têtes inattendus' => [new MockResponse("A,B\n1,2")];
+    }
+
+    private static function tauxUsd(MockHttpClient $client, string $jour): ?Number
+    {
+        return new BceFournisseurTauxChange($client)->tauxGroupes(['usd' => ['USD', new \DateTimeImmutable($jour)]])['usd'] ?? null;
     }
 }

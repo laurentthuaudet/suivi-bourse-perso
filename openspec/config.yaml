@@ -13,8 +13,9 @@ context: |
   Vocabulaire :
   - ligne : une action détenue ou l'ayant été, identifiée par son code ISIN ;
   - opération : achat, vente ou transfert entrant de l'export « Opérations » ;
-  - opération sur titres : dividende en espèces ou division d'actions de l'export
-    « Opérations sur titres » ;
+  - opération sur titres : opération de l'export « Opérations sur titres » : division d'actions, événement en argent (RG-215 : dividende,
+    réinvestissement de dividendes, remboursement de capital ou de prime d'émission…) ou événement de titres (RG-216 : fusion, regroupement,
+    scission, change, place boursière) ;
   - flux : montant en euros d'une opération, négatif quand l'argent sort, positif quand il rentre ;
   - valeur actuelle : quantité détenue × dernier cours récupéré en ligne, en euros ;
   - performance annualisée : XIRR des flux d'une ligne (année de 365 jours), plus sa valeur actuelle.

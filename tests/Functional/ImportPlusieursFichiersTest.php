@@ -185,6 +185,83 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
         self::assertSame(0, $this->nombreOperations());
     }
 
+    #[TestDox('RG-07, RG-52 — Transferts de plusieurs devises, dates et fichiers : une seule demande de taux pour l\'envoi, une fois par devise et date ; montants inchangés')]
+    public function testRG07UneSeuleDemandeDeTauxPourLEnvoi(): void
+    {
+        TauxChangeEnMemoire::publier('USD', '2026-03-05', '1.25');
+        TauxChangeEnMemoire::publier('USD', '2026-03-06', '1.60');
+        TauxChangeEnMemoire::publier('GBP', '2026-03-06', '0.80');
+
+        $this->importerPlusieurs([
+            self::fichier(Classeur::operations([
+                self::transfert('T1', '05/03/2026', 'USD'),
+                self::transfert('T2', '05/03/2026', 'USD'),
+                self::transfert('T3', '07/03/2026', 'USD'),
+            ]), 'a.xlsx'),
+            self::fichier(Classeur::operations([
+                self::transfert('T4', '06/03/2026', 'GBP'),
+                self::transfert('T5', '05/03/2026', 'USD'),
+                self::transfert('T6', '06/03/2026', 'EUR'),
+            ]), 'b.xlsx'),
+        ]);
+
+        self::assertSame([3], TauxChangeEnMemoire::appels());
+        self::assertEqualsCanonicalizing(['USD 2026-03-05', 'USD 2026-03-07', 'GBP 2026-03-06'], TauxChangeEnMemoire::demandes());
+        $montants = [];
+        foreach ($this->operations(Jeu::NVIDIA) as $operation) {
+            $montants[] = [$operation->idCourtier, $operation->montantEur()?->value, $operation->tauxChange()?->value];
+        }
+        self::assertEqualsCanonicalizing([
+            ['T1', '-800.00', '1.25000000'],
+            ['T2', '-800.00', '1.25000000'],
+            ['T3', '-625.00', '1.60000000'],
+            ['T4', '-1250.00', '0.80000000'],
+            ['T5', '-800.00', '1.25000000'],
+            ['T6', '-1000.00', null],
+        ], $montants);
+    }
+
+    #[TestDox('RG-07 — Aucun transfert en devise dans l\'envoi : aucune demande de taux')]
+    public function testRG07AucunTransfertEnDeviseAucuneDemande(): void
+    {
+        $this->importerPlusieurs([
+            self::fichier(self::fichierUnique(1), 'a.xlsx'),
+            self::fichier(Classeur::operations([self::transfert('T1', '06/03/2026', 'EUR')]), 'b.xlsx'),
+        ]);
+
+        self::assertSame([], TauxChangeEnMemoire::appels());
+        self::assertSame(2, $this->nombreOperations());
+    }
+
+    #[TestDox('RG-07, RG-52, RG-53 — Taux manquants parmi d\'autres : première ligne fautive de chaque fichier, refus réunis dans l\'ordre reçu avec ceux des fichiers illisibles, taux demandés quand même, rien d\'importé')]
+    public function testRG53TauxManquantsParmiDAutresRefus(): void
+    {
+        TauxChangeEnMemoire::publier('USD', '2026-03-05', '1.25');
+
+        $crawler = $this->importerPlusieurs([
+            self::fichier(Classeur::operations([
+                self::transfert('T1', '05/03/2026', 'USD'),
+                self::transfert('T2', '05/03/2026', 'GBP'),
+                self::transfert('T3', '02/03/2026', 'USD'),
+            ]), '1-taux.xlsx'),
+            self::fichier(Classeur::operations([Classeur::operation('C1', '10/01/2022', 'Sanofi', 'SAN:xpar', Jeu::SANOFI, 'EUR', 'Coupon', 1, '10.00 EUR', 10)]), '2-type.xlsx'),
+            self::fichier(self::fichierUnique(1), '3-valide.xlsx'),
+            self::fichier(Classeur::operations([
+                self::transfert('T4', '02/03/2026', 'USD'),
+                self::transfert('T5', '05/03/2026', 'GBP'),
+            ]), '4-taux.xlsx'),
+        ]);
+
+        self::assertSame([
+            '« 1-taux.xlsx » — Import refusé : ligne 3 du fichier, taux de change GBP du 05/03/2026 indisponible. Aucune opération n\'a été importée.',
+            '« 2-type.xlsx » — Import refusé : ligne 2 du fichier, type d\'opération « Coupon » inconnu. Aucune opération n\'a été importée.',
+            '« 4-taux.xlsx » — Import refusé : ligne 2 du fichier, taux de change USD du 02/03/2026 indisponible. Aucune opération n\'a été importée.',
+            'Aucun des 4 fichiers choisis n\'a été importé.',
+        ], self::messages($crawler));
+        self::assertSame([3], TauxChangeEnMemoire::appels());
+        self::assertSame(0, $this->nombreOperations());
+    }
+
     #[TestDox('RG-52, RG-50 — Erreur interne pendant l\'enregistrement d\'un des fichiers : aucun fichier importé')]
     public function testRG52ErreurInterne(): void
     {
@@ -655,5 +732,15 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
     private static function achat(string $id, string $date, string $nom, string $symbole): array
     {
         return Classeur::operation($id, $date, $nom, $symbole, Jeu::SANOFI, 'EUR', 'Acheter', 1, '10.00 EUR', -10);
+    }
+
+    /**
+     * Transfert entrant de 10 actions NVIDIA au cours de 100.00 dans la devise donnée.
+     *
+     * @return list<mixed>
+     */
+    private static function transfert(string $id, string $date, string $devise): array
+    {
+        return Classeur::operation($id, $date, 'NVIDIA Corp.', 'NVDA:xnas', Jeu::NVIDIA, $devise, 'Transfert entrant', 10, '100.00 '.$devise, '-');
     }
 }

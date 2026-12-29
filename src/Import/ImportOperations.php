@@ -15,6 +15,7 @@ use App\Portefeuille\EcritureOperations;
 use App\Repository\LigneRepository;
 use App\Repository\OperationIgnoreeRepository;
 use App\Repository\OperationRepository;
+use BcMath\Number;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -50,7 +51,8 @@ final readonly class ImportOperations
     }
 
     /**
-     * Phases 1 et 2 : lit chaque fichier sans refus ; tous les refus sont réunis, dans l'ordre reçu (RG-53).
+     * Phases 1 et 2 : lit chaque fichier sans refus, obtient les taux de tout l'envoi en une demande, puis calcule les montants des
+     * transferts ; tous les refus sont réunis, dans l'ordre reçu (RG-53).
      *
      * @param non-empty-list<FichierEnvoye> $fichiers
      *
@@ -60,47 +62,101 @@ final readonly class ImportOperations
      */
     private function lire(array $fichiers): array
     {
-        $lus = [];
+        $exports = [];
         $refus = [];
-        foreach ($fichiers as $fichier) {
+        foreach ($fichiers as $rang => $fichier) {
             if (null !== $fichier->refus) {
-                $refus[] = ['nom' => $fichier->nom, 'message' => $fichier->refus];
+                $refus[$rang] = ['nom' => $fichier->nom, 'message' => $fichier->refus];
                 continue;
             }
 
             try {
-                $export = $this->lecteur->lire($fichier->chemin);
-                $operations = array_map($this->avecMontantDeTransfert(...), $export->operations);
+                $exports[$rang] = $this->lecteur->lire($fichier->chemin);
+            } catch (ImportRefuse $exception) {
+                $refus[$rang] = ['nom' => $fichier->nom, 'message' => $exception->getMessage()];
+            }
+        }
+
+        $taux = $this->tauxDesTransferts($exports);
+        $lus = [];
+        foreach ($exports as $rang => $export) {
+            $fichier = $fichiers[$rang];
+            try {
+                $operations = array_map(fn (OperationLue $operation): OperationLue => $this->avecMontantDeTransfert($operation, $taux), $export->operations);
                 $lus[] = new FichierLu($fichier->chemin, $fichier->nom, $export->type, $operations);
             } catch (ImportRefuse $exception) {
-                $refus[] = ['nom' => $fichier->nom, 'message' => $exception->getMessage()];
+                $refus[$rang] = ['nom' => $fichier->nom, 'message' => $exception->getMessage()];
             }
         }
 
         if ([] !== $refus) {
-            throw EnvoiRefuse::depuis($refus, \count($fichiers));
+            ksort($refus);
+            throw EnvoiRefuse::depuis(array_values($refus), \count($fichiers));
         }
 
         return $lus;
     }
 
     /**
-     * Montant d'un transfert entrant (RG-07) ; les taux sont récupérés hors transaction.
+     * Taux des transferts entrants en devise de tout l'envoi, en une seule demande, hors transaction (RG-07).
+     *
+     * @param array<int, ExportLu> $exports fichiers lus sans refus
+     *
+     * @return array<string, Number> taux par clé « devise|jour » ; clé absente si aucun taux ne peut être obtenu
      */
-    private function avecMontantDeTransfert(OperationLue $operation): OperationLue
+    private function tauxDesTransferts(array $exports): array
+    {
+        $demandes = [];
+        foreach ($exports as $export) {
+            foreach ($export->operations as $operation) {
+                $devise = self::deviseAConvertir($operation);
+                if (null !== $devise) {
+                    $demandes[self::cleDuTaux($devise, $operation->date)] = [$devise, $operation->date];
+                }
+            }
+        }
+
+        return $this->tauxChange->tauxGroupes($demandes);
+    }
+
+    /**
+     * Montant d'un transfert entrant (RG-07).
+     *
+     * @param array<string, Number> $taux taux obtenus pour l'envoi
+     *
+     * @throws ImportRefuse
+     */
+    private function avecMontantDeTransfert(OperationLue $operation, array $taux): OperationLue
     {
         if (TypeOperation::TransfertEntrant !== $operation->type
             || null === $operation->quantite || null === $operation->cours || null === $operation->deviseCours) {
             return $operation;
         }
 
-        $taux = null;
-        if ('EUR' !== $operation->deviseCours) {
-            $taux = $this->tauxChange->taux($operation->deviseCours, $operation->date)
-                ?? throw ImportRefuse::tauxIndisponible($operation->ligneFichier, $operation->deviseCours, $operation->date);
+        $tauxDuJour = null;
+        $devise = self::deviseAConvertir($operation);
+        if (null !== $devise) {
+            $tauxDuJour = $taux[self::cleDuTaux($devise, $operation->date)]
+                ?? throw ImportRefuse::tauxIndisponible($operation->ligneFichier, $devise, $operation->date);
         }
 
-        return $operation->avecMontant(MontantTransfert::calculer($operation->quantite, $operation->cours, $taux), $taux);
+        return $operation->avecMontant(MontantTransfert::calculer($operation->quantite, $operation->cours, $tauxDuJour), $tauxDuJour);
+    }
+
+    /**
+     * Devise à convertir en euros : celle d'un transfert entrant complet coté hors euro, sinon `null`.
+     */
+    private static function deviseAConvertir(OperationLue $operation): ?string
+    {
+        return TypeOperation::TransfertEntrant === $operation->type
+            && null !== $operation->quantite && null !== $operation->cours && 'EUR' !== $operation->deviseCours
+            ? $operation->deviseCours
+            : null;
+    }
+
+    private static function cleDuTaux(string $devise, \DateTimeImmutable $jour): string
+    {
+        return $devise.'|'.$jour->format('Y-m-d');
     }
 
     /**

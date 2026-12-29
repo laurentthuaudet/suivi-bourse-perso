@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Change\BceHistoriqueTaux;
 use App\Cours\DivisionPubliee;
 use App\Cours\EtatHistorique;
 use App\Cours\IssueHistorique;
@@ -25,7 +26,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Historique des cours de chaque ligne et taux de change récupérés par « Actualiser les cours » (RG-180 à RG-186, RG-190).
@@ -38,16 +40,9 @@ final class HistoriqueLigneTest extends TestFonctionnel
     private const string NVIDIA = 'US67066G1040';
     private const string MESSAGE = 'Cours actualisés : 1 sur 1.';
 
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        $this->horloge('2026-12-08 10:00:00');
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-08 10:00:00', 'UTC');
     }
 
     // RG-180 — Historique des cours d'une ligne
@@ -487,6 +482,41 @@ final class HistoriqueLigneTest extends TestFonctionnel
 
         $this->actualiserLesCours();
 
+        self::assertSame(['2026-01-02' => '1.1'], $this->taux('USD'));
+
+        HistoriqueTauxEnMemoire::retablir();
+        $dejaDemandes = \count(HistoriqueTauxEnMemoire::demandes());
+        $this->actualiserLesCours();
+
+        self::assertSame([['USD', '2026-01-02', null], ['USD', '2023-02-15', '2026-01-02']], \array_slice(HistoriqueTauxEnMemoire::demandes(), $dejaDemandes));
+        self::assertSame(['2023-03-01' => '1.07', '2026-01-02' => '1.1'], $this->taux('USD'));
+    }
+
+    #[TestDox('RG-183 / RG-184 — Remontée des taux répondue par la BCE en 200 illisible : un échec, le complément plus ancien n\'est pas conservé')]
+    public function testRG183RemonteeIllisible(): void
+    {
+        $this->conserver($this->nvidia(), ['2024-01-02' => '48'], devise: 'USD');
+        HistoriqueLigneEnMemoire::definir(self::NVIDIA, ['2026-12-08' => '180'], 'USD');
+        $this->soldeeEnDollars('Ancienne', self::SANOFI, '2023-03-01');
+        static::getContainer()->get(TauxChangeRepository::class)->remplacer('USD', ['2026-01-02' => F::nombre('1.1')]);
+        $demandes = [];
+        $bce = new MockHttpClient(static function (string $methode, string $url) use (&$demandes): MockResponse {
+            parse_str((string) parse_url($url, \PHP_URL_QUERY), $parametres);
+            $demandes[] = $parametres['startPeriod'] ?? null;
+
+            // La remontée de la ligne connue est illisible ; le complément de la ligne ancienne, lui, serait lu.
+            return new MockResponse(match ($parametres['startPeriod'] ?? null) {
+                '2023-12-19' => '<html>Maintenance</html>',
+                '2023-02-15' => "TIME_PERIOD,OBS_VALUE\n2023-03-01,1.0700",
+                default => "TIME_PERIOD,OBS_VALUE\n",
+            });
+        }, 'https://bce.test');
+        $this->client->disableReboot();
+        static::getContainer()->set(HistoriqueTauxEnMemoire::class, new BceHistoriqueTaux($bce, Clock::get()));
+
+        $this->actualiserLesCours();
+
+        self::assertSame(['2026-01-02', '2023-12-19', '2023-02-15'], $demandes);
         self::assertSame(['2026-01-02' => '1.1'], $this->taux('USD'));
     }
 

@@ -54,6 +54,15 @@ final class HistoriqueTauxEnMemoire implements FournisseurHistoriqueTaux
     }
 
     /**
+     * La source répond de nouveau à toutes les demandes.
+     */
+    public static function retablir(): void
+    {
+        self::$enEchec = [];
+        self::$enEchecDepuis = [];
+    }
+
+    /**
      * Demandes reçues : devise, jour de début (inclus) et jour de fin (exclu), `null` jusqu'au jour même.
      *
      * @return list<array{string, string, string|null}>

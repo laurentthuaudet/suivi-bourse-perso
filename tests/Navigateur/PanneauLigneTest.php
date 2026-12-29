@@ -99,6 +99,21 @@ final class PanneauLigneTest extends NavigateurTestCase
         self::assertSame(1, $this->script('return document.querySelectorAll("#messages .message").length'), 'Le message est toujours sur la liste à la fermeture.');
     }
 
+    #[TestDox('RG-80 — Navigateur qui refuse sessionStorage : le panneau s\'ouvre et « × » le ferme, la liste retrouve son adresse')]
+    public function testRG80FermetureSansStockage(): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaListe('/?tri=gain.desc');
+        $this->script('Object.defineProperty(window, "sessionStorage", {configurable: true, get() { throw new DOMException("refusé", "SecurityError"); }})');
+
+        $this->cliquerNom(self::SANOFI);
+        $this->attendrePanneauOuvert('Sanofi');
+        $this->cliquer('#fermer-panneau');
+        $this->attendrePanneauFerme();
+
+        self::assertSame('/?tri=gain.desc', $this->adresse());
+    }
+
     #[TestDox('RG-79 — Ouverture au clavier : touche Entrée sur le nom, la sélection passe sur « Fermer » et la touche Tab ne quitte pas le panneau ; le titre annoncé est le nom de l\'instrument')]
     public function testRG79Clavier(): void
     {

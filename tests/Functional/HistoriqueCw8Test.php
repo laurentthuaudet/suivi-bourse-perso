@@ -15,7 +15,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -30,16 +29,9 @@ final class HistoriqueCw8Test extends TestFonctionnel
     private const string AVERTISSEMENT_DERNIER_COURS = 'Cours indisponible pour le CW8 : dernier cours connu du 02/12/2026 conservé.';
     private const string MESSAGE_LIGNES = 'Cours actualisés : 1 sur 1.';
 
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        Clock::set(new MockClock('2026-12-08 10:00:00', 'UTC'));
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-08 10:00:00', 'UTC');
     }
 
     // RG-106 — Historique des cours du CW8
@@ -96,7 +88,8 @@ final class HistoriqueCw8Test extends TestFonctionnel
         $ligne = F::ligne('Sanofi', self::SANOFI);
         $this->enregistrer($ligne, [F::achat($ligne, '2021-01-05', '30', '-2400', self::nouvelImport()), F::vente($ligne, '2024-03-01', '30', '2696.50', self::nouvelImport())]);
 
-        // La source ne rend que les cours de la période demandée : celui-ci est le seul dedans, celui de 2000 est hors période.
+        // La source n'a que ce cours, dans la période demandée.
+        HistoriqueCw8EnMemoire::reinitialiser();
         HistoriqueCw8EnMemoire::definir('2021-01-05', '100');
 
         $crawler = $this->actualiserLesCours();

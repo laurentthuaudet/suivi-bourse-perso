@@ -14,7 +14,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 
 /**
  * Saisie, modification, annulation et marque « traité » des événements de titres, par l'interface.
@@ -23,12 +22,6 @@ final class SaisieEffetsTest extends TestEffets
 {
     private const string FUSION = 'Fusion du 12/06/2023';
     private const string REGROUPEMENT = 'Regroupement d\'actions du 03/03/2025';
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
-    }
 
     #[TestDox('RG-224 — Regroupement avec rompus : 142 saisi pour 1 000 en gardant « Même titre » (scénario)')]
     public function testRG224RegroupementAvecRompus(): void

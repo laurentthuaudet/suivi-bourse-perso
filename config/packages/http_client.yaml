@@ -12,7 +12,7 @@ framework:
             # Taux de change de référence de la BCE (RG-07, RG-18, D6).
             bce.client:
                 base_uri: 'https://data-api.ecb.europa.eu'
-                # Réponses de 12 à 14 s constatées (délai avant le premier octet) : un peu plus du double, et une BCE muette ne bloque pas.
+                # Réponses de 12 à 14 s constatées (délai avant le premier octet) : un peu plus du double. Une BCE muette bloque la page jusqu'à ce délai, pas au-delà.
                 timeout: 30
                 max_duration: 30
                 headers:

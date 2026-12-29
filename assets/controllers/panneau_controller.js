@@ -24,28 +24,36 @@ import * as Turbo from '@hotwired/turbo';
 const MESSAGE = '#lignes-a-corriger';
 const CLE_MESSAGE = 'panneau-message';
 
-// Stockage refusé : l'origine n'est pas retenue, et le panneau s'ouvre quand même.
-function retenirLOrigine(id) {
+const CLE_POUSSE = 'panneau-pousse';
+const CLE_DEFILEMENT = 'panneau-defilement';
+
+// Stockage refusé par le navigateur : les valeurs sont gardées en mémoire le temps de la page, et le panneau s'ouvre et se ferme comme d'habitude.
+const secours = new Map();
+
+// Une valeur « null » oublie la clé.
+function retenir(cle, valeur) {
     try {
-        if (null === id) {
-            sessionStorage.removeItem(CLE_MESSAGE);
+        if (null === valeur) {
+            sessionStorage.removeItem(cle);
         } else {
-            sessionStorage.setItem(CLE_MESSAGE, id);
+            sessionStorage.setItem(cle, valeur);
         }
     } catch {
-        // La sélection reviendra sur le nom dans le tableau.
+        if (null === valeur) {
+            secours.delete(cle);
+        } else {
+            secours.set(cle, valeur);
+        }
     }
 }
 
-function origineRetenue() {
+function retenu(cle) {
     try {
-        return sessionStorage.getItem(CLE_MESSAGE);
+        return sessionStorage.getItem(cle);
     } catch {
-        return null;
+        return secours.get(cle) ?? null;
     }
 }
-const CLE_POUSSE = 'panneau-pousse';
-const CLE_DEFILEMENT = 'panneau-defilement';
 
 // Turbo n'écoute plus « popstate » (voir plus haut) : l'état doit survivre à un remplacement de page, donc le contrôleur.
 let historiqueArrete = false;
@@ -109,10 +117,10 @@ export default class extends Controller {
         } else {
             // Page sans panneau ouvert (liste, ou liste qui remplace la page ouverte, RG-37) : Turbo doit de nouveau écouter « popstate ».
             this.#reprendreLHistorique();
-            sessionStorage.removeItem(CLE_POUSSE);
-            retenirLOrigine(null);
+            retenir(CLE_POUSSE, null);
+            retenir(CLE_MESSAGE, null);
             // Ligne supprimée entre-temps (RG-37) : la position retenue pour un panneau qui ne s'ouvre pas est périmée.
-            sessionStorage.removeItem(CLE_DEFILEMENT);
+            retenir(CLE_DEFILEMENT, null);
         }
     }
 
@@ -183,7 +191,7 @@ export default class extends Controller {
             return;
         }
         this.#id = lien.dataset.panneauId;
-        retenirLOrigine(lien.closest(MESSAGE) ? this.#id : null);
+        retenir(CLE_MESSAGE, lien.closest(MESSAGE) ? this.#id : null);
         this.#adresse = url.pathname + url.search;
         this.#aPousser = true;
         this.#message('');
@@ -199,7 +207,7 @@ export default class extends Controller {
             this.#ouvrirLeDialogue();
             if (this.#aPousser) {
                 history.pushState({ panneau: true }, '', this.#adresse);
-                sessionStorage.setItem(CLE_POUSSE, this.#cleDeLEntree());
+                retenir(CLE_POUSSE, this.#cleDeLEntree());
             }
             this.#aPousser = false;
         }
@@ -214,14 +222,14 @@ export default class extends Controller {
     // Exclusion ou réintégration : la position de la liste derrière le panneau est retenue avant le remplacement de la page.
     #envoiEnCours(event) {
         if (this.#deLEcriture(event.target)) {
-            sessionStorage.setItem(CLE_DEFILEMENT, String(window.scrollY));
+            retenir(CLE_DEFILEMENT, String(window.scrollY));
         }
     }
 
     // Turbo fait défiler la page en haut une fois la visite rendue : la position est rétablie à la fin de la visite.
     #restaurerLeDefilement() {
-        const position = sessionStorage.getItem(CLE_DEFILEMENT);
-        sessionStorage.removeItem(CLE_DEFILEMENT);
+        const position = retenu(CLE_DEFILEMENT);
+        retenir(CLE_DEFILEMENT, null);
         if (null === position) {
             return;
         }
@@ -285,7 +293,7 @@ export default class extends Controller {
     #afficherUneErreur(texte) {
         this.#aPousser = false;
         // L'envoi a échoué : la page n'est pas remplacée, la position retenue ne servirait qu'à un rechargement ultérieur.
-        sessionStorage.removeItem(CLE_DEFILEMENT);
+        retenir(CLE_DEFILEMENT, null);
         this.#message(texte);
         if (!this.element.open) {
             this.#ouvrirLeDialogue();
@@ -310,7 +318,7 @@ export default class extends Controller {
 
             return;
         }
-        if (sessionStorage.getItem(CLE_POUSSE) === this.#cleDeLEntree()) {
+        if (retenu(CLE_POUSSE) === this.#cleDeLEntree()) {
             // La fermeture s'achève à l'arrivée de « popstate », que Turbo ne voit pas.
             this.#retourEnAttente = true;
             history.back();
@@ -340,7 +348,7 @@ export default class extends Controller {
         } else if (event.state?.panneau && this.#adresseDuPanneau.test(window.location.pathname)) {
             this.#id = this.#adresseDuPanneau.exec(window.location.pathname)[1];
             this.#aPousser = false;
-            sessionStorage.setItem(CLE_POUSSE, this.#cleDeLEntree());
+            retenir(CLE_POUSSE, this.#cleDeLEntree());
             this.#cadre.src = window.location.pathname + window.location.search;
         }
     }
@@ -359,7 +367,7 @@ export default class extends Controller {
     #vider() {
         this.#fermerSansHistorique();
         this.#message('');
-        sessionStorage.removeItem(CLE_POUSSE);
+        retenir(CLE_POUSSE, null);
         this.#rendreLaSelection();
     }
 
@@ -367,8 +375,8 @@ export default class extends Controller {
     // RG-248 : ouvert depuis le message, sur le nom dans le message ; à défaut dans le tableau ; à défaut (ligne masquée par la recherche, ou disparue
     // parce que rattachée à une autre) sur le champ de recherche.
     #rendreLaSelection() {
-        const origine = origineRetenue();
-        retenirLOrigine(null);
+        const origine = retenu(CLE_MESSAGE);
+        retenir(CLE_MESSAGE, null);
         const liens = (id) => [...document.querySelectorAll(`a[data-panneau-lien][data-panneau-id="${id}"]`)];
         const horsDuMessage = (id) => liens(id).find((lien) => !lien.closest(MESSAGE));
         if (null === origine) {

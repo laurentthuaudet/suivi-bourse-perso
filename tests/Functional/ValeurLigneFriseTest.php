@@ -13,9 +13,7 @@ use App\Repository\EtatHistoriqueLigneRepository;
 use App\Repository\TauxChangeRepository;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\TestDox;
-use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\DomCrawler\Crawler;
 
 /**
@@ -28,16 +26,9 @@ final class ValeurLigneFriseTest extends TestFonctionnel
     private const string LVMH = 'FR0000121014';
     private const string NVIDIA = 'US67066G1040';
 
-    protected function setUp(): void
+    protected static function horlogeSimulee(): MockClock
     {
-        parent::setUp();
-        Clock::set(new MockClock('2026-12-09 10:00:00', 'UTC'));
-    }
-
-    protected function tearDown(): void
-    {
-        Clock::set(new NativeClock());
-        parent::tearDown();
+        return new MockClock('2026-12-09 10:00:00', 'UTC');
     }
 
     #[TestDox('RG-177 — Achat de 2 actions le 02/01/2025 (500,00 €), 550,00 € le 03/03/2025 : la clé « ligne » donne 1 000,00 € et 1 100,00 € (scénario « Achat puis hausse du cours »)')]

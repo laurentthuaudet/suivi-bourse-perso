@@ -21,7 +21,7 @@ final class HistoriqueCw8EnMemoireTest extends TestCase
     {
         HistoriqueCw8EnMemoire::reinitialiser();
         Clock::set(new MockClock('2026-12-08 10:00:00', 'UTC'));
-        foreach (['2020-01-02', '2020-01-03', '2020-02-03', '2026-12-07', '2026-12-08', '2026-12-09'] as $jour) {
+        foreach (['2020-01-02', '2020-01-03', '2020-02-03', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'] as $jour) {
             HistoriqueCw8EnMemoire::definir($jour, '100');
         }
     }
@@ -36,7 +36,7 @@ final class HistoriqueCw8EnMemoireTest extends TestCase
      * @param list<string>|null $attendus
      */
     #[DataProvider('periodes')]
-    #[TestDox('RG-106 — Doublure : seuls les cours du jour de début (inclus) au jour de fin (exclu) sont rendus, sans fin demandée jusqu\'au jour même de l\'horloge inclus, pas au-delà')]
+    #[TestDox('RG-106 — Doublure : seuls les cours du jour de début (inclus) au jour de fin (exclu) sont rendus, sans fin demandée jusqu\'à « maintenant » + 1 jour de l\'horloge (le lendemain inclus, pas le surlendemain)')]
     public function testRG106LaPeriodeFiltreLesCours(string $du, ?string $au, ?array $attendus): void
     {
         $reponse = new HistoriqueCw8EnMemoire()->demander(new \DateTimeImmutable($du), null === $au ? null : new \DateTimeImmutable($au))->cours();

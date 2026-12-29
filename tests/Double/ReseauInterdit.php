@@ -11,8 +11,16 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  */
 final class ReseauInterdit
 {
-    public function __invoke(string $methode, string $url): ResponseInterface
+    /** @var array<mixed> options de la dernière demande refusée, telles que le transport les aurait reçues */
+    public static array $dernieresOptions = [];
+
+    /**
+     * @param array<mixed> $options
+     */
+    public function __invoke(string $methode, string $url, array $options = []): ResponseInterface
     {
+        self::$dernieresOptions = $options;
+
         throw new \LogicException(\sprintf('Appel réseau interdit en test : %s %s', $methode, $url));
     }
 }
