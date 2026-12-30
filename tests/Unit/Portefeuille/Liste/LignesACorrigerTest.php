@@ -196,8 +196,8 @@ final class LignesACorrigerTest extends TestCase
         yield 'achat jamais importé' => [static fn (Ligne $l): array => [$vente($l, '600')], [self::VENDUES]];
         yield 'quantité exactement nulle' => [static fn (Ligne $l): array => [$achat($l), $vente($l, '10')], []];
         yield 'achat exclu, pas la vente' => [static fn (Ligne $l): array => [F::exclue($achat($l)), $vente($l, '10')], [self::VENDUES]];
-        yield 'vente antérieure à l\'achat, quantité finale nulle' => [static fn (Ligne $l): array => [$vente($l, '10', '2024-02-01'), $achat($l)], []];
-        yield 'vente antérieure à l\'achat, quantité finale positive' => [static fn (Ligne $l): array => [$vente($l, '5', '2024-02-01'), $achat($l)], []];
+        yield 'vente antérieure à l\'achat, quantité finale nulle' => [static fn (Ligne $l): array => [$vente($l, '10', '2024-02-01'), $achat($l)], [self::VENDUES.' le 01/02/2024']];
+        yield 'vente antérieure à l\'achat, quantité finale positive' => [static fn (Ligne $l): array => [$vente($l, '5', '2024-02-01'), $achat($l)], [self::VENDUES.' le 01/02/2024']];
         yield 'événement marqué comme traité, quantité négative' => [static fn (Ligne $l): array => [$achat($l), F::traite($evenement($l)), $vente($l, '12')], [self::VENDUES]];
         yield 'événement en attente, quantité négative : sa mention suffit' => [static fn (Ligne $l): array => [$achat($l), $evenement($l), $vente($l, '12')], [self::EVENEMENT]];
         yield 'division sans ratio, quantité négative : sa mention suffit' => [static fn (Ligne $l): array => [$achat($l), F::division($l, '2025-03-03', null), $vente($l, '12')], [self::DIVISION]];

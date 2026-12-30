@@ -45,6 +45,34 @@ final class LignesACorrigerPresentationTest extends NavigateurTestCase
         }
     }
 
+    #[TestDox('RG-67 / RG-246 / RG-270 / RG-271 / RG-272 — Les deux motifs datés à 360 pixels : retour à la ligne, sans défilement horizontal, au message et au panneau')]
+    public function testRG67MotifsDatesA360Pixels(): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'presentation.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $em->persist($import);
+        $ligne = F::ligne('Alpha', 'FR0000000001');
+        $em->persist($ligne);
+        $em->persist(F::vente($ligne, '2023-06-12', '10', '0', $import));
+        $em->persist(F::achat($ligne, '2023-07-03', '25', '-100', $import));
+        $em->flush();
+        $this->cdp('Emulation.setDeviceMetricsOverride', ['width' => 360, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
+
+        $liste = $this->navigateur->request('GET', '/');
+
+        self::assertStringContainsString('vente à 0,00 € du 12/06/2023 sans achat équivalent ; plus d\'actions vendues que détenues le 12/06/2023', $liste->filter('#lignes-a-corriger li')->text());
+        self::assertFalse($this->script('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
+
+        $this->navigateur->request('GET', '/ligne/'.$ligne->getId());
+        $this->navigateur->waitForVisibility('#vente-sans-achat');
+
+        self::assertTrue($this->script(<<<'JS'
+            const e = document.querySelector('#vente-sans-achat');
+            const r = e.getBoundingClientRect();
+            return r.left >= 0 && r.right <= document.documentElement.clientWidth && e.scrollWidth <= e.clientWidth;
+            JS), 'L\'explication tient dans la fenêtre.');
+    }
+
     /**
      * @return iterable<string, array{int, string}>
      */

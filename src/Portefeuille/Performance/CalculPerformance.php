@@ -73,6 +73,8 @@ final class CalculPerformance
             periodes: PeriodesDetention::depuis($operations->parcours),
             anciensTitres: $operations->anciensTitres,
             saisiesAVerifier: $operations->saisiesAVerifier(),
+            venteSansAchat: VenteSansAchat::premierJour($operations->retenues),
+            premierJourDeManque: QuantiteDetenue::premierJourDeManque($operations->parcours),
         );
     }
 
