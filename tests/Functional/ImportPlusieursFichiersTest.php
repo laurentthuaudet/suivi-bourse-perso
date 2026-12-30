@@ -168,6 +168,24 @@ final class ImportPlusieursFichiersTest extends TestFonctionnel
         self::assertSame(['Nom d\'origine', 'ORI:xpar'], [$this->ligne(Jeu::SANOFI)->instrument, $this->ligne(Jeu::SANOFI)->symbole]);
     }
 
+    #[TestDox('RG-52 / RG-53 — Un fichier abîmé parmi deux : son message sous son nom, aucun fichier importé (RG-02)')]
+    public function testRG52RG53FichierAbime(): void
+    {
+        $abime = Classeur::sommeFaussee(self::fichierUnique(2), 'xl/worksheets/sheet1.xml');
+
+        $crawler = $this->importerPlusieurs([
+            self::fichier(self::fichierUnique(1), 'valide.xlsx'),
+            self::fichier($abime, 'abime.xlsx'),
+        ]);
+
+        self::assertSame([
+            '« abime.xlsx » — '.ImportRefuse::FICHIER_NON_RECONNU,
+            'Aucun des 2 fichiers choisis n\'a été importé.',
+        ], self::messages($crawler));
+        self::assertSame(0, $this->nombreOperations());
+        self::assertSame(0, $this->entityManager()->getRepository(Import::class)->count([]));
+    }
+
     #[TestDox('RG-52, RG-07 — Taux de change indisponible pour un seul fichier : aucun fichier importé')]
     public function testRG52TauxIndisponible(): void
     {

@@ -296,6 +296,17 @@ final class ImportTest extends TestFonctionnel
         self::assertSame([ImportRefuse::FICHIER_NON_RECONNU], self::messages($crawler));
     }
 
+    #[TestDox('RG-02 — Fichier Excel abîmé (montant altéré, somme de contrôle fausse) : « Fichier non reconnu… », aucune opération enregistrée')]
+    public function testRG02FichierAbime(): void
+    {
+        $valide = Classeur::operations([Classeur::operation('1001', '05/01/2021', 'Air Liquide SA', 'AI:xpar', Jeu::AIR_LIQUIDE, 'EUR', 'Acheter', 1, '150.00 EUR', -1234.56)]);
+
+        $crawler = $this->importer(Classeur::montantAltere($valide, '-1234.56', '-1274.56'));
+
+        self::assertSame([ImportRefuse::FICHIER_NON_RECONNU], self::messages($crawler));
+        self::assertSame(0, $this->nombreOperations());
+    }
+
     #[TestDox('RG-02 — Fichier .xlsx vide (en-têtes seuls) : « 0 opération(s) importée(s), 0 déjà présente(s) ignorée(s). »')]
     public function testRG02FichierVide(): void
     {
