@@ -17,13 +17,15 @@ use BcMath\Number;
 final readonly class PerformanceLigne
 {
     /**
-     * @param list<Flux>            $flux                     flux de la ligne, valeur actuelle comprise
-     * @param list<Flux>            $fluxOperations           flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
-     * @param IndicateursListe|null $indicateursListe         durée de détention et écart avec le CW8, renseignés par le portefeuille (qui connaît la date du jour
-     *                                                        et la série du CW8) pour les lignes de la liste uniquement ; `null` sinon
-     * @param int                   $nombreEvenementsDeTitres événements de titres en attente (RG-223)
-     * @param list<Ligne>           $anciensTitres            titres rattachés à la ligne (RG-228)
-     * @param list<EffetApplique>   $saisiesAVerifier         effets et rattachements recalculés en proportion (RG-231)
+     * @param list<Flux>              $flux                     flux de la ligne, valeur actuelle comprise
+     * @param list<Flux>              $fluxOperations           flux des seules opérations retenues (RG-90), valeur actuelle exclue : ils alimentent le placement CW8 (RG-101)
+     * @param IndicateursListe|null   $indicateursListe         durée de détention et écart avec le CW8, renseignés par le portefeuille (qui connaît la date du jour
+     *                                                          et la série du CW8) pour les lignes de la liste uniquement ; `null` sinon
+     * @param int                     $nombreEvenementsDeTitres événements de titres en attente (RG-223)
+     * @param list<Ligne>             $anciensTitres            titres rattachés à la ligne (RG-228)
+     * @param list<EffetApplique>     $saisiesAVerifier         effets et rattachements recalculés en proportion (RG-231)
+     * @param \DateTimeImmutable|null $venteSansAchat           premier jour d'une vente à 0,00 € sans achat équivalent (RG-270)
+     * @param \DateTimeImmutable|null $premierJourDeManque      premier jour à la fin duquel il manquait des actions (RG-271)
      */
     public function __construct(
         public Ligne $ligne,
@@ -45,6 +47,8 @@ final readonly class PerformanceLigne
         public private(set) ?IndicateursListe $indicateursListe = null,
         public array $anciensTitres = [],
         public array $saisiesAVerifier = [],
+        public ?\DateTimeImmutable $venteSansAchat = null,
+        public ?\DateTimeImmutable $premierJourDeManque = null,
     ) {
     }
 

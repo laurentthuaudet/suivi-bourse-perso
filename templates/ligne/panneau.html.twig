@@ -30,6 +30,11 @@
         <p class="message message-avertissement saisie-a-verifier">Quantité modifiée avant le {{ date|date('d/m/Y') }} : le nombre d'actions saisi a été recalculé en proportion. Vérifiez-le.</p>
     {% endfor %}
 
+    {# RG-272 : la solution dépend de la nature du transfert. #}
+    {% if performance.venteSansAchat %}
+        <p id="vente-sans-achat" class="message message-avertissement">La vente à 0,00 € du {{ performance.venteSansAchat|date('d/m/Y') }} n'a pas d'achat équivalent ce jour-là : elle compte comme une perte. Si vous avez transféré ces actions sur un autre de vos comptes, importez aussi ses opérations. Sinon, excluez la vente du calcul : ces actions compteront comme encore détenues.</p>
+    {% endif %}
+
     <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
         <div class="chiffre" id="ligne-performance">
             <dt>Performance annualisée</dt>

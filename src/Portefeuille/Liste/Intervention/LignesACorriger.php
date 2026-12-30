@@ -53,9 +53,18 @@ final class LignesACorriger
         if ([] !== $performance->saisiesAVerifier) {
             $motifs[] = 'nombre d\'actions à vérifier';
         }
-        // RG-247 : un événement, un ratio ou un nombre à vérifier peuvent être la cause du manque : leur motif suffit.
-        if ([] === $motifs && QuantiteDetenue::manqueDesActions($performance->quantite)) {
-            $motifs[] = 'plus d\'actions vendues que détenues';
+        // RG-247, RG-271 : un événement, un ratio ou un nombre à vérifier peuvent être la cause du manque : leur motif suffit.
+        $manqueExplique = [] !== $motifs;
+        if (null !== $performance->venteSansAchat) {
+            $motifs[] = \sprintf('vente à 0,00 € du %s sans achat équivalent', $performance->venteSansAchat->format('d/m/Y'));
+        }
+        if (!$manqueExplique) {
+            // RG-271 : la date d'un manque passé n'est donnée que s'il ne manque plus rien aujourd'hui.
+            if (QuantiteDetenue::manqueDesActions($performance->quantite)) {
+                $motifs[] = 'plus d\'actions vendues que détenues';
+            } elseif (null !== $performance->premierJourDeManque) {
+                $motifs[] = \sprintf('plus d\'actions vendues que détenues le %s', $performance->premierJourDeManque->format('d/m/Y'));
+            }
         }
         if (null !== $divisionNonSuivie) {
             $motifs[] = \sprintf('division du %s absente de vos opérations', $divisionNonSuivie->format('d/m/Y'));

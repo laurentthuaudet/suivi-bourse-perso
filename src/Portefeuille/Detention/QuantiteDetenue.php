@@ -42,6 +42,14 @@ final readonly class QuantiteDetenue
         return $quantite->compare('-0.01') <= 0;
     }
 
+    /**
+     * RG-271 : premier jour à la fin duquel il manquait des actions ; `null` s'il n'y en a pas.
+     */
+    public static function premierJourDeManque(ParcoursQuantites $parcours): ?\DateTimeImmutable
+    {
+        return array_find($parcours->jours, static fn (JourDeParcours $jour): bool => self::manqueDesActions($jour->apresVentes))?->date;
+    }
+
     public function estDetenue(): bool
     {
         return self::estStrictementPositive($this->quantite);
