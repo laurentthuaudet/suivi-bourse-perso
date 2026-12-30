@@ -103,7 +103,7 @@ final readonly class ValeurDeLaLigne
 
         // RG-188, RG-237 : une division ou un effet sans équivalent chez la source des cours.
         $dernierConserve = $historique->cours->dernierJour();
-        $concordance = ConcordanceDivisions::calculer(self::changements($divisionsCourtier, $operations->parcours), $historique->divisions, $dernierConserve?->format('Y-m-d'));
+        $concordance = ConcordanceDivisions::calculer(self::changements($divisionsCourtier, $operations), $historique->divisions, $dernierConserve?->format('Y-m-d'));
         $sansPaire = $concordance->premierSansPaire;
         if (null !== $sansPaire) {
             $jour = new \DateTimeImmutable($sansPaire->jour);
@@ -134,15 +134,17 @@ final readonly class ValeurDeLaLigne
     }
 
     /**
-     * Ce que la source des cours doit avoir publié : les divisions du courtier, et les effets qui changent le nombre d'actions du même titre
-     * (RG-237). Un effet au nombre inchangé n'attend aucune division.
+     * Ce que la source des cours publie comme une division : les divisions du courtier, les effets qui changent le nombre d'actions du même
+     * titre (RG-237) et les actions gratuites reçues un même jour, comparées à la quantité de la veille (RG-269). Un effet au nombre inchangé
+     * n'attend aucune division.
      *
      * @param array<string, Number> $divisions ratio par jour « AAAA-MM-JJ »
      *
      * @return list<ChangementAttendu>
      */
-    private static function changements(array $divisions, ParcoursQuantites $parcours): array
+    private static function changements(array $divisions, OperationsLigne $operations): array
     {
+        $parcours = $operations->parcours;
         $changements = [];
         foreach ($divisions as $jour => $ratio) {
             $changements[] = ChangementAttendu::division($jour, $ratio);
@@ -152,6 +154,17 @@ final readonly class ValeurDeLaLigne
             if (null !== $evenement && null === $applique->effet->ligneCible && 0 !== $applique->avant->round(6)->compare($applique->apres)) {
                 $changements[] = ChangementAttendu::effet($evenement->date->format('Y-m-d'), $evenement->type->libelle(), $applique->avant, $applique->apres);
             }
+        }
+        $gratuites = [];
+        foreach ($operations->distributions as $distribution) {
+            if (TypeOperation::ActionsGratuites === $distribution->operation->type) {
+                $jour = $distribution->operation->date->format('Y-m-d');
+                $gratuites[$jour] = ($gratuites[$jour] ?? new Number(0))->add($distribution->quantite());
+            }
+        }
+        foreach ($gratuites as $jour => $recues) {
+            $veille = $parcours->quantiteLaVeille($jour);
+            $changements[] = ChangementAttendu::actionsGratuites($jour, $veille, $veille->add($recues));
         }
 
         return $changements;

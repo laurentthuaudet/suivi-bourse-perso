@@ -23,7 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Actions reçues lors d'une scission : boîte de saisie et bouton d'annulation du panneau (RG-252 à RG-258).
+ * Actions reçues lors d'une scission ou d'une émission d'actions gratuites : boîte de saisie et bouton d'annulation du panneau
+ * (RG-252 à RG-258, RG-266).
  */
 final class ActionsRecuesController extends AbstractController
 {
@@ -40,7 +41,7 @@ final class ActionsRecuesController extends AbstractController
     }
 
     /**
-     * Saisie des actions reçues d'une scission (RG-252) ; `?reception=` désigne la saisie modifiée.
+     * Saisie des actions reçues d'un événement (RG-252, RG-266) ; `?reception=` désigne la saisie modifiée.
      */
     #[Route('/ligne/{id}/operation/{operation}/actions-recues', name: 'ligne_actions_recues', methods: ['GET', 'POST'], requirements: ['id' => '\d+', 'operation' => '\d+'])]
     public function saisir(?Ligne $ligne, int $operation, Request $request): Response
@@ -67,7 +68,8 @@ final class ActionsRecuesController extends AbstractController
             return $this->afficherLaBoite($ligne, $contexte, $formulaire, $request, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $titre = $formulaire->get('titre')->getData();
+        // RG-266 : sans champ « Titre reçu », le titre est celui de l'événement.
+        $titre = $formulaire->has('titre') ? $formulaire->get('titre')->getData() : null;
         $absent = ActionsRecuesType::TITRE_ABSENT === $titre;
         $resultat = $this->saisies->enregistrer(
             $ligne,
@@ -114,7 +116,7 @@ final class ActionsRecuesController extends AbstractController
     }
 
     /**
-     * Message de succès, puis panneau de la ligne qui affiche le titre de la scission : celle de l'adresse a pu être supprimée (RG-258).
+     * Message de succès, puis panneau de la ligne qui affiche le titre de l'événement : celle de l'adresse a pu être supprimée (RG-258).
      */
     private function terminer(string $message, ResultatSaisie $resultat, Ligne $ligne, Request $request): Response
     {
@@ -150,6 +152,7 @@ final class ActionsRecuesController extends AbstractController
         ], [
             'action' => $this->generateUrl('ligne_actions_recues', ['id' => $ligne->getId(), 'operation' => $idEvenement]
                 + (null === $idSaisie ? [] : ['reception' => $idSaisie]) + $etat->parametres()),
+            'titre_au_choix' => $contexte->evenement->type->titreRecuAuChoix(),
             'titres' => $contexte->titres,
             'anciens' => array_values(array_filter($contexte->titres, $contexte->estAncien(...))),
         ]);

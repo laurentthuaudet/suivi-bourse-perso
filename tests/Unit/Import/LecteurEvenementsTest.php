@@ -35,6 +35,7 @@ final class LecteurEvenementsTest extends TestCase
         'Regroupement d\'actions' => TypeOperation::Regroupement,
         'Scission ou distribution de BSA' => TypeOperation::Scission,
         'Scission ou distribution de BSA - Contre-passation' => TypeOperation::ContrePassationScission,
+        'Émission d\'actions gratuites' => TypeOperation::ActionsGratuites,
         'Change' => TypeOperation::Change,
         'Place boursière' => TypeOperation::PlaceBoursiere,
     ];
@@ -224,6 +225,7 @@ final class LecteurEvenementsTest extends TestCase
     {
         yield 'RG-21 — « Coupon »' => ['Coupon', '10', 'événement « Coupon » inconnu'];
         yield 'RG-21 — autre casse' => ['fusion', '0', 'événement « fusion » inconnu'];
+        yield 'RG-216 / RG-21 — contre-passation d\'actions gratuites, jamais observée' => ['Émission d\'actions gratuites - Contre-passation', '0', 'événement « Émission d\'actions gratuites - Contre-passation » inconnu'];
         yield 'RG-21 — majuscules' => ['DIVIDENDE OPTIONNEL', '1', 'événement « DIVIDENDE OPTIONNEL » inconnu'];
 
         foreach (array_keys(self::EN_ARGENT) as $evenement) {

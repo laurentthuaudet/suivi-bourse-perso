@@ -23,6 +23,7 @@ enum TypeOperation: string
     case Regroupement = 'regroupement';
     case Scission = 'scission';
     case ContrePassationScission = 'scission_annulee';
+    case ActionsGratuites = 'actions_gratuites';
     case Change = 'change';
     case PlaceBoursiere = 'place_boursiere';
 
@@ -46,6 +47,7 @@ enum TypeOperation: string
             self::Regroupement => 'Regroupement d\'actions',
             self::Scission => 'Scission ou distribution de BSA',
             self::ContrePassationScission => 'Scission ou distribution de BSA - Contre-passation',
+            self::ActionsGratuites => 'Émission d\'actions gratuites',
             self::Change => 'Change',
             self::PlaceBoursiere => 'Place boursière',
         };
@@ -59,13 +61,13 @@ enum TypeOperation: string
             self::Dividende, self::ReinvestissementDividendes, self::DividendeOptionnel, self::ContrePassationDividende,
             self::RemboursementPrime, self::RemboursementCapital => FamilleOperation::SommePercue,
             self::Division => FamilleOperation::Division,
-            self::Fusion, self::Regroupement, self::Scission, self::ContrePassationScission, self::Change,
-            self::PlaceBoursiere => FamilleOperation::EvenementDeTitres,
+            self::Fusion, self::Regroupement, self::Scission, self::ContrePassationScission, self::ActionsGratuites,
+            self::Change, self::PlaceBoursiere => FamilleOperation::EvenementDeTitres,
         };
     }
 
     /**
-     * Événement dont l'utilisateur peut saisir l'effet (RG-224) ; les scissions se marquent seulement comme traitées.
+     * Événement dont l'utilisateur peut saisir l'effet (RG-224) ; les scissions et les émissions d'actions gratuites n'en ont pas.
      */
     public function accepteUnEffet(): bool
     {
@@ -76,9 +78,17 @@ enum TypeOperation: string
     }
 
     /**
-     * Événement sur lequel l'utilisateur saisit les actions reçues d'un titre (RG-252).
+     * Événement sur lequel l'utilisateur saisit les actions reçues d'un titre (RG-252, RG-266).
      */
     public function distribueDesActions(): bool
+    {
+        return self::Scission === $this || self::ActionsGratuites === $this;
+    }
+
+    /**
+     * Le titre reçu se choisit (RG-253) ; sinon c'est celui de l'événement (RG-266).
+     */
+    public function titreRecuAuChoix(): bool
     {
         return self::Scission === $this;
     }

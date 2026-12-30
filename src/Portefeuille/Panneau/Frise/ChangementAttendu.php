@@ -7,8 +7,9 @@ namespace App\Portefeuille\Panneau\Frise;
 use BcMath\Number;
 
 /**
- * Changement du nombre d'actions d'un même titre, que la source des cours doit avoir publié comme une division : une division d'actions
- * (RG-187) ou l'effet d'un événement (RG-237). Chacun a sa règle de concordance.
+ * Changement du nombre d'actions d'un même titre, que la source des cours publie comme une division : une division d'actions (RG-187),
+ * l'effet d'un événement (RG-237) ou des actions gratuites (RG-269). Les deux premiers doivent avoir été publiés (RG-188) ; des actions
+ * gratuites peuvent ne pas l'être.
  */
 final readonly class ChangementAttendu
 {
@@ -21,6 +22,7 @@ final readonly class ChangementAttendu
         private ?Number $ratio,
         private ?Number $avant,
         private ?Number $apres,
+        public bool $publicationExigee = true,
     ) {
     }
 
@@ -42,16 +44,24 @@ final readonly class ChangementAttendu
     }
 
     /**
-     * Un effet concorde si la quantité d'avant multipliée par le ratio publié donne le nombre saisi à moins d'une action près : les rompus.
+     * @param string $jour « AAAA-MM-JJ »
+     */
+    public static function actionsGratuites(string $jour, Number $avant, Number $apres): self
+    {
+        return new self($jour, null, null, $avant, $apres, false);
+    }
+
+    /**
+     * Un effet ou des actions gratuites concordent si la quantité d'avant multipliée par le ratio publié donne le nombre saisi à moins d'une action près : les rompus.
      */
     public function concorde(Number $ratioPublie): bool
     {
         if (null !== $this->ratio) {
             return self::absolu($this->ratio->sub($ratioPublie))->compare(self::TOLERANCE_RATIO) <= 0;
         }
-        $obtenu = ($this->avant ?? throw new \LogicException('Un effet a une quantité d\'avant.'))->mul($ratioPublie);
+        $obtenu = ($this->avant ?? throw new \LogicException('Sans ratio, un changement a une quantité d\'avant.'))->mul($ratioPublie);
 
-        return self::absolu($obtenu->sub($this->apres ?? throw new \LogicException('Un effet a un nombre obtenu.')))->compare(1) < 0;
+        return self::absolu($obtenu->sub($this->apres ?? throw new \LogicException('Sans ratio, un changement a un nombre obtenu.')))->compare(1) < 0;
     }
 
     private static function absolu(Number $nombre): Number
