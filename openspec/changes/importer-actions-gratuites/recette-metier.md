@@ -80,5 +80,5 @@ Vous pouvez encore les refuser. Ceux marqués « précisé » l'ont été après
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Importer l'émission et saisir les actions reçues | | |
-| 2. Se tromper de nombre, puis se rattraper | | |
+| 1. Importer l'émission et saisir les actions reçues | OK | Accepté le 30/12/2026 : « Tout OK » |
+| 2. Se tromper de nombre, puis se rattraper | OK | Accepté le 30/12/2026 : « Tout OK » |
