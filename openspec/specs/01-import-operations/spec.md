@@ -351,11 +351,11 @@ L'application SHALL importer comme événements en argent, sans ajouter ni retir
 - **THEN** la ligne Alpha a un flux de 23,70 € et détient toujours 20 actions
 
 ### Requirement: RG-216 Événements de titres
-L'application SHALL importer et conserver comme événements de titres les événements « Fusion », « Regroupement d'actions », « Scission ou distribution de BSA », « Scission ou distribution de BSA - Contre-passation », « Change » et « Place boursière » de l'export « Opérations sur titres ». Tant qu'aucun effet n'est saisi (RG-224), un événement de titres ne modifie ni la quantité détenue (RG-09), ni le statut, ni les périodes de détention.
+L'application SHALL importer et conserver comme événements de titres « Fusion », « Regroupement d'actions », « Scission ou distribution de BSA », « Scission ou distribution de BSA - Contre-passation », « Émission d'actions gratuites », « Change » et « Place boursière » de l'export « Opérations sur titres ». Sans effet (RG-224) ni actions reçues (RG-252, RG-266) saisis, un événement de titres ne modifie ni la quantité détenue (RG-09), ni le statut, ni les périodes de détention.
 
 #### Scenario: Fichier contenant une fusion
-- **WHEN** l'utilisateur importe un export « Opérations sur titres » jamais importé, d'un « Dividende en espèces » et d'une « Fusion » au montant de 0
-- **THEN** le message « 2 opération(s) importée(s), 0 déjà présente(s) ignorée(s). » est affiché
+- **WHEN** l'utilisateur importe un export « Opérations sur titres » jamais importé, d'un « Dividende en espèces », d'une « Fusion » au montant de 0 et d'une « Émission d'actions gratuites »
+- **THEN** le message « 3 opération(s) importée(s), 0 déjà présente(s) ignorée(s). » est affiché
 
 #### Scenario: Regroupement d'une ligne détenue
 - **WHEN** la ligne Alpha détient 1 000 actions et l'utilisateur importe un « Regroupement d'actions » de cette ligne
@@ -380,7 +380,7 @@ Une opération dont le nom d'instrument commence par « * » (« **See Alpha »,
 - **THEN** la ligne s'affiche toujours « Alpha »
 
 ### Requirement: RG-240 Effets supprimés avec un import
-La suppression d'un import (RG-32) SHALL supprimer aussi l'effet (RG-224), les actions reçues (RG-252) et la marque « traité » (RG-232) saisis sur chaque événement de cet import, ainsi que tout rattachement (RG-226, RG-227) dont l'ancien ou le nouveau titre est supprimé (RG-33). Un ancien titre qui a encore des opérations redevient alors une ligne séparée. Dans la confirmation (RG-31), <x> est le nombre de ces saisies, chacune comptée une fois.
+La suppression d'un import (RG-32) SHALL supprimer aussi l'effet (RG-224), les actions reçues (RG-252, RG-266) et la marque « traité » (RG-232) saisis sur chaque événement de cet import, ainsi que tout rattachement (RG-226, RG-227) dont l'ancien ou le nouveau titre est supprimé (RG-33). Un ancien titre qui a encore des opérations redevient alors une ligne séparée. Dans la confirmation (RG-31), <x> est le nombre de ces saisies, chacune comptée une fois.
 
 #### Scenario: Import portant une fusion rattachée
 - **WHEN** l'import à supprimer n'a créé que la « Fusion » de la ligne Alpha, qui la rattache à la ligne Alpha NV, et l'utilisateur confirme la suppression
