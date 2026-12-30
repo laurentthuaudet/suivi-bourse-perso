@@ -73,6 +73,10 @@ final class LecteurExportCourtier
         'Place boursière' => TypeOperation::PlaceBoursiere,
     ];
 
+    public function __construct(private readonly IntegriteArchive $integrite = new IntegriteArchive())
+    {
+    }
+
     /**
      * @throws ImportRefuse
      */
@@ -86,22 +90,87 @@ final class LecteurExportCourtier
         }
 
         $lecteur = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $erreurDeFlux = null;
+        self::retenirErreursDeFluxZip($erreurDeFlux);
         try {
-            $lecteur->open($chemin);
-            $lignes = $this->lignesDuPremierOnglet($lecteur);
+            try {
+                $lecteur->open($chemin);
+                $lignes = $this->lignesDuPremierOnglet($lecteur);
+            } catch (OpenSpoutException|\ValueError $erreur) {
+                throw $erreur;
+            } catch (\Throwable $erreur) {
+                // Une archive abîmée fait aussi échouer OpenSpout hors de ses exceptions : elle est jugée d'abord. Rien n'est
+                // absorbé, l'erreur d'une archive intacte et lue sans incident est relancée telle quelle.
+                $this->controlerLaLecture($chemin, $erreurDeFlux, $erreur);
+
+                throw $erreur;
+            }
             if (array_key_last($lignes) > self::LIGNES_MAX) {
                 throw ImportRefuse::fichierTropVolumineux();
             }
 
-            return $this->analyser($lignes);
+            // La lecture n'est jugée qu'ici : un refus déjà acquis (RG-20, « Fichier non reconnu ») ne coûte pas la relecture
+            // de l'archive, et aucun autre résultat n'est tiré d'un contenu peut-être altéré.
+            try {
+                $export = $this->analyser($lignes);
+            } catch (ImportRefuse $refus) {
+                if (ImportRefuse::FICHIER_NON_RECONNU !== $refus->getMessage()) {
+                    $this->controlerLaLecture($chemin, $erreurDeFlux, $refus);
+                }
+
+                throw $refus;
+            }
+            $this->controlerLaLecture($chemin, $erreurDeFlux);
+
+            return $export;
         } catch (OpenSpoutException|\ValueError $erreur) {
             throw ImportRefuse::fichierNonReconnu($erreur);
         } finally {
-            $lecteur->close();
-            // Une lecture interrompue (RG-20) laisse le flux de la feuille ouvert tant qu'OpenSpout n'est pas libéré,
-            // ce qui bloque le fichier sous Windows : close() ne le ferme pas, il faut libérer le lecteur et ses cycles.
-            unset($lecteur);
-            gc_collect_cycles();
+            try {
+                $lecteur->close();
+                // Une lecture interrompue (RG-20) laisse le flux de la feuille ouvert tant qu'OpenSpout n'est pas libéré,
+                // ce qui bloque le fichier sous Windows : close() ne le ferme pas, il faut libérer le lecteur et ses cycles.
+                unset($lecteur);
+                gc_collect_cycles();
+            } finally {
+                restore_error_handler();
+            }
+        }
+    }
+
+    /**
+     * Sur une entrée abîmée, PHP émet un avertissement « Zip stream error » au milieu de la lecture d'OpenSpout, que le
+     * mode debug change en page d'erreur. La lecture se poursuit donc dans les deux modes et l'avertissement est retenu ;
+     * toute autre erreur garde son gestionnaire.
+     *
+     * @param ?string $erreurDeFlux reçoit le dernier avertissement retenu
+     */
+    private static function retenirErreursDeFluxZip(?string &$erreurDeFlux): void
+    {
+        $precedent = null;
+        $precedent = set_error_handler(static function (int $niveau, string $message, string $fichier, int $ligne) use (&$precedent, &$erreurDeFlux): bool {
+            if (\E_WARNING === $niveau && str_contains($message, 'Zip stream error')) {
+                $erreurDeFlux = $message;
+
+                return true;
+            }
+
+            return \is_callable($precedent) && false !== $precedent($niveau, $message, $fichier, $ligne);
+        });
+    }
+
+    /**
+     * Refuse une archive abîmée, puis une lecture qu'une erreur de flux a pu écourter sans qu'OpenSpout le signale, même si
+     * l'archive passe le contrôle. L'archive est contrôlée d'abord : la cause du refus nomme alors l'entrée abîmée.
+     *
+     * @throws ImportRefuse
+     */
+    private function controlerLaLecture(string $chemin, ?string $erreurDeFlux, ?\Throwable $echec = null): void
+    {
+        $this->integrite->controler($chemin, $echec);
+
+        if (null !== $erreurDeFlux) {
+            throw ImportRefuse::fichierNonReconnu(new \UnexpectedValueException('Fichier Excel : '.$erreurDeFlux.'.', 0, $echec));
         }
     }
 
