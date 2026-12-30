@@ -77,5 +77,5 @@ Vous pouvez encore les refuser. Aucun n'a été ajouté depuis votre validation.
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Une vente à 0,00 € qui n'a plus son achat | | |
-| 2. Une quantité passée sous zéro, puis rachetée | | |
+| 1. Une vente à 0,00 € qui n'a plus son achat | OK | Accepté le 30/12/2026 : « Tout OK » |
+| 2. Une quantité passée sous zéro, puis rachetée | OK | Accepté le 30/12/2026 : « Tout OK » |
