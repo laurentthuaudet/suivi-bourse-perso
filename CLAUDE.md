@@ -121,7 +121,7 @@ Elle enchaîne, et chaque étape peut être lancée seule :
 | `composer lint` | `lint:container`, `lint:yaml config`, `lint:twig templates`, `doctrine:schema:validate --skip-sync` |
 | `composer cs` | PHP-CS-Fixer en lecture seule (`@Symfony`, `@PHP8x5Migration`, `declare(strict_types=1)` obligatoire) — corriger avec `composer cs:fix` |
 | `composer phpstan` | PHPStan **niveau max** + extensions Symfony, Doctrine, PHPUnit |
-| `composer test` | PHPUnit 13 — échoue sur toute dépréciation, notice ou warning |
+| `composer test` | PHPUnit 13 réparti sur plusieurs processus (ParaTest), une base par processus — échoue sur toute dépréciation, notice ou warning. Pour un seul test, sans parallélisme : `php bin/phpunit --filter <motif>` (base `app_test`) |
 
 `composer test:navigateur` lance à part, dans un vrai Chrome (Symfony Panther, base `app_test_navigateur`), les tests de `tests/Navigateur/` ; il n'est pas compris dans `composer quality`. Le pilote Chrome est installé par `vendor/bin/bdi detect drivers` (dossier `drivers/`, non versionné) et se remet à niveau après une mise à jour majeure de Chrome.
 
@@ -166,9 +166,9 @@ Règles PHPStan : corriger la cause, jamais de `@phpstan-ignore`, de baseline, d
   - Bash : `eval "$(fnm env --shell bash)" && export OPENSPEC_TELEMETRY=0`
   - PowerShell : `fnm env --shell powershell | Out-String | Invoke-Expression; $env:OPENSPEC_TELEMETRY='0'`
 - PostgreSQL 18 local (service Windows `postgresql-x64-18`, port 5432), client : `C:\Program Files\PostgreSQL\18\bin\psql.exe`.
-- Bases : `app` (dev) et `app_test` (test, suffixe ajouté automatiquement par `config/packages/doctrine.yaml`). Rôle `app` avec droit `CREATEDB`.
+- Bases : `app` (dev) et `app_test` (test, suffixe ajouté automatiquement par `config/packages/doctrine.yaml`). Rôle `app` avec droit `CREATEDB`. La suite en parallèle utilise en plus `app_test1`, `app_test2`… : `composer test:bases` crée celles qui manquent et applique les migrations, sans rien supprimer (`composer test` le fait avant chaque passage). Le nombre de processus est défini dans `tests/parallele.php`.
 - Identifiants réels uniquement dans des fichiers non versionnés : `.env.local` (dev) **et** `.env.test.local` (l'environnement de test ne lit pas `.env.local`). Ne jamais afficher ni commiter leur contenu.
-- Après un `git pull` ou un changement de branche : `php bin/console doctrine:migrations:migrate -n` puis la même commande avec `--env=test`, et une troisième avec `--env=test` et `TEST_TOKEN=_navigateur` (base `app_test_navigateur` des tests navigateur, créée une seule fois).
+- Après un `git pull` ou un changement de branche : `php bin/console doctrine:migrations:migrate -n` puis la même commande avec `--env=test`, et une troisième avec `--env=test` et `TEST_TOKEN=_navigateur` (base `app_test_navigateur` des tests navigateur, créée une seule fois). Les bases `app_test1`, `app_test2`… se mettent à jour avec `composer test:bases`.
 
 ## Conventions Symfony
 

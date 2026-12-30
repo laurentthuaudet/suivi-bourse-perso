@@ -1,2 +1,7 @@
 framework:
     lock: '%env(LOCK_DSN)%'
+
+when@test:
+    framework:
+        # Un dossier de verrous par base de test : les processus parallèles ne se bloquent pas entre eux (ni avec le serveur de dev).
+        lock: 'flock://%kernel.project_dir%/var/lock/test%env(default::TEST_TOKEN)%'

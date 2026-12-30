@@ -52,6 +52,7 @@
         "twig/twig": "^2.12|^3.31.1"
     },
     "require-dev": {
+        "brianium/paratest": "^7.30",
         "dama/doctrine-test-bundle": "^8.8",
         "dbrekelmans/bdi": "^1.4",
         "friendsofphp/php-cs-fixer": "^3.95",
@@ -124,8 +125,9 @@
         "phpstan": "@php vendor/bin/phpstan analyse --memory-limit=1G",
         "test": [
             "Composer\\Config::disableProcessTimeout",
-            "@php bin/phpunit"
+            "@php tests/parallele.php"
         ],
+        "test:bases": "@php tests/parallele.php --bases",
         "test:navigateur": [
             "Composer\\Config::disableProcessTimeout",
             "@putenv TEST_TOKEN=_navigateur",
@@ -143,7 +145,8 @@
         "cs": "Vérifie le style de code (sans modifier)",
         "cs:fix": "Corrige le style de code",
         "phpstan": "Analyse statique PHPStan (niveau max)",
-        "test": "Lance PHPUnit (suite par défaut, sans navigateur)",
+        "test": "Lance PHPUnit (suite par défaut, sans navigateur) en parallèle, après avoir préparé les bases de test",
+        "test:bases": "Crée les bases de test manquantes et applique les migrations (ne supprime rien)",
         "test:navigateur": "Lance les tests dans un vrai Chrome (Panther), sur la base app_test_navigateur",
         "quality": "Toutes les quality gates (à faire passer avant toute review)"
     },
