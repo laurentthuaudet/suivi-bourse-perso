@@ -106,7 +106,7 @@ final class ChiffresClesTest extends TestCase
 
         $chiffres = CalculPerformance::portefeuille([$performance]);
 
-        self::assertSame($attendu, $chiffres->argentNetEngage()->round(2)->value);
+        self::assertSame($attendu, $chiffres->argentNetEngage()?->round(2)->value);
         // RG-60 : quand le gain total est calculable, il est la valeur actuelle moins l'argent net engagé.
         if (null !== $chiffres->gainTotal && null !== $chiffres->valeurActuelle) {
             self::assertSame($chiffres->gainTotal->round(2)->value, $chiffres->valeurActuelle->sub($chiffres->argentNetEngage())->round(2)->value);
@@ -154,8 +154,8 @@ final class ChiffresClesTest extends TestCase
         $chaines = new ChainesDeTitres([EffetTitres::rattachement($alpha, $nv, new \DateTimeImmutable('2024-09-02'), F::nombre('600'), F::nombre('600'))]);
         $reunies = CalculPerformance::portefeuille([CalculPerformance::ligne($nv, $chaines->operationsLigne($nv, [...$anciennes, ...$nouvelles]))]);
 
-        self::assertSame('1170.00', $separees->argentNetEngage()->round(2)->value);
-        self::assertSame('1170.00', $reunies->argentNetEngage()->round(2)->value);
+        self::assertSame('1170.00', $separees->argentNetEngage()?->round(2)->value);
+        self::assertSame('1170.00', $reunies->argentNetEngage()?->round(2)->value);
     }
 
     // RG-60 — Gain total
@@ -178,6 +178,8 @@ final class ChiffresClesTest extends TestCase
         $total = CalculPerformance::portefeuille([self::soldee('FR0000000014'), self::soldee('FR0000000015')]);
 
         self::assertSame('200.00', $total->gainTotal?->round(2)->value);
+        self::assertNotNull($total->totalPercu);
+        self::assertNotNull($total->totalInvesti);
         self::assertSame($total->totalPercu->sub($total->totalInvesti)->round(2)->value, $total->gainTotal->round(2)->value);
     }
 
@@ -188,6 +190,8 @@ final class ChiffresClesTest extends TestCase
         $total = CalculPerformance::portefeuille($lignes);
 
         self::assertNotNull($total->valeurActuelle);
+        self::assertNotNull($total->totalPercu);
+        self::assertNotNull($total->totalInvesti);
         self::assertSame(
             $total->totalPercu->add($total->valeurActuelle)->sub($total->totalInvesti)->round(2)->value,
             $total->gainTotal?->round(2)->value,
@@ -211,8 +215,8 @@ final class ChiffresClesTest extends TestCase
         self::assertNull($total->valeurActuelle);
         self::assertNull($total->gainTotal);
         self::assertNull($total->performance);
-        self::assertSame('2000.00', $total->totalInvesti->round(2)->value);
-        self::assertSame('2300.00', $total->totalPercu->round(2)->value);
+        self::assertSame('2000.00', $total->totalInvesti?->round(2)->value);
+        self::assertSame('2300.00', $total->totalPercu?->round(2)->value);
     }
 
     #[TestDox('RG-15 / RG-27 — Valeur actuelle : « 0,00 » sans ligne détenue, « — » si une détenue n\'en a pas ; performance « — » : les autres chiffres sont inchangés')]
@@ -222,8 +226,8 @@ final class ChiffresClesTest extends TestCase
 
         self::assertNull($sansCours->valeurActuelle);
         self::assertNull($sansCours->performance);
-        self::assertSame('1100.00', $sansCours->totalPercu->round(2)->value);
-        self::assertSame('1100.00', $sansCours->totalInvesti->round(2)->value);
+        self::assertSame('1100.00', $sansCours->totalPercu?->round(2)->value);
+        self::assertSame('1100.00', $sansCours->totalInvesti?->round(2)->value);
         self::assertSame('0.00', CalculPerformance::portefeuille([self::soldee('FR0000000014')])->valeurActuelle?->value);
     }
 
@@ -236,6 +240,8 @@ final class ChiffresClesTest extends TestCase
         self::assertNull($total->performance);
         self::assertSame('0.00', $total->valeurActuelle?->value);
         self::assertSame($gain, $total->gainTotal?->round(2)->value);
+        self::assertNotNull($total->totalPercu);
+        self::assertNotNull($total->totalInvesti);
         self::assertSame($gain, $total->totalPercu->sub($total->totalInvesti)->round(2)->value);
         self::assertFalse($total->moinsDUnAn);
     }

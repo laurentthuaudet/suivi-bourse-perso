@@ -1,0 +1,4 @@
+{# RG-289 : rendement du CW8 sur la période et écart, sous le rendement de la période ; variable : cw8 (ResultatCw8). #}
+{% if cw8.rendement is not null %}
+    <dd class="sous-ligne rendement-cw8">CW8 : {{ cw8.rendement|pourcentage }} · <span class="ecart {{ cw8.ecartRendement|tendance_ecart }}">Écart : {{ cw8.ecartRendement|ecart }} pts</span></dd>
+{% endif %}

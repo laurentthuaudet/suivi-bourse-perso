@@ -48,7 +48,7 @@ final class ActionsRecuesController extends AbstractController
     public function saisir(?Ligne $ligne, int $operation, Request $request): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         $idSaisie = $request->query->has('reception') ? $request->query->getInt('reception') : null;
@@ -104,7 +104,7 @@ final class ActionsRecuesController extends AbstractController
     public function annuler(?Ligne $ligne, int $reception, Request $request): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if (!$this->boutonEnvoye($this->formulaires, $request)) {

@@ -18,6 +18,8 @@ use BcMath\Number;
 final readonly class FluxRetenu
 {
     public const string VALEUR_ACTUELLE = 'Valeur actuelle';
+    public const string VALEUR_AU_DEBUT = 'Valeur au début de la période';
+    private const string VALEUR_A_UNE_FIN_PASSEE = 'Valeur au %s';
 
     public function __construct(
         public ?\DateTimeImmutable $date,
@@ -28,7 +30,8 @@ final readonly class FluxRetenu
 
     /**
      * Flux des opérations qui ont un montant, par date, puis achats et transferts entrants, ventes, autres sommes ; à rang égal, ordre d'entrée ;
-     * « Valeur actuelle » à la fin pour une ligne détenue.
+     * « Valeur actuelle » à la fin pour une ligne détenue. Avec les bornes d'une période (RG-286) : « Valeur au début de la période » d'abord,
+     * les seules opérations de la période, et « Valeur au <fin> » à une fin passée.
      *
      * @param list<Operation>     $operations    opérations retenues pour le calcul (RG-95)
      * @param list<EffetApplique> $effets        effets saisis, qui complètent le libellé de leur événement (RG-242)
@@ -36,11 +39,12 @@ final readonly class FluxRetenu
      *
      * @return list<self>
      */
-    public static function depuis(array $operations, bool $detenue, ?Number $valeurActuelle, ?\DateTimeImmutable $dateValeurActuelle, array $effets = [], array $distributions = []): array
+    public static function depuis(array $operations, bool $detenue, ?Number $valeurActuelle, ?\DateTimeImmutable $dateValeurActuelle, array $effets = [], array $distributions = [], ?BornesLigne $bornes = null): array
     {
+        $periode = $bornes?->periode;
         $flux = [];
         foreach ($operations as $rang => $operation) {
-            if (null === $operation->montantEur()) {
+            if (null === $operation->montantEur() || false === $periode?->contient($operation->date)) {
                 continue;
             }
             $effet = array_find($effets, static fn (EffetApplique $e): bool => $e->effet->operation === $operation);
@@ -51,8 +55,13 @@ final readonly class FluxRetenu
         usort($flux, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
 
         $retenus = array_map(static fn (array $f): self => $f[3], $flux);
+        if (null !== $periode && $bornes->detenueAuDebut()) {
+            $montant = null === $bornes->valeurAuDebut ? null : new Number(0)->sub($bornes->valeurAuDebut);
+            array_unshift($retenus, new self($periode->debut, self::VALEUR_AU_DEBUT, $montant));
+        }
         if ($detenue) {
-            $retenus[] = new self(null === $valeurActuelle ? null : $dateValeurActuelle, self::VALEUR_ACTUELLE, $valeurActuelle);
+            $libelle = null === $periode || $periode->finitAujourdhui ? self::VALEUR_ACTUELLE : \sprintf(self::VALEUR_A_UNE_FIN_PASSEE, $periode->fin->format('d/m/Y'));
+            $retenus[] = new self(null === $valeurActuelle ? null : $dateValeurActuelle, $libelle, $valeurActuelle);
         }
 
         return $retenus;

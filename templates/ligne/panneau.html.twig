@@ -35,52 +35,64 @@
         <p id="vente-sans-achat" class="message message-avertissement">La vente à 0,00 € du {{ performance.venteSansAchat|date('d/m/Y') }} n'a pas d'achat équivalent ce jour-là : elle compte comme une perte. Si vous avez transféré ces actions sur un autre de vos comptes, importez aussi ses opérations. Sinon, excluez la vente du calcul : ces actions compteront comme encore détenues.</p>
     {% endif %}
 
-    <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
-        <div class="chiffre" id="ligne-performance">
-            <dt>Performance annualisée</dt>
-            <dd class="valeur {{ performance.performance|tendance }}">{{ performance.performance|pourcentage }}</dd>
-            {% if performance.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
-        </div>
-        {# RG-102 à RG-104 : performance du placement CW8 à flux identiques, écart avec la ligne, ou « — » et le jour sans cours. #}
-        <div class="chiffre" id="ligne-cw8">
-            <dt>CW8 à flux identiques</dt>
-            <dd class="valeur {{ panneau.cw8.performance|tendance }}">{{ panneau.cw8.performance|pourcentage }}</dd>
-            {% if panneau.cw8.ecart is not null %}
-                <dd class="sous-ligne ecart {{ panneau.cw8.ecart|tendance_ecart }}">Écart : {{ panneau.cw8.ecart|ecart }} pts</dd>
-            {% elseif panneau.cw8.jourSansCours %}
-                <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ panneau.cw8.jourSansCours|date('d/m/Y') }}</dd>
-            {% endif %}
-        </div>
-        <div class="chiffre" id="ligne-rendement">
-            <dt>Rendement total</dt>
-            <dd class="valeur {{ panneau.rendementTotal|tendance }}">{{ panneau.rendementTotal|rendement }}</dd>
-            <dd class="sous-ligne total-investi">Total investi : {{ performance.totalInvesti|montant }}</dd>
-        </div>
-        <div class="chiffre" id="ligne-gain">
-            <dt>Gain</dt>
-            <dd class="valeur {{ performance.gain|tendance }}">{{ performance.gain|gain }}</dd>
-        </div>
-        <div class="chiffre" id="ligne-capital">
-            <dt>Capital max engagé</dt>
-            <dd class="valeur">{{ panneau.capitalMax is null ? '—' : panneau.capitalMax|montant }}</dd>
-        </div>
-        {# RG-83 : total perçu de la ligne (ventes, sommes perçues et parts en argent, RG-23), sans « + » ni couleur. #}
-        <div class="chiffre" id="ligne-percu">
-            <dt>Total perçu</dt>
-            <dd class="valeur">{{ performance.totalPercu|montant }}</dd>
-        </div>
-        {% if performance.estDetenue %}
-            <div class="chiffre" id="ligne-dernier-cours">
-                <dt>Dernier cours</dt>
-                {% if performance.dernierCours is not null %}
-                    <dd class="valeur">{{ performance.dernierCours|montant }}</dd>
-                    <dd class="sous-ligne">{% if panneau.devise %}{{ panneau.coursDevise|nombre(2) }} {{ panneau.devise }} · {% endif %}{{ performance.coursDu|date('d/m/Y') }}</dd>
-                {% else %}
-                    <dd class="valeur">—</dd>
+    {# RG-294, RG-295 : les chiffres clés sont ceux de la période ; une ligne qu'elle masque n'en a aucun. #}
+    {% set periodeChoisie = panneau.periodeChoisie %}
+    {% set chiffres = panneau.chiffres %}
+    {% if chiffres is null %}
+        <p id="ligne-masquee" class="vide-section">Ligne ni détenue, ni concernée par une opération du {{ periodeChoisie.debut|date('d/m/Y') }} au {{ periodeChoisie.fin|date('d/m/Y') }} : aucun chiffre pour cette période.</p>
+    {% else %}
+        {% if periodeChoisie %}
+            <p id="rappel-periode" class="explication">Chiffres du {{ periodeChoisie.debut|date('d/m/Y') }} au {{ periodeChoisie.fin|date('d/m/Y') }}. La frise, les périodes de détention et les opérations importées portent sur toute la durée.</p>
+        {% endif %}
+
+        <dl id="chiffres-ligne" class="chiffres chiffres-ligne">
+            <div class="chiffre" id="ligne-performance">
+                <dt>Performance annualisée</dt>
+                <dd class="valeur {{ chiffres.performance|tendance }}">{{ chiffres.performance|pourcentage }}</dd>
+                {% if chiffres.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
+            </div>
+            {# RG-102 à RG-104 : performance du placement CW8 à flux identiques, écart avec la ligne, ou « — » et le jour sans cours. #}
+            <div class="chiffre" id="ligne-cw8">
+                <dt>CW8 à flux identiques</dt>
+                <dd class="valeur {{ panneau.cw8.performance|tendance }}">{{ panneau.cw8.performance|pourcentage }}</dd>
+                {% if panneau.cw8.ecart is not null %}
+                    <dd class="sous-ligne ecart {{ panneau.cw8.ecart|tendance_ecart }}">Écart : {{ panneau.cw8.ecart|ecart }} pts</dd>
+                {% elseif panneau.cw8.jourSansCours %}
+                    <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ panneau.cw8.jourSansCours|date('d/m/Y') }}</dd>
                 {% endif %}
             </div>
-        {% endif %}
-    </dl>
+            <div class="chiffre" id="ligne-rendement">
+                <dt>{{ periodeChoisie ? 'Rendement de la période' : 'Rendement total' }}</dt>
+                <dd class="valeur {{ panneau.rendementTotal|tendance }}">{{ panneau.rendementTotal|rendement }}</dd>
+                {{ include('ligne/_rendement_cw8.html.twig', {cw8: panneau.cw8}) }}
+                <dd class="sous-ligne total-investi">Total investi : {{ chiffres.totalInvesti|montant|default('—') }}</dd>
+            </div>
+            <div class="chiffre" id="ligne-gain">
+                <dt>Gain</dt>
+                <dd class="valeur {{ chiffres.gain|tendance }}">{{ chiffres.gain|gain }}</dd>
+            </div>
+            <div class="chiffre" id="ligne-capital">
+                <dt>Capital max engagé</dt>
+                <dd class="valeur">{{ panneau.capitalMax is null ? '—' : panneau.capitalMax|montant }}</dd>
+            </div>
+            {# RG-83 : total perçu de la ligne (ventes, sommes perçues et parts en argent, RG-23), sans « + » ni couleur. #}
+            <div class="chiffre" id="ligne-percu">
+                <dt>Total perçu</dt>
+                <dd class="valeur">{{ chiffres.totalPercu|montant|default('—') }}</dd>
+            </div>
+            {% if chiffres.estDetenue %}
+                <div class="chiffre" id="ligne-dernier-cours">
+                    <dt>{{ periodeChoisie and not periodeChoisie.finitAujourdhui ? 'Cours au ' ~ periodeChoisie.fin|date('d/m/Y') : 'Dernier cours' }}</dt>
+                    {% if chiffres.dernierCours is not null %}
+                        <dd class="valeur">{{ chiffres.dernierCours|montant }}</dd>
+                        <dd class="sous-ligne">{% if panneau.devise %}{{ panneau.coursDevise|nombre(2) }} {{ panneau.devise }} · {% endif %}{{ chiffres.coursDu|date('d/m/Y') }}</dd>
+                    {% else %}
+                        <dd class="valeur">—</dd>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </dl>
+    {% endif %}
 
     {# RG-166 à RG-176 : frise des opérations. Sans flux retenu, un message seul (RG-174). Sinon la toile reste cachée jusqu'à ce que frise_controller.js l'ait dessinée ;
        sans JavaScript ou si le dessin échoue, le message de RG-175 la remplace (comme le camembert, RG-127, RG-128). #}

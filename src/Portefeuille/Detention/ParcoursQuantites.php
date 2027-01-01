@@ -149,6 +149,44 @@ final readonly class ParcoursQuantites
     }
 
     /**
+     * Les mêmes jours, restreints à ceux d'une période, sans recalcul : les quantités restent celles de toute la vie (RG-284). Sans fin, tous
+     * les jours à partir du début.
+     */
+    public function entre(\DateTimeImmutable $debut, ?\DateTimeImmutable $fin): self
+    {
+        $premier = $debut->format('Y-m-d');
+        $dernier = $fin?->format('Y-m-d');
+        $jours = array_filter($this->jours, static fn (string $jour): bool => $jour >= $premier && (null === $dernier || $jour <= $dernier), \ARRAY_FILTER_USE_KEY);
+
+        return new self($jours, $this->effets, $this->divisionARenseigner);
+    }
+
+    /**
+     * Quantité détenue au début d'un jour de période « AAAA-MM-JJ », divisions et effets de ce jour compris, avant ses achats et ses ventes
+     * (RG-280).
+     */
+    public function quantiteAvantAchats(string $jour): Number
+    {
+        return isset($this->jours[$jour]) ? $this->jours[$jour]->avantAchats : $this->quantiteLaVeille($jour);
+    }
+
+    /**
+     * Quantité détenue à la fin d'un jour « AAAA-MM-JJ », après ses opérations (RG-281) ; `null` : après la dernière opération.
+     */
+    public function quantiteAuSoir(?string $jour): Number
+    {
+        $quantite = new Number(0);
+        foreach ($this->jours as $parcouru => $unJour) {
+            if (null !== $jour && $parcouru > $jour) {
+                break;
+            }
+            $quantite = $unJour->apresVentes;
+        }
+
+        return $quantite;
+    }
+
+    /**
      * Quantité détenue à la fin de la veille d'un jour « AAAA-MM-JJ » ; nulle avant la première opération (RG-269).
      */
     public function quantiteLaVeille(string $jour): Number

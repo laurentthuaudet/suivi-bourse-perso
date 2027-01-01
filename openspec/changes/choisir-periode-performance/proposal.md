@@ -89,7 +89,7 @@ Valeurs au début et à la fin :
 - RG-280, RG-282 — période d'un jour, aujourd'hui (« Cette année » le 1er janvier) : même cours au début et à la fin, gain 0,00 € sans opération.
 - RG-283 — cours connu, mais aucun taux de change à cette date ou avant : valeur inconnue.
 - RG-283, RG-228 — ancien titre rattaché après la date : inconnue ; rattaché ce jour-là ou avant : calculée avec le cours du titre de la ligne.
-- RG-283, RG-188 — division sans équivalent en ligne : inconnue pour une date antérieure ou égale, calculée pour une date postérieure.
+- RG-283, RG-188 — division sans équivalent en ligne : inconnue pour une date antérieure ou égale ; pour une date postérieure, calculée si le cours retenu est du jour de la division ou d'un jour suivant, inconnue s'il est plus ancien. Exemple : 10 actions divisées par 10 le 15/06/2026, dernier cours conservé de 120,00 € le 29/05/2026, période commençant le 30/06/2026 : « — », et non 12 000,00 €. Même règle pour un effet.
 - RG-283 — ligne non détenue à la date sans cours : aucune valeur à connaître, la ligne n'est pas écartée.
 - RG-283, RG-219 — événement de titres en attente : valeur calculée sans tenir compte de son effet, mention inchangée.
 
@@ -127,7 +127,7 @@ Portefeuille et CW8 :
 - RG-289 — total investi nul, aucun cours du CW8 ou valeur inconnue : mention absente, colonne « Écart avec le CW8 » à « — ».
 - RG-289, RG-112, RG-104 — période d'un jour, ou performance annualisée sans solution : « CW8 à flux identiques » affiche « — », mais la mention du panneau et la colonne affichent l'écart si les deux rendements de la ligne sont calculables.
 - RG-289, RG-287 — période d'un jour : rendement du portefeuille « — », donc pas de mention dans les chiffres clés, alors que la colonne de chaque ligne a son écart.
-- RG-289, RG-104 — premier cours du CW8 postérieur au début : « Cours du CW8 inconnu au <date> » sous « CW8 à flux identiques ».
+- RG-289, RG-104 — premier cours du CW8 postérieur au début : « Cours du CW8 inconnu au <date> » sous « CW8 à flux identiques » si la performance annualisée est calculable ; si elle est « — », « — » seul, comme « Depuis le début ».
 - RG-289, RG-103 — écart nul une fois arrondi : sans signe ni couleur.
 
 Liste et panneau :
@@ -203,3 +203,5 @@ Aucune.
 - 01/01/2027 — proposition validée, choix par défaut compris (donneur d'ordre)
 - 01/01/2027 — toutes les lignes masquées : leur nombre n'est pas affiché, RG-291 (analyste)
 - 01/01/2027 — panneau d'une ligne masquée : rappel de la période non affiché, son texte donnant déjà les dates, RG-294 et RG-295 (analyste)
+- 01/01/2027 — performance annualisée « — » et cours du CW8 manquant : « — » seul, sans « Cours du CW8 inconnu au <date> », ordre actuel de RG-104 conservé (analyste)
+- 01/01/2027 — division ou effet sans équivalent en ligne et postérieur au cours retenu : valeur inconnue, même pour une date postérieure, RG-283 (donneur d'ordre, round 2)

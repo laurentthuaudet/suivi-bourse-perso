@@ -95,8 +95,7 @@ final readonly class ValeurDeLaLigne
         }
 
         // RG-188, RG-237 : une division ou un effet sans équivalent chez la source des cours.
-        $dernierConserve = $historique->cours->dernierJour();
-        $concordance = ConcordanceDivisions::calculer(ValorisationLigne::changements($operations), $historique->divisions, $dernierConserve?->format('Y-m-d'));
+        $concordance = ValorisationLigne::concordance($operations, $historique);
         $sansPaire = $concordance->premierSansPaire;
         if (null !== $sansPaire) {
             $jour = new \DateTimeImmutable($sansPaire->jour);

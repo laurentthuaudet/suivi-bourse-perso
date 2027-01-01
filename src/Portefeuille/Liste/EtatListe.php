@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Liste;
 
+use App\Portefeuille\Periode\ChoixPeriode;
+use App\Portefeuille\Periode\Raccourci;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Tri par colonne et recherche de la liste des lignes, tels qu'ils figurent dans l'adresse de la page (RG-69, RG-73, RG-77) :
- * `?tri=<colonne>.<sens>&q=<texte>`. Toute valeur inconnue ou invalide est ignorée, sans message.
+ * Tri par colonne, recherche et période de la liste des lignes, tels qu'ils figurent dans l'adresse de la page (RG-69, RG-73, RG-77, RG-298) :
+ * `?tri=<colonne>.<sens>&q=<texte>`, suivi des paramètres de la période (ChoixPeriode). Toute valeur inconnue ou invalide du tri et de la
+ * recherche est ignorée, sans message ; la période est gardée telle que demandée.
  */
 final readonly class EtatListe
 {
@@ -18,6 +21,7 @@ final readonly class EtatListe
         public ?ColonneTri $colonne = null,
         public SensTri $sens = SensTri::Croissant,
         public string $recherche = '',
+        public ChoixPeriode $periode = new ChoixPeriode(),
     ) {
     }
 
@@ -41,7 +45,7 @@ final readonly class EtatListe
 
         $recherche = \is_string($q) && mb_check_encoding($q, 'UTF-8') ? mb_substr($q, 0, self::RECHERCHE_MAX) : '';
 
-        return new self($colonne, $sens, $recherche);
+        return new self($colonne, $sens, $recherche, ChoixPeriode::depuisParametres($parametres));
     }
 
     public function estTrie(): bool
@@ -94,16 +98,24 @@ final readonly class EtatListe
 
     public function sansTri(): self
     {
-        return new self(null, SensTri::Croissant, $this->recherche);
+        return clone($this, ['colonne' => null, 'sens' => SensTri::Croissant]);
     }
 
     public function sansRecherche(): self
     {
-        return new self($this->colonne, $this->sens, '');
+        return clone($this, ['recherche' => '']);
     }
 
     /**
-     * Paramètres d'adresse de la liste ; aucun dans l'ordre par défaut sans recherche (RG-77).
+     * RG-276 : mêmes tri et recherche avec la période d'un raccourci, ou « Depuis le début » (`null`).
+     */
+    public function avecRaccourci(?Raccourci $raccourci): self
+    {
+        return clone($this, ['periode' => new ChoixPeriode($raccourci)]);
+    }
+
+    /**
+     * Paramètres d'adresse de la liste et du panneau ; aucun dans l'ordre par défaut, sans recherche, depuis le début (RG-77, RG-298).
      *
      * @return array<string, string>
      */
@@ -117,6 +129,6 @@ final readonly class EtatListe
             $parametres['q'] = $this->recherche;
         }
 
-        return $parametres;
+        return $parametres + $this->periode->parametres();
     }
 }

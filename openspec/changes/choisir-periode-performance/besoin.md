@@ -28,3 +28,7 @@ Première formulation, le même jour :
 - Gain du portefeuille quand une valeur est inconnue au début de la période (Alpha de 1 000 à 1 100 €, Beta de 2 000 à 2 100 €, Gamma payée 300 €, 500 € aujourd'hui, sans cours au début) : « Calculer sans Gamma (Recommandé) » (l'option précisait : gain affiché de 200 €, avec un message disant quelles lignes ne sont pas comptées ; chiffres disponibles, mais partiels).
 - Rendement de la période pour tout le portefeuille (10 000 € au début, vente de 5 000 € replacée, 11 000 € à la fin) : « 10 % (Recommandé) » (l'option précisait : l'argent replacé n'est pas compté deux fois ; même calcul que la performance annualisée, sans la ramener à un an).
 - Colonne « Écart avec le CW8 » sur une période choisie (en un mois, Alpha 3 %, CW8 2 %) : « + 1 point (Recommandé) » (l'option précisait : compare les rendements de la période ; « Depuis le début » reste annualisé).
+
+### Round 2, le 01/01/2027 (contrôle, itération 1)
+
+- Division absente des cours en ligne, dernier cours conservé antérieur à cette division (10 actions à 120 €, divisées par 10 le 15/06, dernier cours du 29/05, période commençant le 30/06 : 12 000 € calculés au lieu de 1 200 €) : « Valeur inconnue (Recommandé) » (l'option précisait : la ligne affiche « — » et n'est pas comptée dans les chiffres du portefeuille, avec le message qui la nomme).

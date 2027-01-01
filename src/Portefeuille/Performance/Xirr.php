@@ -7,9 +7,9 @@ namespace App\Portefeuille\Performance;
 use App\Portefeuille\Commun\Jours;
 
 /**
- * Taux de rendement interne sur flux datés, année de 365 jours (RG-12, D8).
+ * Taux de rendement interne sur flux datés, année de 365 jours (RG-12, D8) ; le rendement d'une période prend sa durée pour base (RG-287).
  *
- * Résout Σ cᵢ · (1 + r)^(−dᵢ/365) = 0 par Newton-Raphson depuis 10 %, puis, en cas d'échec,
+ * Résout Σ cᵢ · (1 + r)^(−dᵢ/base) = 0 par Newton-Raphson depuis 10 %, puis, en cas d'échec,
  * par bissection sur un intervalle de changement de signe. Renvoie null sans solution (RG-13).
  */
 final class Xirr
@@ -24,9 +24,10 @@ final class Xirr
     private const int JOURS_PAR_AN = 365;
 
     /**
-     * @param list<Flux> $flux
+     * @param list<Flux>   $flux
+     * @param positive-int $base nombre de jours pour lequel le taux est exprimé
      */
-    public static function calculer(array $flux): ?float
+    public static function calculer(array $flux, int $base = self::JOURS_PAR_AN): ?float
     {
         $flux = Flux::parJour($flux);
         if (\count($flux) < 2) {
@@ -38,7 +39,7 @@ final class Xirr
         $annees = [];
         foreach ($flux as $unFlux) {
             $montants[] = (float) $unFlux->montant->value;
-            $annees[] = Jours::entre($premier, $unFlux->date) / self::JOURS_PAR_AN;
+            $annees[] = Jours::entre($premier, $unFlux->date) / $base;
         }
 
         $aUnPositif = array_any($montants, static fn (float $m): bool => $m > 0);

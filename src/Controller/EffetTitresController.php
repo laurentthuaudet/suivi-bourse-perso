@@ -80,7 +80,7 @@ final class EffetTitresController extends AbstractController
     public function annuler(?Ligne $ligne, int $effet, Request $request): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if ($this->boutonEnvoye($this->formulaires, $request)) {
@@ -116,7 +116,7 @@ final class EffetTitresController extends AbstractController
     private function marquer(?Ligne $ligne, int $operation, Request $request, bool $traite): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if ($this->boutonEnvoye($this->formulaires, $request)) {
@@ -136,7 +136,7 @@ final class EffetTitresController extends AbstractController
     private function saisir(?Ligne $ligne, ?int $idEvenement, ?int $idSaisie, Request $request): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         $contexte = $this->saisies->contexte($ligne, $idEvenement, $idSaisie);

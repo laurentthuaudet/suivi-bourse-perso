@@ -75,7 +75,7 @@ Le cours utilisé à une date de la période SHALL être la clôture conservée 
 - **THEN** sa valeur au début est calculée avec le cours de 100,00 €
 
 ### Requirement: RG-283 Valeur inconnue à une date
-La valeur d'une ligne détenue à une date passée SHALL être inconnue s'il n'existe à cette date ou avant aucun cours ou taux de change conservé, si un ancien titre lui a été rattaché après cette date (RG-228), si une division ou un effet de ce jour ou d'un jour ultérieur n'a pas d'équivalent dans les cours en ligne (RG-188, RG-237). Aujourd'hui, elle l'est dans les cas de RG-11.
+La valeur d'une ligne détenue à une date passée SHALL être inconnue s'il n'existe à cette date ou avant aucun cours ou taux de change conservé, si un ancien titre lui a été rattaché après cette date (RG-228), ou si une division ou un effet sans équivalent dans les cours en ligne (RG-188, RG-237) est daté de ce jour, d'un jour ultérieur ou d'un jour postérieur à celui du cours retenu (RG-282). Aujourd'hui, elle l'est dans les cas de RG-11.
 
 #### Scenario: Aucun cours au début
 - **WHEN** la ligne Alpha est détenue le 01/03/2024, date de début, et son plus ancien cours conservé date du 10/05/2024

@@ -30,7 +30,7 @@ final class LignesACorrigerTest extends TestEffets
 
         self::assertCount(0, $liste->filter('#lignes-a-corriger'));
         self::assertStringNotContainsString('intervention', $liste->filter('#page-liste')->text());
-        self::assertSame('chiffres-cles', $liste->filter('#page-liste > .titre-page + *')->attr('id'));
+        self::assertSame('periode-calcul', $liste->filter('#page-liste > .titre-page + *')->attr('id'));
     }
 
     #[TestDox('RG-245 / RG-08 — Aucune ligne importée : seul le message de RG-08')]
@@ -52,7 +52,7 @@ final class LignesACorrigerTest extends TestEffets
         $liste = $this->liste();
 
         self::assertSame('lignes-a-corriger', $liste->filter('#page-liste > .titre-page + *')->attr('id'));
-        self::assertSame('chiffres-cles', $liste->filter('#lignes-a-corriger + *')->attr('id'));
+        self::assertSame('periode-calcul', $liste->filter('#lignes-a-corriger + *')->attr('id'));
         self::assertSame(self::DEUX_LIGNES, $liste->filter('#lignes-a-corriger p')->text());
         self::assertSame(['Alpha : 1 événement de titres non pris en compte', 'NVIDIA Corp. : division à renseigner'], self::entrees($liste));
     }

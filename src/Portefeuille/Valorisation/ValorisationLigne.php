@@ -6,6 +6,7 @@ namespace App\Portefeuille\Valorisation;
 
 use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\EffetApplique;
 use BcMath\Number;
 
 /**
@@ -24,9 +25,13 @@ final readonly class ValorisationLigne
      */
     public array $intervalles;
 
+    /**
+     * @param list<EffetApplique> $rattachements anciens titres de la ligne (RG-228)
+     */
     public function __construct(
         private CoursDeLaLigne $historique,
-        ConcordanceDivisions $concordance,
+        private ConcordanceDivisions $concordance,
+        private array $rattachements = [],
     ) {
         // RG-187 : intervalles où le cours coté est ramené à l'unité de la quantité détenue ce jour-là.
         $intervalles = [];
@@ -45,6 +50,22 @@ final readonly class ValorisationLigne
     }
 
     /**
+     * @param OperationsLigne $operations toutes les opérations de la ligne, jamais celles d'une partie de sa vie
+     */
+    public static function de(OperationsLigne $operations, CoursDeLaLigne $historique): self
+    {
+        return new self($historique, self::concordance($operations, $historique), $operations->rattachements);
+    }
+
+    /**
+     * Concordance des changements de toute la vie de la ligne avec les divisions publiées (RG-188, RG-237).
+     */
+    public static function concordance(OperationsLigne $operations, CoursDeLaLigne $historique): ConcordanceDivisions
+    {
+        return ConcordanceDivisions::calculer(self::changements($operations), $historique->divisions, $historique->dernierJourConserve?->format('Y-m-d'));
+    }
+
+    /**
      * Ce que la source des cours publie comme une division : les divisions du courtier, les effets qui changent le nombre d'actions du même
      * titre (RG-237) et les actions gratuites reçues un même jour, comparées à la quantité de la veille (RG-269). Un effet au nombre inchangé
      * n'attend aucune division. Une division sans ratio n'y figure pas.
@@ -53,7 +74,7 @@ final readonly class ValorisationLigne
      *
      * @return list<ChangementAttendu>
      */
-    public static function changements(OperationsLigne $operations): array
+    private static function changements(OperationsLigne $operations): array
     {
         $divisions = [];
         foreach ($operations->retenues as $operation) {
@@ -95,19 +116,59 @@ final readonly class ValorisationLigne
      */
     public function valeur(Number $quantite, string $jour): Number
     {
-        $date = new \DateTimeImmutable($jour);
-        $valeur = $quantite->mul($this->historique->cours->valeurAu($date) ?? throw new \LogicException('Un jour valorisé a un cours.'));
+        $valeur = $this->enDevise($quantite, $jour);
+        if ($this->historique->convertit()) {
+            // RG-184 : le taux est celui du jour du cours retenu, pas du jour demandé.
+            $valeur = $valeur->div($this->taux($this->jourDuCours($jour)) ?? throw new \LogicException('Un jour valorisé a un taux.'), self::ECHELLE);
+        }
+
+        return $valeur;
+    }
+
+    /**
+     * La même valeur, ou `null` si elle est inconnue à ce jour (RG-283) : aucun cours ou aucun taux ce jour-là ou avant, ancien titre
+     * rattaché après, ou division ou effet sans équivalent dans les cours en ligne, daté de ce jour, d'un jour ultérieur ou d'un jour
+     * postérieur à celui du cours retenu (ce cours précède alors un changement du nombre d'actions que rien ne recale).
+     */
+    public function valeurConnueAu(Number $quantite, string $jour): ?Number
+    {
+        $jourCours = $this->historique->cours->jourAu(new \DateTimeImmutable($jour));
+        if (null === $jourCours || ($this->historique->convertit() && null === $this->taux($jourCours))) {
+            return null;
+        }
+        if (array_any($this->rattachements, static fn (EffetApplique $r): bool => $r->effet->date->format('Y-m-d') > $jour)
+            || array_any($this->concordance->sansPaire, static fn (ChangementAttendu $c): bool => $c->jour >= $jour || $c->jour > $jourCours->format('Y-m-d'))) {
+            return null;
+        }
+
+        return $this->valeur($quantite, $jour);
+    }
+
+    /**
+     * Valeur recalée dans la devise de cotation, avant conversion (RG-86).
+     */
+    public function enDevise(Number $quantite, string $jour): Number
+    {
+        $valeur = $quantite->mul($this->historique->cours->valeurAu(new \DateTimeImmutable($jour)) ?? throw new \LogicException('Un jour valorisé a un cours.'));
         foreach ($this->intervalles as [$de, $a, $ratio, $sourcePlusTot]) {
             if ($jour >= $de && $jour < $a) {
                 $valeur = $sourcePlusTot ? $valeur->mul($ratio) : $valeur->div($ratio, self::ECHELLE);
             }
         }
-        if ($this->historique->convertit()) {
-            // RG-184 : le taux est celui du jour du cours retenu, pas du jour demandé.
-            $jourCours = $this->historique->cours->jourAu($date) ?? throw new \LogicException('Un jour valorisé a un cours.');
-            $valeur = $valeur->div($this->historique->taux?->valeurAu($jourCours) ?? throw new \LogicException('Un jour valorisé a un taux.'), self::ECHELLE);
-        }
 
         return $valeur;
+    }
+
+    /**
+     * Jour du cours retenu pour un jour donné.
+     */
+    public function jourDuCours(string $jour): \DateTimeImmutable
+    {
+        return $this->historique->cours->jourAu(new \DateTimeImmutable($jour)) ?? throw new \LogicException('Un jour valorisé a un cours.');
+    }
+
+    private function taux(\DateTimeImmutable $jourCours): ?Number
+    {
+        return $this->historique->taux?->valeurAu($jourCours);
     }
 }

@@ -34,7 +34,7 @@ final class EvenementsCalculTest extends TestCase
         ]);
 
         self::assertSame('23.70', $performance->totalPercu->value);
-        self::assertSame('200.00', $performance->totalInvesti->round(2)->value);
+        self::assertSame('200.00', $performance->totalInvesti?->round(2)->value);
         self::assertSame('20', $performance->quantite->round(0)->value);
         self::assertCount(1, $performance->periodes->periodes);
         self::assertNull($performance->periodes->periodes[0]->fin);
@@ -98,7 +98,7 @@ final class EvenementsCalculTest extends TestCase
         self::assertSame($montant, $performance->gain?->value);
         self::assertNull($performance->rendementTotal());
         self::assertNull($performance->performance);
-        self::assertSame($montant, $chiffres->totalPercu->value);
+        self::assertSame($montant, $chiffres->totalPercu?->value);
     }
 
     /**

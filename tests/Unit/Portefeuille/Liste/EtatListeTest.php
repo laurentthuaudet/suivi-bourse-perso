@@ -54,6 +54,32 @@ final class EtatListeTest extends TestCase
         yield 'RG-77 — tri invalide, recherche conservée' => [['tri' => 'x', 'q' => 'sanofi'], null, SensTri::Croissant, 'sanofi', ['q' => 'sanofi']];
     }
 
+    /**
+     * @param array<string, string> $query
+     */
+    #[DataProvider('adressesAvecPeriode')]
+    #[TestDox('RG-298 — La période suit le tri et la recherche, et reste quand on les retire')]
+    public function testRG298Adresse(array $query): void
+    {
+        $etat = EtatListe::depuisRequete(new Request($query));
+        $periode = array_diff_key($query, ['tri' => 0, 'q' => 0]);
+
+        self::assertSame($query, $etat->parametres());
+        self::assertSame(array_diff_key($query, ['tri' => 0]), $etat->sansTri()->parametres());
+        self::assertSame(array_diff_key($query, ['q' => 0]), $etat->sansRecherche()->parametres());
+        self::assertSame($periode, $etat->sansTri()->sansRecherche()->parametres());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function adressesAvecPeriode(): iterable
+    {
+        yield 'RG-298 — raccourci' => [['tri' => 'gain.desc', 'q' => 'lvmh', 'periode' => '1an']];
+        yield 'RG-298 — deux dates' => [['tri' => 'gain.desc', 'q' => 'lvmh', 'debut' => '2024-01-01', 'fin' => '2025-12-31']];
+        yield 'RG-298 — saisie refusée gardée' => [['tri' => 'gain.desc', 'q' => 'lvmh', 'debut' => '2024-01-01', 'fin' => '']];
+    }
+
     #[TestDox('RG-69 — Ordre suivant d\'un en-tête : premier sens, puis inverse sur la même colonne, premier sens sur une autre')]
     public function testRG69OrdreSuivant(): void
     {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Liste;
 
+use App\Portefeuille\Periode\Periode;
+
 /**
  * Les neuf colonnes triables de la liste des lignes (RG-69), dans l'ordre du tableau ; la valeur est celle de l'adresse de la page.
  */
@@ -19,15 +21,18 @@ enum ColonneTri: string
     case Performance = 'performance';
     case EcartCw8 = 'ecart';
 
-    public function libelle(): string
+    /**
+     * @param Periode|null $periode période choisie, qui renomme les colonnes dont le sens change (RG-293)
+     */
+    public function libelle(?Periode $periode = null): string
     {
         return match ($this) {
             self::Instrument => 'Instrument',
             self::Statut => 'Statut',
             self::TotalInvesti => 'Total investi',
-            self::ValeurActuelle => 'Valeur actuelle',
+            self::ValeurActuelle => null === $periode || $periode->finitAujourdhui ? 'Valeur actuelle' : 'Valeur au '.$periode->fin->format('d/m/Y'),
             self::Gain => 'Gain',
-            self::RendementTotal => 'Rendement total',
+            self::RendementTotal => null === $periode ? 'Rendement total' : 'Rendement de la période',
             self::Duree => 'Durée de détention',
             self::Performance => 'Performance annualisée',
             self::EcartCw8 => 'Écart avec le CW8',
@@ -47,9 +52,9 @@ enum ColonneTri: string
      *
      * @return array<string, string>
      */
-    public function annoncesTri(): array
+    public function annoncesTri(?Periode $periode = null): array
     {
-        $debut = 'Lignes triées par « '.$this->libelle().' », ';
+        $debut = 'Lignes triées par « '.$this->libelle($periode).' », ';
         $nom = self::Statut === $this ? 'quantité' : 'valeur';
 
         return self::Instrument === $this

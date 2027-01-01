@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Portefeuille;
 
+use App\Cours\DivisionPubliee;
+use App\Cours\EtatHistorique;
 use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\FamilleOperation;
@@ -17,12 +19,17 @@ use App\Portefeuille\Panneau\ElementHistorique;
 use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Panneau\Frise\ValeurDeLaLigne;
 use App\Portefeuille\Panneau\PanneauLigne;
+use App\Portefeuille\Performance\BornesLigne;
 use App\Portefeuille\Performance\CalculPerformance;
 use App\Portefeuille\Performance\ComparaisonCw8;
 use App\Portefeuille\Performance\FluxRetenu;
 use App\Portefeuille\Performance\PerformanceLigne;
-use App\Portefeuille\Performance\RendementTotal;
+use App\Portefeuille\Performance\PortefeuillePeriode;
+use App\Portefeuille\Performance\ResultatCw8;
 use App\Portefeuille\Performance\SerieJournaliere;
+use App\Portefeuille\Periode\ChoixPeriode;
+use App\Portefeuille\Periode\Periode;
+use App\Portefeuille\Periode\PeriodeResolue;
 use App\Portefeuille\Titres\ChainesDeTitres;
 use App\Portefeuille\Valorisation\CoursDeLaLigne;
 use App\Repository\ActionsRecuesRepository;
@@ -70,12 +77,14 @@ final readonly class Portefeuille
      * Tout ce que la page « Lignes » calcule sur toutes les lignes (RG-08, RG-61, RG-76, RG-105) : lignes avec la durée de détention (RG-111)
      * et l'écart avec le CW8 (RG-112) de chacune, chiffres clés, comparaison du portefeuille au CW8 et lignes à corriger (RG-245). Les
      * opérations et la série du CW8 ne sont lues qu'une fois pour l'ensemble, en un nombre de requêtes indépendant du nombre de lignes.
+     * Une période choisie ajoute au plus trois lectures : états, cours et taux à ses bornes.
      */
-    public function liste(): ListeDuPortefeuille
+    public function liste(ChoixPeriode $choix = new ChoixPeriode()): ListeDuPortefeuille
     {
         $aujourdhui = $this->aujourdhui();
         $serie = $this->coursCw8->serie();
-        [$performances, $operations] = $this->analyser();
+        [$performances, $operations, $premiereOperation] = $this->analyser();
+        $resolue = PeriodeResolue::resoudre($choix, $aujourdhui, $premiereOperation);
 
         $lignes = array_map(
             static fn (PerformanceLigne $p): PerformanceLigne => $p->avecIndicateursListe($p->periodes->joursTotal($aujourdhui), ComparaisonCw8::ligne($p, $serie)->ecart),
@@ -83,25 +92,124 @@ final readonly class Portefeuille
         );
         $chiffres = CalculPerformance::portefeuille($lignes);
 
+        $publiees = $this->coursLigne->divisionsParLigne();
+        $etats = null;
+        $periode = $resolue->periode;
+        $surPeriode = null;
+        if (null !== $periode) {
+            $surPeriode = PortefeuillePeriode::composer($this->lignesSurPeriode($periode, $performances, $operations, $publiees, $etats), $serie, $periode);
+        }
+        $aCorriger = LignesACorriger::composer($lignes, $this->divisionsNonSuivies($lignes, $operations, $publiees, $etats, $aujourdhui));
+
+        if (null === $surPeriode) {
+            return new ListeDuPortefeuille($lignes, $chiffres, ComparaisonCw8::portefeuille($lignes, $chiffres, $serie), $aCorriger, $chiffres, $resolue, $chiffres->dateDerniersCours);
+        }
+
         return new ListeDuPortefeuille(
-            $lignes,
+            $surPeriode->lignes,
+            $surPeriode->chiffres,
+            $surPeriode->cw8,
+            $aCorriger,
             $chiffres,
-            ComparaisonCw8::portefeuille($lignes, $chiffres, $serie),
-            LignesACorriger::composer($lignes, $this->divisionsNonSuivies($lignes, $operations, $aujourdhui)),
+            $resolue,
+            $surPeriode->dateCoursRetenus,
+            $surPeriode->nombreMasquees,
+            $surPeriode->nomsEcartes,
+            $surPeriode->totalAuDebut,
         );
+    }
+
+    /**
+     * Toutes les lignes calculées sur la période, dans l'ordre par défaut de la date de fin (RG-26, RG-292). Les cours ne sont lus qu'aux
+     * bornes passées des lignes détenues, quel que soit leur nombre.
+     *
+     * @param list<PerformanceLigne>            $performances
+     * @param array<int, OperationsLigne>       $operations   par `spl_object_id` de la ligne
+     * @param array<int, list<DivisionPubliee>> $publiees     par identifiant de ligne
+     * @param array<int, EtatHistorique>|null   $etats        renseigné s'il a fallu les lire
+     *
+     * @return list<PerformanceLigne>
+     */
+    private function lignesSurPeriode(Periode $periode, array $performances, array $operations, array $publiees, ?array &$etats): array
+    {
+        $demandes = [];
+        foreach ($performances as $performance) {
+            $jours = BornesLigne::joursAValoriser($periode, $operations[spl_object_id($performance->ligne)]);
+            if ([] !== $jours) {
+                $demandes[self::id($performance->ligne)] = $jours;
+            }
+        }
+        $cours = [];
+        $taux = [];
+        if ([] !== $demandes) {
+            $etats = $this->etatsLigne->tous();
+            $cours = $this->coursLigne->auxJours($demandes);
+            $taux = $this->tauxAuxJours($cours, $demandes, $etats);
+        }
+
+        $lignes = [];
+        foreach ($performances as $performance) {
+            $ligne = $performance->ligne;
+            $id = self::id($ligne);
+            $devise = ($etats[$id] ?? null)?->devise;
+            $historique = isset($cours[$id])
+                ? new CoursDeLaLigne(
+                    $cours[$id]['cours'],
+                    $devise,
+                    null === $devise || 'EUR' === $devise ? null : ($taux[$devise] ?? null),
+                    $publiees[$id] ?? [],
+                    $cours[$id]['dernier'],
+                )
+                : CoursDeLaLigne::aucun();
+            $operationsDeLaLigne = $operations[spl_object_id($ligne)];
+            $lignes[] = CalculPerformance::ligne($ligne, $operationsDeLaLigne, BornesLigne::calculer($periode, $ligne, $operationsDeLaLigne, $historique));
+        }
+
+        return CalculPerformance::trier($lignes);
+    }
+
+    /**
+     * Taux des devises étrangères, au jour du cours retenu de chaque ligne (RG-184) ; aucune lecture si tout est en euros.
+     *
+     * @param array<int, array{cours: SerieJournaliere, dernier: \DateTimeImmutable}> $cours    par identifiant de ligne
+     * @param array<int, non-empty-list<string>>                                      $demandes jours demandés par identifiant de ligne
+     * @param array<int, EtatHistorique>                                              $etats
+     *
+     * @return array<string, SerieJournaliere> par devise
+     */
+    private function tauxAuxJours(array $cours, array $demandes, array $etats): array
+    {
+        $parDevise = [];
+        foreach ($cours as $id => $conserve) {
+            $devise = ($etats[$id] ?? null)?->devise;
+            if (null === $devise || 'EUR' === $devise) {
+                continue;
+            }
+            foreach ($demandes[$id] as $jour) {
+                $jourCours = $conserve['cours']->jourAu(new \DateTimeImmutable($jour))?->format('Y-m-d');
+                if (null !== $jourCours) {
+                    $parDevise[$devise][$jourCours] = $jourCours;
+                }
+            }
+        }
+
+        return [] === $parDevise ? [] : $this->tauxChange->auxJours(array_map(array_values(...), $parDevise));
     }
 
     /**
      * Lignes triées avec leur performance et leurs opérations, une seule lecture des opérations.
      *
-     * @return array{list<PerformanceLigne>, array<int, OperationsLigne>} performances triées (RG-26) et opérations de chaque ligne, par `spl_object_id` de la ligne
+     * @return array{list<PerformanceLigne>, array<int, OperationsLigne>, \DateTimeImmutable|null} performances triées (RG-26), opérations de
+     *                                                                                             chaque ligne, par `spl_object_id` de la
+     *                                                                                             ligne, et date de la première opération
      */
     private function analyser(): array
     {
         // Les effets d'abord : leurs titres sont chargés avec eux, les opérations complètent ensuite leurs événements.
         $chaines = $this->chaines();
+        $toutes = $this->operations->toutesTriees();
         $operationsParLigne = [];
-        foreach ($this->operations->toutesTriees() as $operation) {
+        foreach ($toutes as $operation) {
             $operationsParLigne[spl_object_id($chaines->racine($operation->ligne))][] = $operation;
         }
 
@@ -116,21 +224,22 @@ final readonly class Portefeuille
             $performances[] = CalculPerformance::ligne($ligne, $operationsDeLaLigne);
         }
 
-        return [CalculPerformance::trier($performances), $operations];
+        return [CalculPerformance::trier($performances), $operations, array_first($toutes)?->date];
     }
 
     /**
      * RG-249 : plus ancienne division publiée absente des opérations des lignes détenues. Les cours ne sont lus que pour les lignes détenues,
-     * sans événement de titres en attente, pour lesquelles la source a publié une division ; sans elles, une seule requête.
+     * sans événement de titres en attente, pour lesquelles la source a publié une division ; sans elles, aucune lecture.
      *
-     * @param list<PerformanceLigne>      $lignes
-     * @param array<int, OperationsLigne> $operations par `spl_object_id` de la ligne
+     * @param list<PerformanceLigne>            $lignes
+     * @param array<int, OperationsLigne>       $operations par `spl_object_id` de la ligne
+     * @param array<int, list<DivisionPubliee>> $publiees   par identifiant de ligne
+     * @param array<int, EtatHistorique>|null   $etats      déjà lus, le cas échéant
      *
      * @return array<int, \DateTimeImmutable> par `spl_object_id` de la ligne
      */
-    private function divisionsNonSuivies(array $lignes, array $operations, \DateTimeImmutable $aujourdhui): array
+    private function divisionsNonSuivies(array $lignes, array $operations, array $publiees, ?array $etats, \DateTimeImmutable $aujourdhui): array
     {
-        $publiees = $this->coursLigne->divisionsParLigne();
         $candidates = [];
         foreach ($lignes as $performance) {
             $id = self::id($performance->ligne);
@@ -143,7 +252,7 @@ final readonly class Portefeuille
         }
 
         $series = $this->coursLigne->series(array_keys($candidates));
-        $etats = $this->etatsLigne->tous();
+        $etats ??= $this->etatsLigne->tous();
         $taux = [];
         $dates = [];
         foreach ($candidates as $id => $performance) {
@@ -236,20 +345,40 @@ final readonly class Portefeuille
     }
 
     /**
-     * Contenu du panneau d'une ligne affichée (RG-14, RG-28, RG-83 à RG-90, RG-228) : une seule lecture des opérations de ses titres.
+     * Contenu du panneau d'une ligne affichée (RG-14, RG-28, RG-83 à RG-90, RG-228) : une seule lecture des opérations de ses titres. Avec une
+     * période, ses chiffres sont calculés sur elle (RG-294) sans autre lecture de cours que celle de la frise ; seule la première opération
+     * est cherchée en plus, quand la liste de la même page ne l'a pas déjà résolue.
+     *
+     * @param PeriodeResolue|null $dejaResolue période résolue par la liste affichée derrière le panneau : même jour pour les deux (D9)
      */
-    public function panneau(Ligne $ligne): PanneauLigne
+    public function panneau(Ligne $ligne, ChoixPeriode $choix = new ChoixPeriode(), ?PeriodeResolue $dejaResolue = null): PanneauLigne
     {
         $chaines = $this->chaines();
         $operations = $chaines->operationsLigne($ligne, $this->operations->deTitres($chaines->titres($ligne)));
         $performance = CalculPerformance::ligne($ligne, $operations);
+        $resolue = $dejaResolue ?? PeriodeResolue::resoudre($choix, $this->aujourdhui(), $choix->estDemandee() ? $this->operations->plusAncienneDate() : null);
+        $aujourdhui = $resolue->aujourdhui;
+        $periode = $resolue->periode;
+        $serie = $this->coursCw8->serie();
+        $historique = $this->coursDeLaLigne($ligne);
+
+        $bornes = null === $periode ? null : BornesLigne::calculer($periode, $ligne, $operations, $historique);
+        $calculee = null === $bornes ? $performance : CalculPerformance::ligne($ligne, $operations, $bornes);
+        // RG-295 : une ligne masquée par la période n'a aucun chiffre.
+        $chiffres = $calculee->masquee ? null : $calculee;
+
         $devise = $ligne->coursDevise();
         $valeurDevise = null === $devise || 'EUR' === $devise ? null : $ligne->coursDeviseValeur();
-        $aujourdhui = $this->aujourdhui();
-        $serie = $this->coursCw8->serie();
+        if (null !== $periode && !$periode->finitAujourdhui) {
+            // RG-86 : à une fin passée, le cours en devise est celui retenu ce jour-là.
+            $devise = $chiffres?->coursALaFin?->devise;
+            $valeurDevise = $chiffres?->coursALaFin?->enDevise;
+        }
 
         return new PanneauLigne(
             performance: $performance,
+            chiffres: $chiffres,
+            periodeChoisie: $periode,
             elements: array_map(
                 static fn (Operation $o): ElementHistorique => ElementHistorique::depuisOperation(
                     $o,
@@ -262,12 +391,12 @@ final readonly class Portefeuille
             ),
             periodes: $performance->periodes,
             aujourdhui: $aujourdhui,
-            flux: FluxRetenu::depuis($operations->retenues, $performance->estDetenue(), $performance->valeurActuelle, $performance->dateValeurActuelle, $operations->parcours->effets, $operations->distributions),
-            rendementTotal: RendementTotal::calculer($performance->gain, $performance->totalInvesti),
+            flux: null === $chiffres ? [] : FluxRetenu::depuis($operations->retenues, $chiffres->estDetenue(), $chiffres->valeurActuelle, $chiffres->dateValeurActuelle, $operations->parcours->effets, $operations->distributions, $bornes),
+            rendementTotal: $chiffres?->rendementTotal(),
             coursDevise: $valeurDevise?->round(2),
             devise: null === $valeurDevise ? null : $devise,
-            cw8: ComparaisonCw8::ligne($performance, $serie),
-            frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $this->coursDeLaLigne($ligne)),
+            cw8: null === $chiffres ? ResultatCw8::nonCalculable() : ComparaisonCw8::ligne($chiffres, $serie, $periode),
+            frise: FriseLigne::calculer($performance, $operations, $serie, $aujourdhui, $historique),
             anciensTitres: $operations->rattachements,
             receptions: $operations->receptions,
             datesAVerifier: self::datesDistinctes($operations->saisiesAVerifier()),

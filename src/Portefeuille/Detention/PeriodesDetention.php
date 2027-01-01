@@ -19,11 +19,13 @@ final readonly class PeriodesDetention
 {
     /**
      * @param list<PeriodeDetention> $periodes
+     * @param bool                   $capitalMaxConnu faux quand la détention est déjà ouverte au début avec une valeur inconnue (RG-285)
      */
     private function __construct(
         public array $periodes,
         public Number $capitalMax,
         public bool $calculable,
+        public bool $capitalMaxConnu = true,
     ) {
     }
 
@@ -36,15 +38,19 @@ final readonly class PeriodesDetention
     }
 
     /**
-     * Périodes et capital max d'un parcours.
+     * Périodes et capital max d'un parcours. Sur une période de calcul, le parcours est restreint à ses jours et la détention peut être déjà
+     * ouverte à son début : la valeur de la ligne ce jour-là compte alors comme un achat (RG-284).
+     *
+     * @param \DateTimeImmutable|null $dejaOuverteDepuis début de la période de calcul, pour une ligne détenue à cette date
+     * @param Number|null             $valeurAuDebut     sa valeur à cette date, `null` si elle est inconnue
      */
-    public static function depuis(ParcoursQuantites $parcours): self
+    public static function depuis(ParcoursQuantites $parcours, ?\DateTimeImmutable $dejaOuverteDepuis = null, ?Number $valeurAuDebut = null): self
     {
         $calculable = !$parcours->divisionARenseigner;
         $periodes = [];
-        $debut = null;
-        $cumul = new Number(0);
-        $capitalMax = new Number(0);
+        $debut = $dejaOuverteDepuis;
+        $cumul = $valeurAuDebut ?? new Number(0);
+        $capitalMax = $cumul;
 
         foreach ($parcours->jours as $jour) {
             $achats = new Number(0);
@@ -82,6 +88,11 @@ final readonly class PeriodesDetention
             $periodes[] = new PeriodeDetention($debut, null);
         }
 
-        return new self($calculable ? $periodes : [], $calculable ? $capitalMax : new Number(0), $calculable);
+        return new self(
+            $calculable ? $periodes : [],
+            $calculable ? $capitalMax : new Number(0),
+            $calculable,
+            null === $dejaOuverteDepuis || null !== $valeurAuDebut,
+        );
     }
 }
