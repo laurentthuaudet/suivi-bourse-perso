@@ -9,6 +9,7 @@ use App\Entity\Ligne;
 use App\Form\ActionsRecuesType;
 use App\Form\EffetTitresType;
 use App\Form\ErreursFormulaire;
+use App\Format\PointFinal;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Titres\ContexteReception;
 use App\Portefeuille\Titres\IssueSaisie;
@@ -32,7 +33,7 @@ final class ActionsRecuesController extends AbstractController
 
     public const string ENREGISTREES = 'Actions reçues enregistrées.';
     public const string ANNULEES = 'Actions reçues annulées.';
-    public const string LIGNE_SUPPRIMEE_FAUTE_D_OPERATION = 'Ligne supprimée, faute d\'opération : %s.';
+    public const string LIGNE_SUPPRIMEE_FAUTE_D_OPERATION = 'Ligne supprimée, faute d\'opération : %s';
 
     public function __construct(
         private readonly SaisieActionsRecues $saisies,
@@ -121,7 +122,7 @@ final class ActionsRecuesController extends AbstractController
     private function terminer(string $message, ResultatSaisie $resultat, Ligne $ligne, Request $request): Response
     {
         if (null !== $resultat->ligneSupprimee) {
-            $message .= ' '.\sprintf(self::LIGNE_SUPPRIMEE_FAUTE_D_OPERATION, $resultat->ligneSupprimee);
+            $message .= ' '.PointFinal::ajouter(\sprintf(self::LIGNE_SUPPRIMEE_FAUTE_D_OPERATION, $resultat->ligneSupprimee));
         }
         $this->addFlash('succes', $message);
 

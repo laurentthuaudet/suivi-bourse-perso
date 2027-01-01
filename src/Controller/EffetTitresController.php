@@ -8,6 +8,7 @@ use App\Decimal\Decimal;
 use App\Entity\Ligne;
 use App\Form\EffetTitresType;
 use App\Form\ErreursFormulaire;
+use App\Format\PointFinal;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Titres\ContexteSaisie;
 use App\Portefeuille\Titres\IssueSaisie;
@@ -31,7 +32,7 @@ final class EffetTitresController extends AbstractController
 
     public const string SAISIE_IMPOSSIBLE = 'Cette saisie n\'est plus possible : l\'événement ou le rattachement a changé. Rien n\'a été modifié.';
     public const string EFFET_ENREGISTRE = 'Effet enregistré.';
-    public const string TITRE_RATTACHE = 'Titre rattaché à %s.';
+    public const string TITRE_RATTACHE = 'Titre rattaché à %s';
     public const string RATTACHEMENT_MODIFIE = 'Rattachement modifié.';
     public const string EFFET_ANNULE = 'Effet annulé.';
     public const string RATTACHEMENT_ANNULE = 'Rattachement annulé : %s est de nouveau une ligne séparée.';
@@ -178,7 +179,7 @@ final class EffetTitresController extends AbstractController
         $this->addFlash('succes', match (true) {
             null !== $contexte->evenement => self::EFFET_ENREGISTRE,
             null !== $contexte->saisie => self::RATTACHEMENT_MODIFIE,
-            default => \sprintf(self::TITRE_RATTACHE, $resultat->cible?->instrument),
+            default => PointFinal::ajouter(\sprintf(self::TITRE_RATTACHE, $resultat->cible?->instrument)),
         });
 
         return $this->retourAuPanneau($resultat->arrivee ?? $ligne, $request);

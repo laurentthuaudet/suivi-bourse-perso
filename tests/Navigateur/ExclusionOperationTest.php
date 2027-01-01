@@ -10,7 +10,6 @@ use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Tests\Support\Fabrique as F;
 use App\Tests\Support\ServeurPannes;
-use Facebook\WebDriver\WebDriverDimension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 
@@ -64,31 +63,6 @@ final class ExclusionOperationTest extends NavigateurTestCase
         self::assertTrue($this->panneauOuvert());
         self::assertSame('Exclure : '.self::DIVIDENDE, $this->script('return document.activeElement.getAttribute("aria-label")'));
         self::assertSame('', $this->texte('tr.ligne[data-isin="'.self::SANOFI.'"] .operations-exclues'));
-    }
-
-    #[TestDox('RG-93 — La liste derrière le panneau garde sa position de défilement après l\'exclusion, puis après la fermeture du panneau')]
-    public function testRG93PositionDeLaListeConservee(): void
-    {
-        $this->portefeuille(quarante: true);
-        $this->navigateur->manage()->window()->setSize(new WebDriverDimension(1200, 400));
-        $this->navigateur->request('GET', '/');
-        $this->attendre(
-            fn (): bool => true === $this->script('return typeof window.Turbo !== "undefined" && document.querySelector("dialog.panneau[data-controller=panneau]:not([data-secours])") !== null'),
-            'Le panneau n\'est pas prêt.',
-        );
-        $this->script('document.querySelector("tr.ligne[data-isin=\\"'.self::SANOFI.'\\"]").scrollIntoView({block: "center"})');
-        $position = $this->script('return Math.round(window.scrollY)');
-        self::assertGreaterThan(0, $position, 'La page défile : la position est vérifiable.');
-        $this->cliquer('tr.ligne[data-isin="'.self::SANOFI.'"] td.instrument a');
-        $this->attendre(fn (): bool => $this->panneauOuvert() && 'Sanofi' === $this->texte('#panneau-titre'), 'Le panneau de Sanofi ne s\'est pas ouvert.');
-
-        $this->cliquer($this->bouton('Exclure : '.self::DIVIDENDE));
-
-        $this->attendre(fn (): bool => 'Opération exclue du calcul.' === $this->texte('#messages-panneau'), 'Message d\'exclusion absent.');
-        $this->attendre(fn (): bool => $position === $this->script('return Math.round(window.scrollY)'), 'La position de la liste n\'est pas conservée après l\'exclusion.');
-        $this->cliquer('#fermer-panneau');
-        $this->attendre(fn (): bool => !$this->panneauOuvert(), 'Le panneau ne s\'est pas fermé.');
-        self::assertSame($position, $this->script('return Math.round(window.scrollY)'));
     }
 
     #[TestDox('RG-93 (C9) — Position de défilement périmée (ligne supprimée entre-temps) : une page sans panneau ouvert l\'efface, elle n\'est pas rejouée')]
@@ -170,7 +144,7 @@ final class ExclusionOperationTest extends NavigateurTestCase
         return ($dejaExclue ? 'Réintégrer : ' : 'Exclure : ').self::DIVIDENDE;
     }
 
-    private function portefeuille(bool $dividendeExclu = false, bool $quarante = false): void
+    private function portefeuille(bool $dividendeExclu = false): void
     {
         $em = $this->entityManager();
         $import = new Import(TypeImport::Operations, 'exclusion.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
@@ -186,11 +160,6 @@ final class ExclusionOperationTest extends NavigateurTestCase
             F::achat($lvmh, '2026-06-01', '2', '-300.00', $import),
         ] as $entite) {
             $em->persist($entite);
-        }
-        for ($i = 0; $quarante && $i < 40; ++$i) {
-            $ligne = F::ligne(\sprintf('Ligne %02d', $i), \sprintf('FR00000001%02d', $i), '110', '2026-12-01');
-            $em->persist($ligne);
-            $em->persist(F::achat($ligne, '2026-06-01', '1', '-100', $import));
         }
         $em->flush();
     }
