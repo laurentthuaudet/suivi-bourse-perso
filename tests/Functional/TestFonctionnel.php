@@ -194,9 +194,19 @@ abstract class TestFonctionnel extends WebTestCase
     }
 
     /**
-     * Requêtes SQL exécutées par une page ; un panneau est demandé comme par Turbo.
+     * Nombre de requêtes SQL exécutées par une page.
      */
     protected function nombreDeRequetes(string $adresse): int
+    {
+        return \count($this->requetesSql($adresse));
+    }
+
+    /**
+     * Requêtes SQL exécutées par une page ; un panneau est demandé comme par Turbo.
+     *
+     * @return list<string>
+     */
+    protected function requetesSql(string $adresse): array
     {
         $this->client->enableProfiler();
         static::getContainer()->get(Connection::class)->executeQuery('SELECT 1 AS '.self::REPERE);
@@ -218,7 +228,7 @@ abstract class TestFonctionnel extends WebTestCase
         }
         $reperes = array_keys(array_filter($toutes, static fn (string $sql): bool => str_contains($sql, self::REPERE)));
 
-        return \count([] === $reperes ? $toutes : \array_slice($toutes, array_last($reperes) + 1));
+        return [] === $reperes ? $toutes : \array_slice($toutes, array_last($reperes) + 1);
     }
 
     protected function entityManager(): EntityManagerInterface

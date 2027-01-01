@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Portefeuille\Panneau\Frise;
+namespace App\Portefeuille\Valorisation;
 
 use App\Cours\DivisionPubliee;
 use BcMath\Number;
@@ -22,11 +22,13 @@ final readonly class ConcordanceDivisions
     /**
      * @param list<array{courtier: string, source: string, ratio: Number}> $paires
      * @param list<string>                                                 $sourceSansPaire  jours « AAAA-MM-JJ »
-     * @param ChangementAttendu|null                                       $premierSansPaire le plus ancien changement sans paire dont la publication est exigée
+     * @param list<ChangementAttendu>                                      $sansPaire        changements sans paire dont la publication est exigée, par date
+     * @param ChangementAttendu|null                                       $premierSansPaire le plus ancien d'entre eux
      */
     private function __construct(
         public array $paires,
         public array $sourceSansPaire,
+        public array $sansPaire,
         public ?ChangementAttendu $premierSansPaire,
     ) {
     }
@@ -80,7 +82,7 @@ final readonly class ConcordanceDivisions
         }
         sort($sourceSansPaire);
 
-        return new self($paires, $sourceSansPaire, $sansPaire[0] ?? null);
+        return new self($paires, $sourceSansPaire, $sansPaire, $sansPaire[0] ?? null);
     }
 
     private static function numero(string $jour): int

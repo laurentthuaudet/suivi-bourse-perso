@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Portefeuille\Panneau\Frise;
+namespace App\Portefeuille\Valorisation;
 
 use App\Cours\DivisionPubliee;
 use App\Portefeuille\Performance\SerieJournaliere;
@@ -14,14 +14,22 @@ use App\Portefeuille\Performance\SerieJournaliere;
 final readonly class CoursDeLaLigne
 {
     /**
-     * @param list<DivisionPubliee> $divisions
+     * Dernier jour de cours conservé (RG-188) ; il diffère du dernier jour de la série quand elle n'est qu'une partie de l'historique.
+     */
+    public ?\DateTimeImmutable $dernierJourConserve;
+
+    /**
+     * @param list<DivisionPubliee>   $divisions
+     * @param \DateTimeImmutable|null $dernierJourConserve à donner quand `$cours` n'est qu'une partie de l'historique
      */
     public function __construct(
         public SerieJournaliere $cours,
         public ?string $devise = null,
         public ?SerieJournaliere $taux = null,
         public array $divisions = [],
+        ?\DateTimeImmutable $dernierJourConserve = null,
     ) {
+        $this->dernierJourConserve = $dernierJourConserve ?? $cours->dernierJour();
     }
 
     public static function aucun(): self

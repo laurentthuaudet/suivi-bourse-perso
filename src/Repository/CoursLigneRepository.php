@@ -146,6 +146,47 @@ class CoursLigneRepository extends ServiceEntityRepository
     }
 
     /**
+     * Pour chaque ligne demandée, le seul cours retenu à chacun des jours demandés (le sien ou le dernier coté avant, RG-282) et le dernier
+     * jour de cours conservé, en une requête : l'historique n'est pas lu. Une ligne sans cours à aucun de ses jours n'a pas d'entrée.
+     *
+     * @param non-empty-array<int, non-empty-list<string>> $demandes jours « AAAA-MM-JJ » par identifiant de ligne
+     *
+     * @return array<int, array{cours: SerieJournaliere, dernier: \DateTimeImmutable}> par identifiant de ligne
+     */
+    public function auxJours(array $demandes): array
+    {
+        $lignes = [];
+        foreach ($demandes as $ligne => $jours) {
+            foreach ($jours as $jour) {
+                $lignes[] = ['ligne' => $ligne, 'jour' => $jour];
+            }
+        }
+
+        $cours = [];
+        $derniers = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric(
+            'SELECT d.ligne, c.jour, c.cloture, (SELECT m.jour FROM cours_ligne m WHERE m.ligne_id = d.ligne ORDER BY m.jour DESC LIMIT 1)
+            FROM json_to_recordset(CAST(:demandes AS json)) AS d(ligne integer, jour date)
+            CROSS JOIN LATERAL (SELECT jour, cloture FROM cours_ligne WHERE ligne_id = d.ligne AND jour <= d.jour ORDER BY jour DESC LIMIT 1) c',
+            ['demandes' => json_encode($lignes, \JSON_THROW_ON_ERROR)],
+        ) as [$ligne, $jour, $cloture, $dernier]) {
+            if (!\is_int($ligne) || !\is_string($jour) || !\is_string($cloture) || !is_numeric($cloture) || !\is_string($dernier)) {
+                throw new \UnexpectedValueException('Cours de ligne illisible.');
+            }
+            $cours[$ligne][$jour] = new Number($cloture);
+            $derniers[$ligne] = new \DateTimeImmutable($dernier);
+        }
+
+        $resultat = [];
+        foreach ($cours as $ligne => $parJour) {
+            ksort($parJour);
+            $resultat[$ligne] = ['cours' => new SerieJournaliere(array_keys($parJour), array_values($parJour)), 'dernier' => $derniers[$ligne]];
+        }
+
+        return $resultat;
+    }
+
+    /**
      * Les divisions publiées par la source pour toutes les lignes (RG-190), en une seule requête ; les lignes sans division n'ont pas d'entrée.
      *
      * @return array<int, list<DivisionPubliee>> par identifiant de ligne

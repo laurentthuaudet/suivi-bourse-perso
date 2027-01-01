@@ -6,11 +6,14 @@ namespace App\Portefeuille\Performance;
 
 use App\Decimal\Decimal;
 use App\Entity\Ligne;
+use App\Entity\Operation;
 use App\Enum\FamilleOperation;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
+use App\Portefeuille\Detention\JourDeParcours;
 use App\Portefeuille\Detention\PeriodesDetention;
 use App\Portefeuille\Detention\QuantiteDetenue;
+use App\Portefeuille\Periode\Periode;
 use BcMath\Number;
 
 /**
@@ -22,20 +25,37 @@ final class CalculPerformance
 
     /**
      * Calcul sur les seules opérations retenues (RG-95) : une opération exclue est ignorée comme si elle n'avait pas été importée.
+     *
+     * Avec des bornes, le même calcul porte sur la période (RG-284) : la valeur au début est un premier flux d'achat, seules les opérations
+     * de la période suivent, et la valeur à une fin passée remplace la valeur actuelle.
      */
-    public static function ligne(Ligne $ligne, OperationsLigne $operations): PerformanceLigne
+    public static function ligne(Ligne $ligne, OperationsLigne $operations, ?BornesLigne $bornes = null): PerformanceLigne
     {
-        $quantite = QuantiteDetenue::depuis($operations->parcours);
-        $detenue = $quantite->estDetenue();
+        $periode = $bornes?->periode;
+        $parcours = null === $periode ? $operations->parcours : $operations->parcours->entre($periode->debut, $periode->dernierJourCompte());
+        $retenues = null === $periode
+            ? $operations->retenues
+            : array_values(array_filter($operations->retenues, static fn (Operation $o): bool => $periode->contient($o->date)));
+        $divisionARenseigner = $operations->parcours->divisionARenseigner;
+        $quantite = $bornes->quantiteALaFin ?? QuantiteDetenue::depuis($operations->parcours)->quantite;
+        $detenue = QuantiteDetenue::estStrictementPositive($quantite);
+        $detenueAuDebut = true === $bornes?->detenueAuDebut();
+        $inconnueAuDebut = $detenueAuDebut && null === $bornes->valeurAuDebut;
 
         $totalInvesti = new Number(0);
         $totalPercu = new Number(0);
         $flux = [];
-        foreach ($operations->retenues as $operation) {
+        $aUnFlux = false;
+        if (null !== $periode && null !== $bornes->valeurAuDebut) {
+            $flux[] = new Flux($periode->debut, new Number(0)->sub($bornes->valeurAuDebut));
+            $totalInvesti = $totalInvesti->add($bornes->valeurAuDebut);
+        }
+        foreach ($retenues as $operation) {
             $montant = $operation->montantEur();
             if (null === $montant) {
                 continue;
             }
+            $aUnFlux = true;
             $flux[] = new Flux($operation->date, $montant);
             match ($operation->type->famille()) {
                 FamilleOperation::Acquisition => $totalInvesti = $totalInvesti->add(Decimal::abs($montant)),
@@ -44,52 +64,75 @@ final class CalculPerformance
         }
 
         $fluxOperations = $flux;
-        [$valeurActuelle, $dateValeur] = $detenue && !$quantite->divisionARenseigner
-            ? self::valeurActuelle($ligne, $quantite->quantite, $flux)
-            : [null, null];
+        $finPassee = null !== $periode && !$periode->finitAujourdhui ? $periode->fin : null;
+        [$valeurActuelle, $dateValeur] = match (true) {
+            !$detenue || $divisionARenseigner => [null, null],
+            null !== $finPassee => [$bornes->valeurALaFin, null === $bornes->valeurALaFin ? null : $finPassee],
+            // RG-281 : la valeur d'aujourd'hui n'est pas datée d'avant le début d'une période où la ligne était détenue. La borne sert quand
+            // la valeur au début est inconnue ; sinon son flux porte déjà cette date.
+            default => self::valeurActuelle($ligne, $quantite, $flux, $detenueAuDebut ? $periode->debut : null),
+        };
         if (null !== $valeurActuelle && null !== $dateValeur) {
             $flux[] = new Flux($dateValeur, $valeurActuelle);
         }
 
-        $calculable = !$quantite->divisionARenseigner && (!$detenue || null !== $valeurActuelle);
+        $calculable = !$divisionARenseigner && !$inconnueAuDebut && (!$detenue || null !== $valeurActuelle);
         $performance = $calculable ? Xirr::calculer($flux) : null;
+
+        $valeurInconnueAu = match (true) {
+            null === $periode || $divisionARenseigner => null,
+            $inconnueAuDebut => $periode->debut,
+            $detenue && null === $valeurActuelle => $periode->fin,
+            default => null,
+        };
+        $coursDu = match (true) {
+            !$detenue => null,
+            null !== $finPassee => $bornes->coursALaFin?->jour,
+            default => $ligne->coursDate(),
+        };
 
         return new PerformanceLigne(
             ligne: $ligne,
-            quantite: $quantite->quantite,
-            divisionARenseigner: $quantite->divisionARenseigner,
-            totalInvesti: $totalInvesti,
+            quantite: $quantite,
+            divisionARenseigner: $divisionARenseigner,
+            totalInvesti: $inconnueAuDebut || (null !== $periode && $divisionARenseigner && $detenueAuDebut) ? null : $totalInvesti,
             totalPercu: $totalPercu,
             valeurActuelle: $valeurActuelle,
             dateValeurActuelle: $dateValeur,
-            coursDu: $detenue ? $ligne->coursDate() : null,
+            coursDu: $coursDu,
             performance: $performance,
-            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux),
-            gain: self::gain($detenue, $quantite->divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
+            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux, $detenue ? $periode?->fin : null),
+            gain: $inconnueAuDebut ? null : self::gain($detenue, $divisionARenseigner, $totalInvesti, $totalPercu, $valeurActuelle),
             flux: $flux,
             nombreExclues: $operations->nombreExclues,
             nombreEvenementsDeTitres: $operations->nombreEvenementsDeTitres,
             fluxOperations: $fluxOperations,
-            periodes: PeriodesDetention::depuis($operations->parcours),
+            periodes: PeriodesDetention::depuis($parcours, $detenueAuDebut ? $periode->debut : null, $bornes?->valeurAuDebut),
             anciensTitres: $operations->anciensTitres,
             saisiesAVerifier: $operations->saisiesAVerifier(),
             venteSansAchat: VenteSansAchat::premierJour($operations->retenues),
             premierJourDeManque: QuantiteDetenue::premierJourDeManque($operations->parcours),
+            valeurAuDebut: $bornes?->valeurAuDebut,
+            valeurInconnueAu: $valeurInconnueAu,
+            masquee: null !== $bornes && !$detenueAuDebut && !$aUnFlux
+                && !array_any($parcours->jours, static fn (JourDeParcours $jour): bool => QuantiteDetenue::estStrictementPositive($jour->apresAchats)),
+            coursALaFin: $bornes?->coursALaFin,
         );
     }
 
     /**
-     * Chiffres clés du portefeuille (RG-15, RG-19, RG-27, RG-60, RG-63).
+     * Chiffres clés du portefeuille (RG-15, RG-19, RG-27, RG-60, RG-63) ; avec une période, le rendement de la période s'y ajoute (RG-287)
+     * et « moins d'un an » se compte jusqu'à sa fin (RG-297).
      *
-     * @param list<PerformanceLigne> $lignes
+     * @param list<PerformanceLigne> $lignes sur une période, les lignes qui comptent (RG-288)
      */
-    public static function portefeuille(array $lignes): PerformancePortefeuille
+    public static function portefeuille(array $lignes, ?Periode $periode = null): PerformancePortefeuille
     {
         $totalInvesti = new Number(0);
         $totalPercu = new Number(0);
         $flux = [];
         foreach ($lignes as $ligne) {
-            $totalInvesti = $totalInvesti->add($ligne->totalInvesti);
+            $totalInvesti = $totalInvesti->add($ligne->totalInvesti ?? throw new \LogicException('Une ligne sans total investi ne compte pas dans le portefeuille.'));
             $totalPercu = $totalPercu->add($ligne->totalPercu);
             array_push($flux, ...$ligne->flux);
         }
@@ -120,9 +163,10 @@ final class CalculPerformance
             valeurActuelle: $valeurActuelle,
             gainTotal: $gainTotal,
             performance: $performance,
-            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux),
+            moinsDUnAn: null !== $performance && self::moinsDUnAn($flux, [] === $detenues ? null : $periode?->fin),
             aDesLignesDetenues: [] !== $detenues,
             dateDerniersCours: [] === $datesDeCours ? null : max($datesDeCours),
+            rendementPeriode: null !== $periode && $calculable ? RendementPeriode::calculer($flux) : null,
         );
     }
 
@@ -174,7 +218,7 @@ final class CalculPerformance
      *
      * @return array{?Number, ?\DateTimeImmutable}
      */
-    private static function valeurActuelle(Ligne $ligne, Number $quantite, array $flux): array
+    private static function valeurActuelle(Ligne $ligne, Number $quantite, array $flux, ?\DateTimeImmutable $auPlusTot): array
     {
         $cours = $ligne->coursEur();
         $dateCours = $ligne->coursDate();
@@ -182,7 +226,7 @@ final class CalculPerformance
             return [null, null];
         }
 
-        $date = $dateCours;
+        $date = max($dateCours, $auPlusTot ?? $dateCours);
         foreach ($flux as $unFlux) {
             $date = max($date, $unFlux->date);
         }
@@ -191,11 +235,12 @@ final class CalculPerformance
     }
 
     /**
-     * Moins de 365 jours entre le premier flux et le dernier flux ou la valeur actuelle (RG-19).
+     * Moins de 365 jours entre le premier flux et le dernier flux ou la valeur actuelle (RG-19) ; sur une période, jusqu'à sa date de fin
+     * pour qui détient encore (RG-297).
      *
      * @param list<Flux> $flux
      */
-    private static function moinsDUnAn(array $flux): bool
+    private static function moinsDUnAn(array $flux, ?\DateTimeImmutable $finDetenue): bool
     {
         if ([] === $flux) {
             return false;
@@ -203,6 +248,8 @@ final class CalculPerformance
 
         $dates = array_map(static fn (Flux $f): \DateTimeImmutable => $f->date, $flux);
 
-        return Jours::entre(min($dates), max($dates)) < self::JOURS_PAR_AN;
+        $dernier = max($dates);
+
+        return Jours::entre(min($dates), null === $finDetenue ? $dernier : max($dernier, $finDetenue)) < self::JOURS_PAR_AN;
     }
 }

@@ -249,40 +249,36 @@ export default class extends Controller {
         }
     }
 
-    // RG-77 : l'adresse de la page, les liens « Effacer » et « Rétablir », « Actualiser les cours » et « Importer » portent le tri et
-    // la recherche en cours, au format du serveur (« tri » puis « q », aucun paramètre vide).
+    // RG-77, RG-298 : l'adresse de la page, les liens « Effacer » et « Rétablir » et tout ce qui porte « data-liste-adresse » (« Actualiser les
+    // cours », « Importer », le choix de la période) reçoivent le tri et la recherche en cours, au format du serveur (« tri » puis « q », aucun
+    // paramètre vide). Leurs autres paramètres, que le script ne connaît pas, sont gardés après eux.
     #mettreAJourLesAdresses() {
-        const parametres = (avecTri, avecRecherche) => {
-            const liste = [];
-            if (avecTri && this.#colonne !== '') {
-                liste.push(['tri', `${this.#colonne}.${this.#sens}`]);
-            }
-            if (avecRecherche && this.champTarget.value !== '') {
-                liste.push(['q', this.champTarget.value]);
-            }
-
-            return liste;
-        };
-        const adresse = (base, liste) => {
+        const tri = this.#colonne === '' ? [] : [['tri', `${this.#colonne}.${this.#sens}`]];
+        const recherche = this.champTarget.value === '' ? [] : [['q', this.champTarget.value]];
+        const suivi = (nom) => nom === 'tri' || nom === 'q';
+        const adresse = (base, suivis, autres) => {
             const url = new URL(base, window.location.href);
+            const liste = [...suivis, ...[...(autres ?? url.searchParams)].filter(([nom]) => !suivi(nom))];
             url.search = liste.map(([nom, valeur]) => `${nom}=${encodeURIComponent(valeur)}`).join('&');
 
             return url.pathname + url.search;
         };
-        const racine = this.formulaireTarget.getAttribute('action');
 
-        this.effacerTarget.setAttribute('href', adresse(racine, parametres(true, false)));
-        this.retablirTarget.setAttribute('href', adresse(racine, parametres(false, true)));
-        history.replaceState(history.state, '', adresse(racine, parametres(true, true)));
+        this.effacerTarget.setAttribute('href', adresse(this.effacerTarget.href, tri));
+        this.retablirTarget.setAttribute('href', adresse(this.retablirTarget.href, recherche));
+        const ici = new URL(window.location.href).searchParams;
+        history.replaceState(history.state, '', adresse(this.formulaireTarget.getAttribute('action'), [...tri, ...recherche], ici));
 
-        const actualisation = document.getElementById('formulaire-actualisation');
-        if (actualisation) {
-            actualisation.setAttribute('action', adresse(actualisation.getAttribute('action'), parametres(true, true)));
-        }
-        const importer = document.getElementById('ouvrir-import');
-        if (importer) {
-            importer.querySelectorAll('input[type=hidden]').forEach((champ) => champ.remove());
-            importer.prepend(...parametres(true, true).map(([nom, valeur]) => Object.assign(document.createElement('input'), { type: 'hidden', name: nom, value: valeur })));
+        for (const element of document.querySelectorAll('[data-liste-adresse]')) {
+            if (element instanceof HTMLAnchorElement) {
+                element.setAttribute('href', adresse(element.href, [...tri, ...recherche]));
+            } else if (element.method === 'post') {
+                element.setAttribute('action', adresse(element.action, [...tri, ...recherche]));
+            } else {
+                // Un formulaire GET ne garde rien de son « action » : le tri et la recherche y sont des champs cachés.
+                element.querySelectorAll('input[type=hidden]').forEach((champ) => suivi(champ.name) && champ.remove());
+                element.prepend(...[...tri, ...recherche].map(([nom, valeur]) => Object.assign(document.createElement('input'), { type: 'hidden', name: nom, value: valeur })));
+            }
         }
     }
 

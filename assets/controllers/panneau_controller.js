@@ -374,13 +374,15 @@ export default class extends Controller {
     // RG-80, RG-137 : la sélection clavier est sur le lien de l'élément (nom de l'instrument, nom du fichier), à sa place dans la page.
     // RG-248 : ouvert depuis le message, sur le nom dans le message ; à défaut dans le tableau ; à défaut (ligne masquée par la recherche, ou disparue
     // parce que rattachée à une autre) sur le champ de recherche.
+    // RG-295 : ligne absente du tableau (masquée par la période) : le champ de recherche, ou « Début » quand la période les masque toutes.
     #rendreLaSelection() {
         const origine = retenu(CLE_MESSAGE);
         retenir(CLE_MESSAGE, null);
         const liens = (id) => [...document.querySelectorAll(`a[data-panneau-lien][data-panneau-id="${id}"]`)];
         const horsDuMessage = (id) => liens(id).find((lien) => !lien.closest(MESSAGE));
+        const champ = () => document.getElementById('recherche-texte') ?? document.getElementById('periode-debut');
         if (null === origine) {
-            horsDuMessage(this.#id)?.focus({ preventScroll: true });
+            (horsDuMessage(this.#id) ?? champ())?.focus({ preventScroll: true });
 
             return;
         }
@@ -392,7 +394,7 @@ export default class extends Controller {
         }
         cible ??= horsDuMessage(origine);
         if (!cible || cible.closest('[hidden]')) {
-            cible = document.getElementById('recherche-texte');
+            cible = champ();
         }
         cible?.focus({ preventScroll: true });
     }

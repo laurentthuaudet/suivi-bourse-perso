@@ -1,0 +1,29 @@
+{#
+    Choix « Période de calcul » de la liste (RG-275 à RG-279) : des liens et un formulaire GET, utilisables sans JavaScript.
+    Variables : resolue (PeriodeResolue), etat (EtatListe), panneau (ouvert, il garde la sélection).
+#}
+{% set erreurs = {debut: resolue.erreurDebut, fin: resolue.erreurFin} %}
+{% set champEnFocus = panneau ? null : (resolue.erreurDebut ? 'debut' : (resolue.erreurFin ? 'fin' : null)) %}
+<section id="periode-calcul" class="choix-periode" aria-labelledby="titre-periode-calcul">
+    <h2 id="titre-periode-calcul">Période de calcul</h2>
+    <div class="reglages-periode">
+        <ul class="raccourcis">
+            {% for raccourci in resolue.raccourcisProposes|merge([null]) %}
+                {% set signale = raccourci ? raccourci == resolue.raccourciSignale : resolue.periode is null %}
+                <li><a class="bouton" href="{{ path('ligne_liste', etat.avecRaccourci(raccourci).parametres) }}"{% if signale %} aria-current="true"{% endif %} data-turbo-prefetch="false" data-liste-adresse>{{ raccourci ? raccourci.libelle : 'Depuis le début' }}</a></li>
+            {% endfor %}
+        </ul>
+        <form id="formulaire-periode" class="dates-periode" method="get" action="{{ path('ligne_liste') }}" novalidate data-liste-adresse>
+            {% for nom, valeur in etat.avecRaccourci(null).parametres %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+            {% for nom, libelle in {debut: 'Début', fin: 'Fin'} %}
+                <div class="champ">
+                    <label for="periode-{{ nom }}">{{ libelle }}</label>
+                    <input id="periode-{{ nom }}" type="date" name="{{ nom }}" value="{{ 'debut' == nom ? resolue.champDebut : resolue.champFin }}"
+                        {%- if erreurs[nom] %} aria-invalid="true" aria-describedby="erreur-{{ nom }}"{% endif %}{% if champEnFocus == nom %} autofocus{% endif %}>
+                    {% if erreurs[nom] %}<p id="erreur-{{ nom }}" class="erreur-champ">{{ erreurs[nom] }}</p>{% endif %}
+                </div>
+            {% endfor %}
+            <button type="submit">Appliquer</button>
+        </form>
+    </div>
+</section>

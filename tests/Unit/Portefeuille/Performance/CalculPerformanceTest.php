@@ -187,7 +187,7 @@ final class CalculPerformanceTest extends TestCase
             F::vente($ligne, '2024-03-01', '30', '2696.50'),
         ]);
 
-        self::assertSame('2400.00', $performance->totalInvesti->value);
+        self::assertSame('2400.00', $performance->totalInvesti?->value);
         self::assertSame('2797.30', $performance->totalPercu->value);
     }
 
@@ -197,7 +197,7 @@ final class CalculPerformanceTest extends TestCase
         $ligne = F::ligne();
         $performance = self::calculer($ligne, [F::achat($ligne, '2024-01-10', '5', '-502.50'), F::transfert($ligne, '2024-02-10', '1', '-100.00')]);
 
-        self::assertSame('602.50', $performance->totalInvesti->value);
+        self::assertSame('602.50', $performance->totalInvesti?->value);
         self::assertSame(0, $performance->totalPercu->compare(0));
     }
 
@@ -207,7 +207,7 @@ final class CalculPerformanceTest extends TestCase
         $ligne = F::ligne();
         $performance = self::calculer($ligne, [F::dividende($ligne, '2024-05-10', '12.30'), F::dividende($ligne, '2025-05-10', '13.70')]);
 
-        self::assertSame(0, $performance->totalInvesti->compare(0));
+        self::assertSame(0, $performance->totalInvesti?->compare(0));
         self::assertSame('26.00', $performance->totalPercu->value);
     }
 
@@ -217,7 +217,7 @@ final class CalculPerformanceTest extends TestCase
         $ligne = F::ligne();
         $performance = self::calculer($ligne, [F::dividende($ligne, '2024-05-10', '12.30'), F::division($ligne, '2024-06-01', '2')]);
 
-        self::assertSame(0, $performance->totalInvesti->compare(0));
+        self::assertSame(0, $performance->totalInvesti?->compare(0));
         self::assertSame('12.30', $performance->totalPercu->value);
         self::assertSame('Soldée', $performance->statut());
         self::assertSame('0', self::quantite($performance));
@@ -405,8 +405,8 @@ final class CalculPerformanceTest extends TestCase
     {
         $total = CalculPerformance::portefeuille([self::soldee(), self::detenue(cours: '150'), self::detenue(cours: '20', isin: 'FR0000000003')]);
 
-        self::assertSame('1600.00', $total->totalInvesti->value);
-        self::assertSame('1100.00', $total->totalPercu->value);
+        self::assertSame('1600.00', $total->totalInvesti?->value);
+        self::assertSame('1100.00', $total->totalPercu?->value);
         self::assertSame('1700.00', $total->valeurActuelle?->value);
         self::assertNotNull($total->performance);
     }

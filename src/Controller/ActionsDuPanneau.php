@@ -20,13 +20,13 @@ use Symfony\Component\HttpFoundation\Response;
 trait ActionsDuPanneau
 {
     /**
-     * Page restée ouverte sur une ligne supprimée avec son import (RG-37).
+     * Page restée ouverte sur une ligne supprimée avec son import (RG-37) ; les paramètres de la liste sont conservés (RG-298).
      */
-    private function ligneSupprimee(): Response
+    private function ligneSupprimee(Request $request): Response
     {
         $this->addFlash('erreur', LigneController::LIGNE_SUPPRIMEE);
 
-        return $this->redirectToRoute('ligne_liste');
+        return $this->redirectToRoute('ligne_liste', EtatListe::depuisRequete($request)->parametres());
     }
 
     /**

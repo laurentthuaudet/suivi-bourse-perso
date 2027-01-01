@@ -26,12 +26,17 @@ final readonly class PerformanceLigne
      * @param list<EffetApplique>     $saisiesAVerifier         effets et rattachements recalculés en proportion (RG-231)
      * @param \DateTimeImmutable|null $venteSansAchat           premier jour d'une vente à 0,00 € sans achat équivalent (RG-270)
      * @param \DateTimeImmutable|null $premierJourDeManque      premier jour à la fin duquel il manquait des actions (RG-271)
+     * @param Number|null             $totalInvesti             `null` sur une période dont la valeur au début est inconnue (RG-285)
+     * @param Number|null             $valeurAuDebut            sur une période, valeur de la ligne à son début (RG-280), si elle est connue
+     * @param \DateTimeImmutable|null $valeurInconnueAu         sur une période, la date du début ou, à défaut, de la fin où la valeur est inconnue
+     * @param bool                    $masquee                  ni détenue ni concernée par une opération de la période (RG-290)
+     * @param CoursRetenu|null        $coursALaFin              cours retenu à une fin de période passée (RG-86)
      */
     public function __construct(
         public Ligne $ligne,
         public Number $quantite,
         public bool $divisionARenseigner,
-        public Number $totalInvesti,
+        public ?Number $totalInvesti,
         public Number $totalPercu,
         public ?Number $valeurActuelle,
         public ?\DateTimeImmutable $dateValeurActuelle,
@@ -49,7 +54,27 @@ final readonly class PerformanceLigne
         public array $saisiesAVerifier = [],
         public ?\DateTimeImmutable $venteSansAchat = null,
         public ?\DateTimeImmutable $premierJourDeManque = null,
+        public ?Number $valeurAuDebut = null,
+        public ?\DateTimeImmutable $valeurInconnueAu = null,
+        public bool $masquee = false,
+        public ?CoursRetenu $coursALaFin = null,
     ) {
+    }
+
+    /**
+     * RG-285 : ligne sans valeur connue sur la période, ou à division sans ratio ; elle ne compte pas dans le portefeuille (RG-288).
+     */
+    public function estEcarteeDeLaPeriode(): bool
+    {
+        return $this->divisionARenseigner || null !== $this->valeurInconnueAu;
+    }
+
+    /**
+     * RG-84, RG-285 : `null` (« — ») si une division n'a pas de ratio ou si la valeur au début de la période est inconnue.
+     */
+    public function capitalMax(): ?Number
+    {
+        return $this->periodes->calculable && $this->periodes->capitalMaxConnu ? $this->periodes->capitalMax : null;
     }
 
     /**
@@ -110,11 +135,12 @@ final readonly class PerformanceLigne
     }
 
     /**
-     * RG-28 : dernier cours en euros d'une ligne détenue, `null` sans cours connu ou pour une ligne soldée.
+     * RG-28 : dernier cours en euros d'une ligne détenue, `null` sans cours connu ou pour une ligne soldée ; à une fin de période passée, le
+     * cours retenu ce jour-là (RG-86).
      */
     public function dernierCours(): ?Number
     {
-        return null === $this->coursDu ? null : $this->ligne->coursEur();
+        return null === $this->coursDu ? null : ($this->coursALaFin->eur ?? $this->ligne->coursEur());
     }
 
     /**

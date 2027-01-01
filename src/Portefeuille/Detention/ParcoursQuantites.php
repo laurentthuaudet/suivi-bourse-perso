@@ -111,6 +111,7 @@ final readonly class ParcoursQuantites
                 }
             }
 
+            $avantAchats = self::somme($soldes);
             foreach ($operationsDuJour as $operation) {
                 if (FamilleOperation::Acquisition === $operation->type->famille()) {
                     $groupe = $groupes[spl_object_id($operation->ligne)] ?? self::LIGNE;
@@ -130,7 +131,7 @@ final readonly class ParcoursQuantites
             }
 
             $date = $operationsDuJour[0]->date ?? $effetsDuJour[0]->date ?? $receptionsDuJour[0]->operation->date;
-            $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $apresAchats, self::somme($soldes));
+            $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $avantAchats, $apresAchats, self::somme($soldes));
         }
 
         return new self($jours, $appliques, $divisionARenseigner);
@@ -145,6 +146,44 @@ final readonly class ParcoursQuantites
     public function quantitesParJour(): array
     {
         return array_map(static fn (JourDeParcours $jour): Number => $jour->apresVentes, $this->jours);
+    }
+
+    /**
+     * Les mêmes jours, restreints à ceux d'une période, sans recalcul : les quantités restent celles de toute la vie (RG-284). Sans fin, tous
+     * les jours à partir du début.
+     */
+    public function entre(\DateTimeImmutable $debut, ?\DateTimeImmutable $fin): self
+    {
+        $premier = $debut->format('Y-m-d');
+        $dernier = $fin?->format('Y-m-d');
+        $jours = array_filter($this->jours, static fn (string $jour): bool => $jour >= $premier && (null === $dernier || $jour <= $dernier), \ARRAY_FILTER_USE_KEY);
+
+        return new self($jours, $this->effets, $this->divisionARenseigner);
+    }
+
+    /**
+     * Quantité détenue au début d'un jour de période « AAAA-MM-JJ », divisions et effets de ce jour compris, avant ses achats et ses ventes
+     * (RG-280).
+     */
+    public function quantiteAvantAchats(string $jour): Number
+    {
+        return isset($this->jours[$jour]) ? $this->jours[$jour]->avantAchats : $this->quantiteLaVeille($jour);
+    }
+
+    /**
+     * Quantité détenue à la fin d'un jour « AAAA-MM-JJ », après ses opérations (RG-281) ; `null` : après la dernière opération.
+     */
+    public function quantiteAuSoir(?string $jour): Number
+    {
+        $quantite = new Number(0);
+        foreach ($this->jours as $parcouru => $unJour) {
+            if (null !== $jour && $parcouru > $jour) {
+                break;
+            }
+            $quantite = $unJour->apresVentes;
+        }
+
+        return $quantite;
     }
 
     /**

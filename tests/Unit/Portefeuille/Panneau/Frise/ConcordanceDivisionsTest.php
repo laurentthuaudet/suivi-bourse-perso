@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Portefeuille\Panneau\Frise;
 
 use App\Cours\DivisionPubliee;
-use App\Portefeuille\Panneau\Frise\ChangementAttendu;
-use App\Portefeuille\Panneau\Frise\ConcordanceDivisions;
+use App\Portefeuille\Valorisation\ChangementAttendu;
+use App\Portefeuille\Valorisation\ConcordanceDivisions;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;

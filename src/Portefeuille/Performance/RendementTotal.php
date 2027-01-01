@@ -12,11 +12,11 @@ use BcMath\Number;
 final class RendementTotal
 {
     /**
-     * `null` si le gain n'est pas calculable ou si rien n'a été investi.
+     * `null` si le gain ou le total investi n'est pas calculable, ou si rien n'a été investi.
      */
-    public static function calculer(?Number $gain, Number $totalInvesti): ?Number
+    public static function calculer(?Number $gain, ?Number $totalInvesti): ?Number
     {
-        if (null === $gain || 0 === $totalInvesti->compare(0)) {
+        if (null === $gain || null === $totalInvesti || 0 === $totalInvesti->compare(0)) {
             return null;
         }
 

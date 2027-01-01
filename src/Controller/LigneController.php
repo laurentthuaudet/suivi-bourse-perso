@@ -64,7 +64,7 @@ final class LigneController extends AbstractController
     public function panneau(?Ligne $ligne, Request $request): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         // RG-228 : l'adresse d'un ancien titre ouvre le panneau de sa ligne.
@@ -88,7 +88,7 @@ final class LigneController extends AbstractController
         EcritureOperations $ecriture,
     ): Response {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if (null === $division) {
@@ -144,7 +144,7 @@ final class LigneController extends AbstractController
     public function reintegrerTout(?Ligne $ligne, Request $request, OperationRepository $operations, EcritureOperations $ecriture): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if ($this->boutonEnvoye($this->formulaires, $request)) {
@@ -194,7 +194,7 @@ final class LigneController extends AbstractController
     private function changerLExclusion(?Ligne $ligne, ?Operation $operation, Request $request, OperationRepository $operations, EcritureOperations $ecriture, bool $exclue): Response
     {
         if (null === $ligne) {
-            return $this->ligneSupprimee();
+            return $this->ligneSupprimee($request);
         }
 
         if (null === $operation) {
@@ -229,9 +229,10 @@ final class LigneController extends AbstractController
     private function rendreLaListe(Request $request, ?Ligne $ligne): Response
     {
         $etat = EtatListe::depuisRequete($request);
-        $liste = $this->portefeuille->liste();
+        $liste = $this->portefeuille->liste($etat->periode);
         $toutes = $liste->lignes;
-        $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne);
+        // Le panneau de la page de secours porte sur la période et le jour de la liste affichée derrière lui (D9).
+        $panneau = null === $ligne ? null : $this->portefeuille->panneau($ligne, $etat->periode, $liste->periode);
 
         return $this->render('ligne/liste.html.twig', [
             'lignes' => ListeLignes::composer($toutes, $etat),
@@ -239,7 +240,13 @@ final class LigneController extends AbstractController
             'etat' => $etat,
             'colonnes' => ColonneTri::cases(),
             'chiffres' => $liste->chiffres,
+            'actuel' => $liste->actuel,
+            'dateCoursCompares' => $liste->dateCoursCompares,
+            'masquees' => $liste->nombreMasquees,
             'cw8' => $liste->cw8,
+            'resolue' => $liste->periode,
+            'lignesEcartees' => $liste->messageLignesEcartees(),
+            'totalAuDebut' => $liste->totalAuDebut,
             'aCorriger' => $liste->aCorriger,
             'formulaire_actualisation' => $this->createForm(ActualiserCoursType::class, null, ['action' => $this->generateUrl('cours_actualiser', $etat->parametres())]),
             'panneau' => $panneau,
@@ -254,11 +261,12 @@ final class LigneController extends AbstractController
             return $this->rendreLaListe($request, $ligne);
         }
 
-        $panneau = $this->portefeuille->panneau($ligne);
+        $etat = EtatListe::depuisRequete($request);
+        $panneau = $this->portefeuille->panneau($ligne, $etat->periode);
 
         return $this->render('ligne/panneau.html.twig', [
             'panneau' => $panneau,
-            'etat' => EtatListe::depuisRequete($request),
+            'etat' => $etat,
             'focus' => $this->operationAFocaliser($request),
             'formulaires' => $this->formulairesPanneau($panneau),
         ]);

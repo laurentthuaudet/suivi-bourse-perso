@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Portefeuille\Panneau\Frise;
+namespace App\Portefeuille\Valorisation;
 
 use BcMath\Number;
 

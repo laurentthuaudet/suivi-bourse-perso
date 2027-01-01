@@ -65,6 +65,45 @@ class TauxChangeRepository extends ServiceEntityRepository
     }
 
     /**
+     * Pour chaque devise demandée, le seul taux retenu à chacun des jours demandés (le sien ou le dernier publié avant, RG-184), toutes
+     * devises en une requête. Une devise sans taux à aucun de ses jours n'a pas d'entrée.
+     *
+     * @param non-empty-array<string, non-empty-list<string>> $demandes jours « AAAA-MM-JJ » par devise
+     *
+     * @return array<string, SerieJournaliere> par devise
+     */
+    public function auxJours(array $demandes): array
+    {
+        $lignes = [];
+        foreach ($demandes as $devise => $jours) {
+            foreach ($jours as $jour) {
+                $lignes[] = ['devise' => $devise, 'jour' => $jour];
+            }
+        }
+
+        $taux = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllNumeric(
+            'SELECT d.devise, t.jour, t.taux
+            FROM json_to_recordset(CAST(:demandes AS json)) AS d(devise varchar(3), jour date)
+            CROSS JOIN LATERAL (SELECT jour, taux FROM taux_change WHERE devise = d.devise AND jour <= d.jour ORDER BY jour DESC LIMIT 1) t',
+            ['demandes' => json_encode($lignes, \JSON_THROW_ON_ERROR)],
+        ) as [$devise, $jour, $valeur]) {
+            if (!\is_string($devise) || !\is_string($jour) || !\is_string($valeur) || !is_numeric($valeur)) {
+                throw new \UnexpectedValueException('Taux de change illisible.');
+            }
+            $taux[$devise][$jour] = new Number($valeur);
+        }
+
+        $series = [];
+        foreach ($taux as $devise => $parJour) {
+            ksort($parJour);
+            $series[$devise] = new SerieJournaliere(array_keys($parJour), array_values($parJour));
+        }
+
+        return $series;
+    }
+
+    /**
      * Taux conservés d'une devise, triés par jour.
      */
     public function serie(string $devise): SerieJournaliere

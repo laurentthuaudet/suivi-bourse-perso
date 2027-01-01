@@ -100,7 +100,8 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
-     * Date de la plus ancienne opération importée, exclues comprises : l'historique du CW8 doit couvrir aussi celles qu'on réintégrerait (RG-106).
+     * Date de la plus ancienne opération importée, exclues comprises : l'historique du CW8 doit couvrir aussi celles qu'on réintégrerait (RG-106) ;
+     * c'est aussi la borne des périodes de calcul (RG-278).
      */
     public function plusAncienneDate(): ?\DateTimeImmutable
     {

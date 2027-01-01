@@ -87,7 +87,7 @@ final class TriLignes
             ColonneTri::Instrument => [self::PRESENTE, $ligne->ligne->instrument],
             // RG-110 : une ligne soldée compte pour 0 ; une ligne détenue à division sans ratio, pour la quantité affichée.
             ColonneTri::Statut => [self::PRESENTE, $ligne->estDetenue() ? $ligne->quantite : new Number(0)],
-            ColonneTri::TotalInvesti => [self::PRESENTE, $ligne->totalInvesti->round(2)],
+            ColonneTri::TotalInvesti => self::cleDeTri($ligne->totalInvesti, 2),
             ColonneTri::ValeurActuelle => match (true) {
                 !$ligne->estDetenue() => [self::VIDE, null],
                 null === $ligne->valeurActuelle => [self::NON_CALCULABLE, null],

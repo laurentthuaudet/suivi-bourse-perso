@@ -580,6 +580,74 @@ label {
     }
 }
 
+/* Période de calcul (RG-275 à RG-279) : raccourcis et dates sur une ligne, qui passe à la ligne quand la place manque. */
+.choix-periode {
+    margin: 0 0 1rem;
+}
+
+.choix-periode h2 {
+    margin: 0 0 .4rem;
+    font-size: .875rem;
+    color: var(--discret);
+}
+
+.reglages-periode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .6rem 2rem;
+}
+
+.raccourcis,
+.dates-periode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.raccourcis a[aria-current] {
+    border-color: var(--accent);
+    background: var(--accent-doux);
+    color: var(--sur-accent-doux);
+}
+
+.dates-periode {
+    column-gap: 1rem;
+}
+
+/* Libellé à côté de sa date, message dessous sur toute la largeur du champ. */
+.dates-periode .champ {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+    max-width: 17rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.dates-periode label {
+    margin: 0;
+}
+
+.dates-periode .erreur-champ {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* Message des lignes écartées (RG-288), rapproché des chiffres clés. */
+.message.note-chiffres {
+    margin: -.75rem 0 1rem;
+}
+
+/* L'écart avec le CW8 sous le rendement de la période (RG-289) ne se coupe pas. */
+.rendement-cw8 .ecart {
+    white-space: nowrap;
+}
+
 /* Chiffres clés (RG-61) */
 .chiffres {
     display: grid;
@@ -1150,6 +1218,12 @@ td.type .ancien {
     color: var(--discret);
 }
 
+/* Rappel de la période et ligne masquée, à la place des chiffres clés d'un panneau (RG-294, RG-295). */
+#rappel-periode,
+#ligne-masquee {
+    margin: 1.25rem 0 0;
+}
+
 td.calcul .mention-exclue {
     margin-right: .5rem;
     font-style: italic;
@@ -1310,6 +1384,11 @@ body > turbo-frame#boite {
 
     .chiffre dd {
         font-size: 1.25rem;
+    }
+
+    /* Les deux dates de la période l'une sous l'autre, alignées. */
+    .dates-periode label {
+        min-width: 3.25rem;
     }
 
     dialog[data-controller="boite"] {

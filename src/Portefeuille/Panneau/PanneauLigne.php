@@ -13,6 +13,7 @@ use App\Portefeuille\Panneau\Frise\FriseLigne;
 use App\Portefeuille\Performance\FluxRetenu;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\ResultatCw8;
+use App\Portefeuille\Periode\Periode;
 use BcMath\Number;
 
 /**
@@ -22,6 +23,9 @@ use BcMath\Number;
 final readonly class PanneauLigne
 {
     /**
+     * @param PerformanceLigne|null    $chiffres          ceux des chiffres clés et des flux : la performance sur la période choisie, sinon
+     *                                                    `performance` ; `null` pour une ligne que la période masque (RG-295)
+     * @param Periode|null             $periodeChoisie    période des chiffres, `null` pour « Depuis le début » (RG-294)
      * @param list<ElementHistorique>  $elements          opérations importées
      * @param list<FluxRetenu>         $flux
      * @param list<EffetApplique>      $anciensTitres     rattachements des anciens titres, dans l'ordre de RG-230
@@ -31,6 +35,8 @@ final readonly class PanneauLigne
      */
     public function __construct(
         public PerformanceLigne $performance,
+        public ?PerformanceLigne $chiffres,
+        public ?Periode $periodeChoisie,
         public array $elements,
         public PeriodesDetention $periodes,
         public \DateTimeImmutable $aujourdhui,
@@ -48,6 +54,14 @@ final readonly class PanneauLigne
     }
 
     /**
+     * RG-84, RG-285 : `null` (« — ») si rien n'est calculable.
+     */
+    public function capitalMax(): ?Number
+    {
+        return $this->chiffres?->capitalMax();
+    }
+
+    /**
      * RG-260 : « <n> actions reçues de <titre d'origine> · <code ISIN> le <date> ».
      */
     public function texteReception(ActionsRecues $reception): string
@@ -58,14 +72,6 @@ final readonly class PanneauLigne
             $reception->operation->ligne->isin,
             $reception->operation->date->format('d/m/Y'),
         );
-    }
-
-    /**
-     * RG-84 : `null` (« — ») si une division d'actions n'a pas de ratio.
-     */
-    public function capitalMax(): ?Number
-    {
-        return $this->periodes->calculable ? $this->periodes->capitalMax : null;
     }
 
     /**
