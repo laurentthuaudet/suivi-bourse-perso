@@ -92,6 +92,6 @@ De présentation :
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Savoir ce que le portefeuille a rapporté sur un an | | |
-| 2. Revenir sur une période passée | | |
-| 3. Garder la période en naviguant | | |
+| 1. Savoir ce que le portefeuille a rapporté sur un an | OK | « Tout OK » (01/01/2027) |
+| 2. Revenir sur une période passée | OK | « Tout OK » (01/01/2027) |
+| 3. Garder la période en naviguant | OK | « Tout OK » (01/01/2027) |
