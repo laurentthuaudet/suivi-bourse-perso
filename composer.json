@@ -52,6 +52,7 @@
         "twig/twig": "^2.12|^3.32.1"
     },
     "require-dev": {
+        "ext-zlib": "*",
         "brianium/paratest": "^7.30",
         "dama/doctrine-test-bundle": "^8.8",
         "dbrekelmans/bdi": "^1.4",
