@@ -233,6 +233,24 @@ final class ImportTest extends TestFonctionnel
         self::assertSame(0, $this->nombreOperations());
     }
 
+    #[TestDox('RG-22 / RG-44 — C9 : import refusé, le choix des fichiers est relié au message de la boîte et signalé en erreur ; pas pour une page expirée')]
+    public function testRG22ChampRelieALErreur(): void
+    {
+        $boite = $this->client->request('GET', '/import');
+        $champ = '#import_fichiers';
+        self::assertSame([null, null], self::aria($boite, $champ));
+        $formulaire = $boite->filter('#formulaire-import')->form();
+
+        $this->client->submit($formulaire);
+
+        self::assertSame(['erreurs', 'true'], self::aria($this->resultatDeLImport(), $champ));
+
+        $this->expirerLaPage();
+        $this->client->submit($formulaire);
+
+        self::assertSame([null, null], self::aria($this->resultatDeLImport(), $champ));
+    }
+
     #[TestDox('RG-22 — Import sans fichier : « Choisissez un fichier à importer. », aucune opération enregistrée')]
     public function testRG22ImportSansFichier(): void
     {

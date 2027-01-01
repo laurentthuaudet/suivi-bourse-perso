@@ -3,11 +3,17 @@
 {% for champ in formulaire|filter(champ => champ.vars.name in ['titre', 'nom', 'isin', 'date', 'nombre']) %}
     <div class="champ champ-{{ champ.vars.name }}">
         {{ form_label(champ) }}
-        {{ form_widget(champ, {attr: premier ? {autofocus: 'autofocus'} : {}}) }}
+        {# form_widget seul ne relie pas le champ à son aide ni à ses erreurs (le thème ne le fait que dans form_row). #}
+        {%- set decrit = champ.vars.help ? [champ.vars.id ~ '_help'] : [] -%}
+        {%- for erreur in champ.vars.errors -%}{%- set decrit = decrit|merge([champ.vars.id ~ '_error' ~ loop.index]) -%}{%- endfor -%}
+        {%- set attributs = premier ? {autofocus: 'autofocus'} : {} -%}
+        {%- if decrit -%}{%- set attributs = attributs|merge({'aria-describedby': decrit|join(' ')}) -%}{%- endif -%}
+        {%- if champ.vars.errors|length -%}{%- set attributs = attributs|merge({'aria-invalid': 'true'}) -%}{%- endif %}
+        {{ form_widget(champ, {attr: attributs}) }}
         {{ form_help(champ) }}
         <div class="boite-erreurs erreurs-champ">
             {% for erreur in champ.vars.errors %}
-                <p class="message message-erreur">{{ erreur.message }}</p>
+                <p id="{{ champ.vars.id }}_error{{ loop.index }}" class="message message-erreur">{{ erreur.message }}</p>
             {% endfor %}
         </div>
     </div>

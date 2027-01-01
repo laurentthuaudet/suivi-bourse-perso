@@ -74,7 +74,7 @@
                                 <td class="instrument">
                                     <span class="nom">{{ instrument }}</span>
                                     <span class="details"><span class="isin">{{ ligne.performance.ligne.isin }}</span>{% if ligne.performance.ligne.symbole %} · <span class="symbole">{{ ligne.performance.ligne.symbole }}</span>{% endif %}</span>
-                                    {% for erreur in saisie.vars.errors %}<p class="erreur-champ erreur-ligne">{{ erreur.message }}</p>{% endfor %}
+                                    {% for erreur in saisie.vars.errors %}<p id="{{ saisie.vars.id }}_error{{ loop.index }}" class="erreur-champ erreur-ligne">{{ erreur.message }}</p>{% endfor %}
                                 </td>
                                 <td class="valeur-actuelle nombre">{{ ligne.performance.valeurActuelle|montant|default('—') }}</td>
                                 <td class="cours nombre">
@@ -90,8 +90,14 @@
                                 </td>
                                 {% for champ, libelle in {bas: 'bas', central: 'central', haut: 'haut'} %}
                                     <td class="objectif-{{ champ }} nombre">
-                                        {{ form_widget(saisie[champ], {attr: {'aria-label': 'Objectif ' ~ libelle ~ ' : ' ~ instrument, inputmode: 'decimal', autocomplete: 'off', 'data-objectifs-target': 'champ'}|merge(coche ? {readonly: 'readonly', 'aria-disabled': 'true'} : {})}) }}
-                                        {% for erreur in saisie[champ].vars.errors %}<p class="erreur-champ">{{ erreur.message }}</p>{% endfor %}
+                                        {# Erreurs du champ, puis celle de la ligne (ordre des objectifs), qui porte sur les objectifs saisis. #}
+                                        {%- set decrit = [] -%}
+                                        {%- for erreur in saisie[champ].vars.errors -%}{%- set decrit = decrit|merge([saisie[champ].vars.id ~ '_error' ~ loop.index]) -%}{%- endfor -%}
+                                        {%- if saisie[champ].vars.value is not same as('') -%}
+                                            {%- for erreur in saisie.vars.errors -%}{%- set decrit = decrit|merge([saisie.vars.id ~ '_error' ~ loop.index]) -%}{%- endfor -%}
+                                        {%- endif %}
+                                        {{ form_widget(saisie[champ], {attr: {'aria-label': 'Objectif ' ~ libelle ~ ' : ' ~ instrument, inputmode: 'decimal', autocomplete: 'off', 'data-objectifs-target': 'champ'}|merge(coche ? {readonly: 'readonly', 'aria-disabled': 'true'} : {})|merge(decrit ? {'aria-describedby': decrit|join(' '), 'aria-invalid': 'true'} : {})}) }}
+                                        {% for erreur in saisie[champ].vars.errors %}<p id="{{ saisie[champ].vars.id }}_error{{ loop.index }}" class="erreur-champ">{{ erreur.message }}</p>{% endfor %}
                                     </td>
                                 {% endfor %}
                                 <td class="ecart nombre">

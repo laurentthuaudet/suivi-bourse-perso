@@ -128,7 +128,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@php tests/parallele.php"
         ],
-        "test:bases": "@php tests/parallele.php --bases",
+        "test:bases": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php tests/parallele.php --bases"
+        ],
         "test:navigateur": [
             "Composer\\Config::disableProcessTimeout",
             "@putenv TEST_TOKEN=_navigateur",

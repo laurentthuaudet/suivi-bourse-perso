@@ -7,7 +7,8 @@
         <div class="boite-contenu">
             {{ include('boite/_erreurs.html.twig') }}
             {{ form_label(formulaire.ratio) }}
-            {{ form_widget(formulaire.ratio, {attr: {autofocus: 'autofocus'}}) }}
+            {# Un seul champ : ses erreurs sont dans le bloc commun de la boîte. #}
+            {{ form_widget(formulaire.ratio, {attr: {autofocus: 'autofocus'}|merge(formulaire.ratio.vars.errors|length ? {'aria-describedby': 'erreurs', 'aria-invalid': 'true'} : {})}) }}
         </div>
         <div class="boite-actions">
             {{ form_widget(formulaire.enregistrer, {attr: {'data-boite-action': '', class: 'principal'}}) }}

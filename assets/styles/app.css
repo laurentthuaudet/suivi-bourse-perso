@@ -554,6 +554,11 @@ label {
     padding-left: 1.2rem;
 }
 
+/* Le « ; » reste collé à la fin du motif qu'il suit : il ne commence jamais une ligne. */
+.a-corriger .separateur {
+    white-space: nowrap;
+}
+
 .a-corriger a {
     color: inherit;
     text-decoration: underline;
@@ -1067,7 +1072,7 @@ td.calcul form {
 
 /* Le libellé d'un bouton tient sur une ligne (RG-67) : ce sont les boutons qui passent à la ligne. */
 td.calcul button {
-    padding: .35rem .6rem;
+    padding: .35rem .45rem;
     font-size: .875rem;
     white-space: nowrap;
 }
@@ -1079,7 +1084,7 @@ td.calcul button {
 
 #historique th,
 #historique td {
-    padding-inline: .45rem;
+    padding-inline: .25rem;
 }
 
 td.calcul form + form {
@@ -1111,7 +1116,7 @@ ul.actions-recues {
 
 td.type .ancien {
     display: block;
-    font-size: .85em;
+    font-size: .8125rem;
 }
 
 /* Saisie d'un effet : chaque champ avec son aide et ses erreurs en dessous (RG-234). */

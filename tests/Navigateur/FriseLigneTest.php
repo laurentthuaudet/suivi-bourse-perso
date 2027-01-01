@@ -102,6 +102,26 @@ final class FriseLigneTest extends NavigateurTestCase
         self::assertLessThan(12, $largeur, 'La bande est étroite : seules ses colonnes sont peintes à cette hauteur.');
     }
 
+    #[TestDox('RG-166 — C7 : ligne sans achat, sans courbe de valeur ni CW8 : aucun libellé répété sur l\'axe des montants (« 0 € » et « 1 € »)')]
+    public function testRG166AxeSansLibelleRepete(): void
+    {
+        $this->portefeuille();
+
+        $this->ouvrirLaFrise('FR0000000010');
+
+        self::assertSame(['0 €', '1 €'], $this->graphique('c.scales.y.ticks.map((t) => t.label)'));
+    }
+
+    #[TestDox('RG-166 — C7 : ligne ordinaire, les graduations de l\'axe des montants et leur format « 1 000 € » sont inchangés')]
+    public function testRG166AxeOrdinaireInchange(): void
+    {
+        $this->portefeuille();
+
+        $this->ouvrirLaFrise(self::SANOFI);
+
+        self::assertSame(['0 €', '500 €', '1 000 €', '1 500 €', '2 000 €', '2 500 €'], $this->graphique('c.scales.y.ticks.map((t) => t.label)'));
+    }
+
     // RG-168, RG-172 — Infobulles des points
 
     #[TestDox('RG-168 — Survol de la vente de 30 actions Sanofi du 01/03/2024 : « 01/03/2024 » puis « Vente de 30 actions : 2 696,50 € » ; le dividende du 10/05/2022 et le transfert entrant ont leur infobulle (CA : Survol d\'une vente)')]

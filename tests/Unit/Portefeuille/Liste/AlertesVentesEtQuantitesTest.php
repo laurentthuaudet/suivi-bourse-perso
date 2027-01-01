@@ -79,6 +79,29 @@ final class AlertesVentesEtQuantitesTest extends TestCase
         yield 'vente et achat équivalent exclus' => [static fn (Ligne $l): array => [$achat($l), F::exclue($sortie($l)), F::exclue($entree($l))], []];
     }
 
+    #[TestDox('RG-270 — Transfert entrant sans montant le même jour : il n\'est pas compté à 0,00 €, la vente reste signalée')]
+    public function testRG270EntreeSansMontant(): void
+    {
+        $ligne = F::ligne('Alpha', 'FR0000000001', '12', '2026-12-01');
+
+        self::assertSame([self::VENTE_A_ZERO], self::motifsDe(self::performance($ligne, [
+            F::achat($ligne, '2021-01-05', '10', '-1000'),
+            F::vente($ligne, self::JOUR, '10', '0'),
+            F::operation($ligne, TypeOperation::TransfertEntrant, self::JOUR, '10', null),
+        ])));
+    }
+
+    #[TestDox('RG-270 — Vente sans montant : elle n\'est pas comptée à 0,00 €, rien n\'est signalé')]
+    public function testRG270VenteSansMontant(): void
+    {
+        $ligne = F::ligne('Alpha', 'FR0000000001', '12', '2026-12-01');
+
+        self::assertSame([], self::motifsDe(self::performance($ligne, [
+            F::achat($ligne, '2021-01-05', '20', '-1000'),
+            F::operation($ligne, TypeOperation::Vente, self::JOUR, '-10', null),
+        ])));
+    }
+
     #[TestDox('RG-270 — Plusieurs jours : un seul motif, au plus ancien ; ce jour corrigé, le suivant apparaît')]
     public function testRG270PlusieursJours(): void
     {
