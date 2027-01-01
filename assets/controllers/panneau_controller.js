@@ -219,7 +219,7 @@ export default class extends Controller {
         (this.#cadre?.querySelector('[data-panneau-focus]') ?? this.element.querySelector('[data-panneau-focus]') ?? this.fermerTarget).focus({ preventScroll: true });
     }
 
-    // Exclusion ou réintégration : la position de la liste derrière le panneau est retenue avant le remplacement de la page.
+    // Bouton du panneau sans boîte de dialogue (RG-79) : la position de la liste derrière le panneau est retenue avant le remplacement de la page.
     #envoiEnCours(event) {
         if (this.#deLEcriture(event.target)) {
             retenir(CLE_DEFILEMENT, String(window.scrollY));
