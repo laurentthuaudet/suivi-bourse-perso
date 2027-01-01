@@ -140,6 +140,24 @@ abstract class TestFonctionnel extends WebTestCase
     }
 
     /**
+     * Liens d'accessibilité d'un champ : « aria-describedby » puis « aria-invalid », `null` quand l'attribut est absent. Chaque
+     * identifiant cité désigne un élément présent, et un seul.
+     *
+     * @return array{?string, ?string}
+     */
+    protected static function aria(Crawler $page, string $champ): array
+    {
+        $element = $page->filter($champ);
+        self::assertCount(1, $element, $champ);
+        $decrit = $element->attr('aria-describedby');
+        foreach (null === $decrit ? [] : explode(' ', $decrit) as $id) {
+            self::assertCount(1, $page->filter('#'.$id), 'Élément « '.$id.' » cité par '.$champ.'.');
+        }
+
+        return [$decrit, $element->attr('aria-invalid')];
+    }
+
+    /**
      * Cellule d'une colonne (classe CSS) pour la ligne d'un code ISIN dans la liste.
      */
     protected static function cellule(Crawler $crawler, string $isin, string $colonne): string

@@ -381,6 +381,30 @@ final class ObjectifsCoursTest extends TestObjectifs
         self::assertCount(0, $page->filter('.erreur-ligne'));
     }
 
+    #[TestDox('RG-144 / RG-145 — C9 : chaque objectif en erreur est relié à son message et signalé ; l\'erreur d\'ordre relie les objectifs saisis')]
+    public function testRG144ChampsReliesAuxErreurs(): void
+    {
+        $id = (int) $this->detenue('LVMH', self::LVMH, '700')->getId();
+        $bas = '#objectifs_l'.$id.'_bas';
+        $central = '#objectifs_l'.$id.'_central';
+        $haut = '#objectifs_l'.$id.'_haut';
+        $page = $this->ouvrir();
+        foreach ([$bas, $central, $haut] as $champ) {
+            self::assertSame([null, null], self::aria($page, $champ));
+        }
+
+        $page = $this->enregistrerLaSaisie([self::LVMH => ['bas' => 'abc', 'central' => '28,3']]);
+
+        self::assertSame(['objectifs_l'.$id.'_bas_error1', 'true'], self::aria($page, $bas));
+        self::assertSame([null, null], self::aria($page, $central));
+
+        $page = $this->enregistrerLaSaisie([self::LVMH => ['bas' => '30', 'central' => '28,3']]);
+
+        self::assertSame(['objectifs_l'.$id.'_error1', 'true'], self::aria($page, $bas));
+        self::assertSame(['objectifs_l'.$id.'_error1', 'true'], self::aria($page, $central));
+        self::assertSame([null, null], self::aria($page, $haut), 'Le champ vide n\'est pas comparé.');
+    }
+
     #[TestDox('RG-145 — Ordre vérifié même sur une ligne cochée « N/A »')]
     public function testRG145LigneNonApplicable(): void
     {

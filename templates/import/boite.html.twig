@@ -7,7 +7,9 @@
         <div class="boite-contenu">
             {{ include('boite/_erreurs.html.twig') }}
             {{ form_label(formulaire.fichiers) }}
-            {{ form_widget(formulaire.fichiers, {attr: {autofocus: 'autofocus'}}) }}
+            {# Un seul champ : les messages du bloc commun portent sur les fichiers, sauf celui d'une page expirée. #}
+            {% set en_erreur = erreurs and constant('App\\Form\\PageExpiree::MESSAGE') not in erreurs %}
+            {{ form_widget(formulaire.fichiers, {attr: {autofocus: 'autofocus'}|merge(en_erreur ? {'aria-describedby': 'erreurs', 'aria-invalid': 'true'} : {})}) }}
         </div>
         <div class="boite-actions">
             {{ form_widget(formulaire.importer, {attr: {'data-boite-action': '', class: 'principal'}}) }}

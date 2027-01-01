@@ -785,4 +785,23 @@ final class SaisieEffetsTest extends TestEffets
             self::assertContains(LigneController::LIGNE_SUPPRIMEE, self::messages($this->suivre()), $adresse);
         }
     }
+
+    #[TestDox('RG-234 — C9 : chaque champ est relié à son aide et à ses erreurs (« aria-describedby »), et un champ en erreur est signalé (« aria-invalid »)')]
+    public function testRG234ChampsReliesAuxAidesEtErreurs(): void
+    {
+        $alpha = $this->alpha();
+        $this->creer('Beta', self::BETA, '1');
+        $boite = $this->boite($alpha, 'Rattacher à un autre titre');
+
+        self::assertSame([null, null], self::aria($boite, '#effet_titre'));
+        self::assertSame(['effet_date_help', null], self::aria($boite, '#effet_date'));
+        self::assertSame([null, null], self::aria($boite, '#effet_nombre'));
+
+        $refus = $this->valider($boite, ['titre' => '', 'date' => '', 'nombre' => '0']);
+
+        self::assertSame(['effet_titre_error1', 'true'], self::aria($refus, '#effet_titre'));
+        self::assertSame(['effet_date_help effet_date_error1', 'true'], self::aria($refus, '#effet_date'));
+        self::assertSame(['effet_nombre_error1', 'true'], self::aria($refus, '#effet_nombre'));
+        self::assertSame('Saisissez une date valide, au plus tard aujourd\'hui.', $refus->filter('#effet_date_error1')->text());
+    }
 }

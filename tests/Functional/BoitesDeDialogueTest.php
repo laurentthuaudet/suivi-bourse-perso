@@ -166,6 +166,25 @@ final class BoitesDeDialogueTest extends TestFonctionnel
         self::assertSame(['Ratio de division enregistré.'], self::messages($this->client->followRedirect()));
     }
 
+    #[TestDox('RG-24 — C9 : ratio refusé, le champ est relié au message de la boîte et signalé en erreur ; rien avant l\'envoi ni sur une page expirée')]
+    public function testRG24ChampRelieALErreur(): void
+    {
+        $url = $this->preparer('ratio')['url'];
+        $boite = $this->client->request('GET', $url);
+        $champ = 'input[type=text]';
+
+        self::assertSame([null, null], self::aria($boite, $champ));
+
+        $formulaire = $boite->selectButton('Enregistrer')->form();
+        $formulaire[$formulaire->getName().'[ratio]'] = 'abc';
+
+        self::assertSame(['erreurs', 'true'], self::aria($this->client->submit($formulaire), $champ));
+
+        $this->expirerLaPage();
+
+        self::assertSame([null, null], self::aria($this->client->submit($formulaire), $champ));
+    }
+
     // RG-43 — Action envoyée deux fois sur la page de secours (C10)
 
     #[TestDox('RG-43, RG-35 — Page de secours, suppression envoyée deux fois : rien de plus n\'est supprimé (C10)')]

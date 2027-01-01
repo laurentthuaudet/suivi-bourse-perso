@@ -630,4 +630,21 @@ final class SaisieActionsRecuesTest extends TestActionsRecues
     {
         return $this->envoyer($boite, ['titre' => '0', 'nom' => $nom, 'isin' => self::DELTA, 'nombre' => '12']);
     }
+
+    #[TestDox('RG-257 — C9 : « Titre reçu », « Nom du titre », « Code ISIN » et le nombre sont reliés à leur aide et à leur erreur')]
+    public function testRG257ChampsReliesAuxAidesEtErreurs(): void
+    {
+        $boite = $this->ouvrirLaSaisie();
+
+        foreach (['titre', 'nom', 'isin', 'nombre'] as $champ) {
+            self::assertSame(['actions_recues_'.$champ.'_help', null], self::aria($boite, '#actions_recues_'.$champ));
+        }
+
+        $refus = $this->envoyer($boite, ['titre' => '0', 'nom' => '', 'isin' => 'faux', 'nombre' => '12']);
+
+        self::assertSame(['actions_recues_titre_help', null], self::aria($refus, '#actions_recues_titre'));
+        self::assertSame(['actions_recues_nom_help actions_recues_nom_error1', 'true'], self::aria($refus, '#actions_recues_nom'));
+        self::assertSame(['actions_recues_isin_help actions_recues_isin_error1', 'true'], self::aria($refus, '#actions_recues_isin'));
+        self::assertSame(['actions_recues_nombre_help', null], self::aria($refus, '#actions_recues_nombre'));
+    }
 }
