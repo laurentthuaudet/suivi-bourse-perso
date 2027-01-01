@@ -69,6 +69,6 @@ Vous pouvez encore les refuser. Aucun n'a été ajouté depuis votre validation.
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Exclure une opération sans perdre sa place dans la liste | | |
-| 2. Ouvrir une adresse au numéro impossible | | |
-| 3. Rattacher une ligne à un autre titre, puis annuler | | |
+| 1. Exclure une opération sans perdre sa place dans la liste | OK | Accepté le 01/01/2027 : « Tout OK » |
+| 2. Ouvrir une adresse au numéro impossible | OK | Accepté le 01/01/2027 : « Tout OK » |
+| 3. Rattacher une ligne à un autre titre, puis annuler | OK | Accepté le 01/01/2027 : « Tout OK » |
