@@ -46,53 +46,63 @@
 
         {{ include('ligne/_periode.html.twig') }}
 
-        <dl id="chiffres-cles" class="chiffres">
-            <div class="chiffre" id="chiffre-total-investi">
-                <dt>Total investi</dt>
-                <dd>{{ chiffres.totalInvesti|montant|default('—') }}</dd>
-                {% if totalAuDebut is not null %}<dd class="sous-ligne total-au-debut">dont {{ totalAuDebut|montant }} au début de la période</dd>{% endif %}
-            </div>
-            <div class="chiffre" id="chiffre-total-percu">
-                <dt>Total perçu</dt>
-                <dd>{{ chiffres.totalPercu|montant|default('—') }}</dd>
-            </div>
-            {# RG-244 : sans couleur, un montant négatif n'est pas une perte. #}
-            <div class="chiffre" id="chiffre-argent-net-engage">
-                <dt>Argent net engagé</dt>
-                <dd>{{ chiffres.argentNetEngage|montant|default('—') }}</dd>
-                <dd class="sous-ligne">Total investi moins total perçu</dd>
-            </div>
-            <div class="chiffre" id="chiffre-valeur-actuelle">
-                <dt>{{ finPassee ? 'Valeur au ' ~ finPassee : 'Valeur actuelle' }}</dt>
-                <dd>{{ chiffres.valeurActuelle|montant|default('—') }}</dd>
-            </div>
-            <div class="chiffre" id="chiffre-gain-total">
-                <dt>{{ periodeChoisie ? 'Gain de la période' : 'Gain total' }}</dt>
-                <dd class="{{ chiffres.gainTotal|tendance }}">{{ chiffres.gainTotal|gain }}</dd>
-            </div>
-            {% if periodeChoisie %}
-                <div class="chiffre" id="chiffre-rendement-periode">
-                    <dt>Rendement de la période</dt>
-                    <dd class="{{ chiffres.rendementPeriode|tendance }}">{{ chiffres.rendementPeriode|pourcentage }}</dd>
-                    {{ include('ligne/_rendement_cw8.html.twig') }}
+        {# RG-61, RG-299 : un seul bloc ; l'ordre du document est l'ordre de lecture, la place de chaque partie vient de la feuille de style. #}
+        <div id="chiffres-cles" class="bilan">
+            <dl class="bilan-principal">
+                <div class="chiffre" id="chiffre-valeur-actuelle">
+                    <dt>{{ finPassee ? 'Valeur au ' ~ finPassee : 'Valeur actuelle' }}</dt>
+                    <dd>{{ chiffres.valeurActuelle|montant|default('—') }}</dd>
                 </div>
-            {% endif %}
-            <div class="chiffre" id="chiffre-performance">
-                <dt>Performance annualisée</dt>
-                <dd class="{{ chiffres.performance|tendance }}">{{ chiffres.performance|pourcentage }}</dd>
-                {% if chiffres.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
-            </div>
-            {# RG-105, RG-108 : placement CW8 recevant les flux retenus de toutes les lignes. #}
-            <div class="chiffre" id="chiffre-cw8">
-                <dt>CW8 à flux identiques</dt>
-                <dd class="{{ cw8.performance|tendance }}">{{ cw8.performance|pourcentage }}</dd>
-                {% if cw8.ecart is not null %}
-                    <dd class="sous-ligne ecart {{ cw8.ecart|tendance_ecart }}">Écart : {{ cw8.ecart|ecart }} pts</dd>
-                {% elseif cw8.jourSansCours %}
-                    <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ cw8.jourSansCours|date('d/m/Y') }}</dd>
+                <div class="chiffre" id="chiffre-gain-total">
+                    <dt>{{ periodeChoisie ? 'Gain de la période' : 'Gain total' }}</dt>
+                    <dd class="{{ chiffres.gainTotal|tendance }}"><span class="pastille-gain">{{ chiffres.gainTotal|gain }}</span></dd>
+                </div>
+                {% if periodeChoisie %}
+                    <div class="chiffre" id="chiffre-rendement-periode">
+                        <dt>Rendement de la période</dt>
+                        <dd class="{{ chiffres.rendementPeriode|tendance }}">{{ chiffres.rendementPeriode|pourcentage }}</dd>
+                        {{ include('ligne/_rendement_cw8.html.twig') }}
+                    </div>
                 {% endif %}
-            </div>
-        </dl>
+            </dl>
+            <dl class="bilan-performances">
+                <div class="chiffre" id="chiffre-performance">
+                    <dt>Performance annualisée</dt>
+                    <dd class="{{ chiffres.performance|tendance }}">{{ chiffres.performance|pourcentage }}</dd>
+                    {# RG-300, RG-308 : le chiffre dit tout, la barre est ignorée des lecteurs d'écran. #}
+                    {% if barres %}<dd class="piste piste-repere{{ barres.zeroAuBord ? ' zero-au-bord' }}" style="--zero: {{ barres.zero }}%" aria-hidden="true">{% if barres.performance %}{{ include('ligne/_barre.html.twig', {barre: barres.performance, couleur: barres.performance.negative ? 'negative' : 'positive'}) }}{% endif %}</dd>{% endif %}
+                    {% if chiffres.moinsDUnAn %}<dd class="moins-d-un-an">moins d'un an</dd>{% endif %}
+                </div>
+                {# RG-105, RG-108 : placement CW8 recevant les flux retenus de toutes les lignes. #}
+                <div class="chiffre" id="chiffre-cw8">
+                    <dt>CW8 à flux identiques</dt>
+                    <dd class="{{ cw8.performance|tendance }}">{{ cw8.performance|pourcentage }}</dd>
+                    {% if barres %}<dd class="piste piste-repere{{ barres.zeroAuBord ? ' zero-au-bord' }}" style="--zero: {{ barres.zero }}%" aria-hidden="true">{% if barres.cw8 %}{{ include('ligne/_barre.html.twig', {barre: barres.cw8, couleur: 'cw8'}) }}{% endif %}</dd>{% endif %}
+                    {% if cw8.ecart is not null %}
+                        <dd class="sous-ligne ecart {{ cw8.ecart|tendance_ecart }}">Écart : {{ cw8.ecart|ecart }} pts</dd>
+                    {% elseif cw8.jourSansCours %}
+                        <dd class="sous-ligne cours-cw8-inconnu">Cours du CW8 inconnu au {{ cw8.jourSansCours|date('d/m/Y') }}</dd>
+                    {% endif %}
+                </div>
+            </dl>
+            <dl class="bilan-totaux">
+                <div class="chiffre" id="chiffre-total-investi">
+                    <dt>Total investi</dt>
+                    <dd>{{ chiffres.totalInvesti|montant|default('—') }}</dd>
+                    {% if totalAuDebut is not null %}<dd class="sous-ligne total-au-debut">dont <span class="insecable">{{ totalAuDebut|montant }}</span> au début de la période</dd>{% endif %}
+                </div>
+                <div class="chiffre" id="chiffre-total-percu">
+                    <dt>Total perçu</dt>
+                    <dd>{{ chiffres.totalPercu|montant|default('—') }}</dd>
+                </div>
+                {# RG-244 : sans couleur, un montant négatif n'est pas une perte. #}
+                <div class="chiffre" id="chiffre-argent-net-engage">
+                    <dt>Argent net engagé</dt>
+                    <dd>{{ chiffres.argentNetEngage|montant|default('—') }}</dd>
+                    <dd class="sous-ligne">Total investi moins total perçu</dd>
+                </div>
+            </dl>
+        </div>
 
         {% if lignesEcartees %}<p id="lignes-ecartees" class="message message-avertissement note-chiffres">{{ lignesEcartees }}</p>{% endif %}
 
@@ -154,8 +164,14 @@
                             <tr class="ligne" data-isin="{{ ligne.ligne.isin }}"{% if not entree.visible %} hidden{% endif %} data-rang="{{ entree.rang }}" data-recherche="{{ entree.recherche }}"
                                 {%- for tri, position in entree.positions %} data-tri-{{ tri }}="{{ position }}"{% endfor %}>
                                 <td class="instrument">
-                                    <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-id="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
-                                    <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}{% if ligne.nombreEvenementsDeTitres > 0 %} · <span class="evenements-titres">{{ ligne.nombreEvenementsDeTitres }} {{ ligne.nombreEvenementsDeTitres == 1 ? 'événement de titres non pris en compte' : 'événements de titres non pris en compte' }}</span>{% endif %}{% if ligne.saisiesAVerifier %} · <span class="saisie-a-verifier">nombre d'actions à vérifier</span>{% endif %}{% if ligne.valeurInconnueAu and not ligne.divisionARenseigner %} · <span class="valeur-inconnue">valeur inconnue au {{ ligne.valeurInconnueAu|date('d/m/Y') }}</span>{% endif %}</span>
+                                    <div class="identite">
+                                        {# RG-304, RG-308 : repère visuel, hors du lien dont le nom lu reste celui de l'instrument. #}
+                                        <span class="initiales initiales-{{ entree.pastille.couleur }}" aria-hidden="true">{{ entree.pastille.initiales }}</span>
+                                        <div class="identite-texte">
+                                            <a href="{{ path('ligne_panneau', {id: ligne.ligne.id}|merge(etat.parametres)) }}" data-ligne="{{ ligne.ligne.id }}" data-panneau-id="{{ ligne.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ ligne.ligne.instrument }}</a>
+                                            <span class="details"><span class="isin">{{ ligne.ligne.isin }}</span>{% if ligne.ligne.symbole %} · <span class="symbole">{{ ligne.ligne.symbole }}</span>{% endif %}{% if ligne.nombreExclues > 0 %} · <span class="operations-exclues">{{ ligne.nombreExclues }} {{ ligne.nombreExclues == 1 ? 'opération exclue' : 'opérations exclues' }}</span>{% endif %}{% if ligne.nombreEvenementsDeTitres > 0 %} · <span class="evenements-titres">{{ ligne.nombreEvenementsDeTitres }} {{ ligne.nombreEvenementsDeTitres == 1 ? 'événement de titres non pris en compte' : 'événements de titres non pris en compte' }}</span>{% endif %}{% if ligne.saisiesAVerifier %} · <span class="saisie-a-verifier">nombre d'actions à vérifier</span>{% endif %}{% if ligne.valeurInconnueAu and not ligne.divisionARenseigner %} · <span class="valeur-inconnue">valeur inconnue au {{ ligne.valeurInconnueAu|date('d/m/Y') }}</span>{% endif %}</span>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="statut">
                                     {# RG-109 : pastille de statut ; la quantité d'une ligne soldée n'est pas affichée. #}
@@ -170,7 +186,13 @@
                                     {%- endif -%}
                                 </td>
                                 <td class="gain nombre {{ ligne.gain|tendance }}">{{ ligne.gain|gain }}</td>
-                                <td class="rendement nombre {{ ligne.rendementTotal|tendance }}">{{ ligne.rendementTotal|rendement }}</td>
+                                <td class="rendement nombre {{ ligne.rendementTotal|tendance }}">
+                                    {{- ligne.rendementTotal|rendement -}}
+                                    {# RG-302, RG-303 : le trait central dès qu'il y a un rendement, la barre s'il n'est pas nul. #}
+                                    {%- if ligne.rendementTotal is not null -%}
+                                        <span class="piste piste-rendement" style="--zero: 50%" aria-hidden="true">{% if entree.barre %}{{ include('ligne/_barre.html.twig', {barre: entree.barre, couleur: entree.barre.negative ? 'negative' : 'positive'}) }}{% endif %}</span>
+                                    {%- endif -%}
+                                </td>
                                 <td class="duree nombre">
                                     {%- if not ligne.periodes.calculable -%}
                                         —

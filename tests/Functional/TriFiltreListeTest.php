@@ -367,7 +367,7 @@ final class TriFiltreListeTest extends TestFonctionnel
         $avec = $this->client->request('GET', '/', ['q' => $recherche]);
 
         self::assertSame($sans, self::chiffres($avec));
-        self::assertSame(['Total investi', 'Total perçu', 'Argent net engagé', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
+        self::assertSame(['Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques', 'Total investi', 'Total perçu', 'Argent net engagé'], $avec->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()));
     }
 
     /**

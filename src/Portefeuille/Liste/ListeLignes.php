@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Portefeuille\Liste;
 
 use App\Portefeuille\Performance\PerformanceLigne;
+use BcMath\Number;
 
 /**
  * Lignes de la page « Lignes » dans l'ordre de l'adresse (RG-69). Toutes sont fournies, celles que la recherche écarte
@@ -33,6 +34,9 @@ final class ListeLignes
             $visibles[spl_object_id($ligne)] = true;
         }
 
+        // RG-302 : l'échelle porte sur toutes les lignes, avant la recherche.
+        $echelle = EchelleRendements::de(array_map(static fn (PerformanceLigne $ligne): ?Number => $ligne->rendementTotal(), $toutes));
+
         return array_map(
             static fn (PerformanceLigne $ligne): LigneListee => new LigneListee(
                 $ligne,
@@ -40,6 +44,8 @@ final class ListeLignes
                 $rangs[spl_object_id($ligne)],
                 $positions[$rangs[spl_object_id($ligne)]],
                 RechercheLignes::texte($ligne),
+                PastilleInitiales::de($ligne->ligne->instrument, $ligne->ligne->isin),
+                $echelle->barre($ligne->rendementTotal()),
             ),
             $triees,
         );

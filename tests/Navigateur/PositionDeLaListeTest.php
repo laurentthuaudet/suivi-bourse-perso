@@ -167,6 +167,11 @@ final class PositionDeLaListeTest extends TestPanneauEffets
             $ligne = F::ligne(\sprintf('Ligne %02d', $i), \sprintf('FR00000001%02d', $i + 48), '110', '2026-12-01');
             array_push($entites, $ligne, F::achat($ligne, '2026-06-01', '1', '-100', $import));
         }
+        // Classées après Mu (rendement nul) : il reste sous elle plus d'une rangée à faire défiler, même quand la liste en perd une.
+        for ($i = 0; $i < 3; ++$i) {
+            $ligne = F::ligne(\sprintf('Queue %d', $i), \sprintf('FR00000009%02d', $i), '100', '2026-12-01');
+            array_push($entites, $ligne, F::achat($ligne, '2026-06-01', '1', '-100', $import));
+        }
         foreach ($entites as $entite) {
             $em->persist($entite);
         }
