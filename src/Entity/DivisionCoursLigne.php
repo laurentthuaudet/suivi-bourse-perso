@@ -14,20 +14,20 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'division_cours_ligne')]
-class DivisionCoursLigne
+readonly class DivisionCoursLigne
 {
     public function __construct(
         #[ORM\Id]
         #[ORM\ManyToOne(targetEntity: Ligne::class)]
         #[ORM\JoinColumn(name: 'ligne_id', nullable: false, onDelete: 'CASCADE')]
-        public readonly Ligne $ligne,
+        public Ligne $ligne,
         #[ORM\Id]
         #[ORM\Column(type: Types::DATE_IMMUTABLE)]
-        public readonly \DateTimeImmutable $jour,
+        public \DateTimeImmutable $jour,
         #[ORM\Column(type: Types::DECIMAL, precision: 18, scale: 6)]
-        public readonly string $numerateur,
+        public string $numerateur,
         #[ORM\Column(type: Types::DECIMAL, precision: 18, scale: 6)]
-        public readonly string $denominateur,
+        public string $denominateur,
     ) {
     }
 }

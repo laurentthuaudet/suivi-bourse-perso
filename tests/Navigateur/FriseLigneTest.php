@@ -6,7 +6,6 @@ namespace App\Tests\Navigateur;
 
 use App\Cours\EtatHistorique;
 use App\Entity\Import;
-use App\Entity\Ligne;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Repository\CoursCw8Repository;

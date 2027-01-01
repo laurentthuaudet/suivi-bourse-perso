@@ -68,7 +68,7 @@ final class MesureContrasteTest extends NavigateurTestCase
         $this->poser($filtre);
 
         $this->expectException(WebDriverException::class);
-        $this->expectExceptionMessage('Filtre CSS non géré');
+        $this->expectExceptionMessageIsOrContains('Filtre CSS non géré');
 
         $this->contrastesInsuffisants(['#mesure span']);
     }

@@ -213,7 +213,7 @@ final class LecteurEvenementsTest extends TestCase
         $chemin = Classeur::titres([self::ligne('Dividende en espèces', 10), self::ligne($evenement, $montant)]);
 
         $this->expectException(ImportRefuse::class);
-        $this->expectExceptionMessage(\sprintf('Import refusé : ligne 3 du fichier, %s. Aucune opération n\'a été importée.', $motif));
+        $this->expectExceptionMessageIs(\sprintf('Import refusé : ligne 3 du fichier, %s. Aucune opération n\'a été importée.', $motif));
 
         new LecteurExportCourtier()->lire($chemin);
     }

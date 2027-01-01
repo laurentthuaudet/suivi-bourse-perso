@@ -87,7 +87,7 @@ final class LecteurExportCourtierTest extends TestCase
     #[DataProvider('contenusNonExcel')]
     public function testRG02ContenuNonExcel(string $contenu): void
     {
-        $this->expectExceptionMessage(ImportRefuse::FICHIER_NON_RECONNU);
+        $this->expectExceptionMessageIs(ImportRefuse::FICHIER_NON_RECONNU);
 
         new LecteurExportCourtier()->lire(Classeur::fichierBrut($contenu, '.xlsx'));
     }
@@ -118,7 +118,7 @@ final class LecteurExportCourtierTest extends TestCase
     {
         $chemin = 'operations' === $type ? Classeur::operations([self::achat('1'), $ligne]) : Classeur::titres([self::dividende(), $ligne]);
 
-        $this->expectExceptionMessage($messageAttendu);
+        $this->expectExceptionMessageIs($messageAttendu);
 
         new LecteurExportCourtier()->lire($chemin);
     }
@@ -157,7 +157,7 @@ final class LecteurExportCourtierTest extends TestCase
     {
         $chemin = 'operations' === $type ? Classeur::operations([$ligne]) : Classeur::titres([$ligne]);
 
-        $this->expectExceptionMessage(\sprintf('Import refusé : ligne 2 du fichier, %s. Aucune opération n\'a été importée.', $motif));
+        $this->expectExceptionMessageIs(\sprintf('Import refusé : ligne 2 du fichier, %s. Aucune opération n\'a été importée.', $motif));
 
         new LecteurExportCourtier()->lire($chemin);
     }
@@ -203,7 +203,7 @@ final class LecteurExportCourtierTest extends TestCase
     #[TestDox('RG-03 — Numéro de ligne cité : numéro Excel, en-tête et lignes vides compris')]
     public function testRG03NumeroDeLigneExcel(): void
     {
-        $this->expectExceptionMessage('Import refusé : ligne 5 du fichier, type d\'opération « Coupon » inconnu.');
+        $this->expectExceptionMessageIsOrContains('Import refusé : ligne 5 du fichier, type d\'opération « Coupon » inconnu.');
 
         new LecteurExportCourtier()->lire(Classeur::operations([self::achat('1'), Classeur::LIGNE_VIDE, self::achat('2'), self::achat('3', type: 'Coupon')]));
     }
@@ -211,7 +211,7 @@ final class LecteurExportCourtierTest extends TestCase
     #[TestDox('RG-03 — Opération invalide sur la première opération : « ligne 2 du fichier »')]
     public function testRG03PremiereOperationInvalide(): void
     {
-        $this->expectExceptionMessage('Import refusé : ligne 2 du fichier, ');
+        $this->expectExceptionMessageIsOrContains('Import refusé : ligne 2 du fichier, ');
 
         new LecteurExportCourtier()->lire(Classeur::operations([self::achat('1', isin: ''), self::achat('2')]));
     }
@@ -219,7 +219,7 @@ final class LecteurExportCourtierTest extends TestCase
     #[TestDox('RG-03 — Plusieurs opérations invalides : seule la première est citée')]
     public function testRG03SeuleLaPremiereInvalideEstCitee(): void
     {
-        $this->expectExceptionMessage('Import refusé : ligne 3 du fichier, code ISIN manquant. Aucune opération n\'a été importée.');
+        $this->expectExceptionMessageIs('Import refusé : ligne 3 du fichier, code ISIN manquant. Aucune opération n\'a été importée.');
 
         new LecteurExportCourtier()->lire(Classeur::operations([self::achat('1'), self::achat('2', isin: ''), self::achat('3', type: 'Coupon')]));
     }
@@ -232,7 +232,7 @@ final class LecteurExportCourtierTest extends TestCase
         self::assertCount(9_999, new LecteurExportCourtier()->lire(Classeur::operations($lignes))->operations);
 
         $lignes[] = self::achat('10000');
-        $this->expectExceptionMessage(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
+        $this->expectExceptionMessageIs(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
         new LecteurExportCourtier()->lire(Classeur::operations($lignes));
     }
 
@@ -243,14 +243,14 @@ final class LecteurExportCourtierTest extends TestCase
 
         self::assertCount(1, new LecteurExportCourtier()->lire(Classeur::aLaTaille($valide, 2_097_152))->operations);
 
-        $this->expectExceptionMessage(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
+        $this->expectExceptionMessageIs(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
         new LecteurExportCourtier()->lire(Classeur::aLaTaille($valide, 2_097_153));
     }
 
     #[TestDox('RG-20 — Fichier trop volumineux refusé avant toute vérification de son contenu')]
     public function testRG20RefuseAvantLeContenu(): void
     {
-        $this->expectExceptionMessage(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
+        $this->expectExceptionMessageIs(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
 
         new LecteurExportCourtier()->lire(Classeur::fichierBrut(str_repeat('x', 2_097_153), '.xlsx'));
     }
@@ -260,7 +260,7 @@ final class LecteurExportCourtierTest extends TestCase
     {
         $lignes = array_map(static fn (int $i): array => self::achat((string) $i, type: 'Coupon'), range(1, 10_000));
 
-        $this->expectExceptionMessage(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
+        $this->expectExceptionMessageIs(ImportRefuse::FICHIER_TROP_VOLUMINEUX);
         new LecteurExportCourtier()->lire(Classeur::operations($lignes));
     }
 
@@ -413,7 +413,7 @@ final class LecteurExportCourtierTest extends TestCase
     #[DataProvider('montantsComptabilisesInvalides')]
     public function testRG21MontantComptabiliseInvalide(array $entetes, array $ligne): void
     {
-        $this->expectExceptionMessage('Import refusé : ligne 2 du fichier, montant en euros manquant. Aucune opération n\'a été importée.');
+        $this->expectExceptionMessageIs('Import refusé : ligne 2 du fichier, montant en euros manquant. Aucune opération n\'a été importée.');
 
         new LecteurExportCourtier()->lire(Classeur::creer($entetes, [$ligne]));
     }

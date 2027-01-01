@@ -13,17 +13,17 @@ use Doctrine\ORM\Mapping as ORM;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'taux_change')]
-class TauxChange
+readonly class TauxChange
 {
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(length: 3)]
-        public readonly string $devise,
+        public string $devise,
         #[ORM\Id]
         #[ORM\Column(type: Types::DATE_IMMUTABLE)]
-        public readonly \DateTimeImmutable $jour,
+        public \DateTimeImmutable $jour,
         #[ORM\Column(type: Types::DECIMAL, precision: 18, scale: 8)]
-        public readonly string $taux,
+        public string $taux,
     ) {
     }
 }

@@ -52,11 +52,6 @@ class OperationIgnoree
         $this->montantEur = $montantEur?->round(2)->value;
     }
 
-    public function getId(): ?int
-    {
-        return $this->id;
-    }
-
     public function quantite(): ?Number
     {
         return null === $this->quantite ? null : new Number($this->quantite);
