@@ -230,28 +230,14 @@ final class MenuLateralTest extends NavigateurTestCase
         self::assertSame($etat, $this->script('return localStorage.getItem("menu")'), 'L\'état retenu n\'a pas changé.');
     }
 
-    #[TestDox('RG-161 / RG-68 — Icône du bouton du menu (repos et survol) et contour de sélection des liens (clavier) : contraste d\'au moins 3 pour 1 avec leur fond, dans les deux thèmes (C6)')]
+    #[TestDox('RG-274 — Icône du bouton du menu, menu ouvert puis fermé (repos et survol), et contour de sélection des liens (clavier) : contraste d\'au moins 3 pour 1 avec leur fond, dans les deux thèmes (C6)')]
     #[DataProvider('themes')]
-    public function testRG161ContrasteDeLIconeEtDuContourDeSelection(string $appareil): void
+    public function testRG274ContrasteDeLIconeEtDuContourDeSelection(string $appareil): void
     {
         $this->theme($appareil);
         $this->navigateur->request('GET', '/imports');
         $this->attendrePage();
-        $icone = <<<'JS'
-            const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
-                .reduce((somme, c, i) => somme + [0.2126, 0.7152, 0.0722][i] * c, 0);
-            const rapport = (a, b) => { const [x, y] = [luminance(a), luminance(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-            const canaux = (css) => css.match(/[\d.]+/g).map(Number);
-            const bouton = document.querySelector('.menu-bouton-menu');
-            const fond = canaux(getComputedStyle(bouton).backgroundColor);
-            if (fond.length > 3 && fond[3] < 1) { throw new Error('Fond du bouton non opaque : ' + getComputedStyle(bouton).backgroundColor); }
-            return rapport(canaux(getComputedStyle(bouton.querySelector('path')).stroke), fond.slice(0, 3));
-            JS;
-
-        self::assertGreaterThanOrEqual(3, $this->script($icone), 'Icône du bouton au repos.');
-        new WebDriverActions($this->pilote())->moveToElement($this->pilote()->findElement(WebDriverBy::cssSelector('.menu-bouton-menu')))->perform();
-        self::assertTrue((bool) $this->script('return document.querySelector(".menu-bouton-menu").matches(":hover")'), 'Le bouton est survolé.');
-        self::assertGreaterThanOrEqual(3, $this->script($icone), 'Icône du bouton survolé.');
+        $this->exigerLeContrasteDeLIcone('.menu-bouton-menu', 'Menu ouvert (« Masquer le menu »)');
 
         // Sélection au clavier : Tab depuis le bouton atteint chaque lien, le contour est mesuré contre le fond du menu.
         $this->script('document.querySelector(".menu-bouton-menu").focus()');
@@ -276,6 +262,10 @@ final class MenuLateralTest extends NavigateurTestCase
             self::assertIsNumeric($rapport, 'Lien '.$rang.' : '.(\is_string($rapport) ? $rapport : ''));
             self::assertGreaterThanOrEqual(3, $rapport, 'Contour de sélection du lien '.$rang);
         }
+
+        $this->fermerLeMenu();
+        $this->script('document.activeElement.blur()');
+        $this->exigerLeContrasteDeLIcone('.menu-bouton-page', 'Menu fermé (« Afficher le menu »)');
     }
 
     #[TestDox('RG-161 — Scripts désactivés : bouton absent, menu affiché ouvert (à côté de la page sur fenêtre large, en tête de page sur fenêtre étroite), liens utilisables, champ « Thème » masqué')]
@@ -1011,6 +1001,31 @@ final class MenuLateralTest extends NavigateurTestCase
     }
 
     // Aides
+
+    /**
+     * Icône du bouton contre son fond, au repos puis au survol (RG-274). La souris est d'abord écartée : le bouton peut être sous elle.
+     */
+    private function exigerLeContrasteDeLIcone(string $bouton, string $etat): void
+    {
+        $icone = \sprintf(<<<'JS'
+            const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+                .reduce((somme, c, i) => somme + [0.2126, 0.7152, 0.0722][i] * c, 0);
+            const rapport = (a, b) => { const [x, y] = [luminance(a), luminance(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+            const canaux = (css) => css.match(/[\d.]+/g).map(Number);
+            const bouton = document.querySelector(%s);
+            const fond = canaux(getComputedStyle(bouton).backgroundColor);
+            if (fond.length > 3 && fond[3] < 1) { throw new Error('Fond du bouton non opaque : ' + getComputedStyle(bouton).backgroundColor); }
+            return rapport(canaux(getComputedStyle(bouton.querySelector('path')).stroke), fond.slice(0, 3));
+            JS, json_encode($bouton, \JSON_THROW_ON_ERROR));
+        $survole = \sprintf('return document.querySelector(%s).matches(":hover")', json_encode($bouton, \JSON_THROW_ON_ERROR));
+
+        $this->cdp('Input.dispatchMouseEvent', ['type' => 'mouseMoved', 'x' => 900, 'y' => 700]);
+        self::assertFalse((bool) $this->script($survole), $etat.' : le bouton est au repos.');
+        self::assertGreaterThanOrEqual(3, $this->script($icone), $etat.' : icône au repos.');
+        new WebDriverActions($this->pilote())->moveToElement($this->pilote()->findElement(WebDriverBy::cssSelector($bouton)))->perform();
+        self::assertTrue((bool) $this->script($survole), $etat.' : le bouton est survolé.');
+        self::assertGreaterThanOrEqual(3, $this->script($icone), $etat.' : icône au survol.');
+    }
 
     private function attendrePage(): void
     {

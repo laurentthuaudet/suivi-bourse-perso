@@ -34,6 +34,29 @@ final class AnnulationActionsRecuesTest extends TestActionsRecues
         self::assertSame(['Saisir les actions reçues', 'Marquer comme traité', 'Exclure'], self::boutons($this->panneau($gamma), 'Scission'));
     }
 
+    #[TestDox('RG-258 — Nom qui finit par un point, à l\'annulation : le point n\'est pas doublé')]
+    public function testRG258PointDuNomALAnnulation(): void
+    {
+        $gamma = $this->gamma();
+        $this->recevoir($this->scission($gamma), $this->delta(instrument: 'Delta Corp.'));
+
+        $page = $this->cliquer($this->panneau($gamma), self::ANNULER);
+
+        self::assertSame(['Actions reçues annulées. Ligne supprimée, faute d\'opération : Delta Corp.'], self::textes($page, '#messages-panneau p'));
+    }
+
+    #[TestDox('RG-258 — Nom qui finit par un point, au changement de titre reçu : le point n\'est pas doublé')]
+    public function testRG258PointDuNomAuChangementDeTitre(): void
+    {
+        $gamma = $this->gamma();
+        $this->recevoir($this->scission($gamma), $this->delta(instrument: 'Delta Corp.'));
+        $echo = $this->creer('Echo', self::BETA, '1');
+
+        $page = $this->envoyer($this->boite($gamma, self::MODIFIER), ['titre' => $this->idDe($echo), 'nombre' => '7']);
+
+        self::assertSame(['Actions reçues enregistrées. Ligne supprimée, faute d\'opération : Delta Corp.'], self::textes($page, '#messages-panneau p'));
+    }
+
     #[TestDox('RG-258 — Titre reçu qui a une opération : ligne conservée, seul « Actions reçues annulées. »')]
     public function testRG258LigneConservee(): void
     {

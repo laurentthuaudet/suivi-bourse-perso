@@ -288,9 +288,31 @@ final class SaisieEffetsTest extends TestEffets
 
         $page = $this->valider($boite, ['titre' => (string) $corp->getId(), 'date' => '2024-04-02', 'nombre' => '80']);
 
-        self::assertContains('Titre rattaché à Beta Corp..', self::messages($page));
+        self::assertContains('Titre rattaché à Beta Corp.', self::messages($page));
         self::assertSame('180', self::quantite($page));
         self::assertSame(['Beta Corp.'], self::textes($this->liste(), '#lignes tr.ligne .instrument a'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function nomsDeTitre(): iterable
+    {
+        yield 'RG-227 — sans point' => ['Beta', 'Titre rattaché à Beta.'];
+        yield 'RG-227 — plusieurs points à la fin' => ['Beta...', 'Titre rattaché à Beta...'];
+        yield 'RG-227 — point ailleurs qu\'à la fin' => ['B.E.T.A Corp', 'Titre rattaché à B.E.T.A Corp.'];
+    }
+
+    #[DataProvider('nomsDeTitre')]
+    #[TestDox('RG-227 — Le message se termine par un seul point, sans doubler celui du nom')]
+    public function testRG227PointDuMessage(string $nom, string $message): void
+    {
+        $alpha = $this->alpha('80');
+        $cible = $this->creer($nom, self::NV, '10', '2024-02-05');
+
+        $page = $this->valider($this->boite($alpha, 'Rattacher à un autre titre'), ['titre' => (string) $cible->getId(), 'date' => '2024-04-02', 'nombre' => '80']);
+
+        self::assertContains($message, self::messages($page));
     }
 
     #[TestDox('RG-233 — Mauvais titre : annuler rétablit les deux lignes avec les mêmes chiffres qu\'avant le rattachement (scénario)')]
