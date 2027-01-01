@@ -139,7 +139,7 @@ Sur une période choisie, la liste SHALL n'afficher que les lignes détenues au 
 - **THEN** Sanofi est affichée, avec ce dividende en « Total perçu »
 
 ### Requirement: RG-291 Aucune ligne concernée
-Si la période masque toutes les lignes (RG-290), le tableau et la recherche SHALL être remplacés par « Aucune ligne détenue ni opération du <début> au <fin>. » Le choix de la période reste affiché ; les montants des chiffres clés affichent « 0,00 € », le rendement et les performances « — ».
+Si la période masque toutes les lignes (RG-290), le tableau, la recherche et le nombre de lignes masquées SHALL être remplacés par « Aucune ligne détenue ni opération du <début> au <fin>. » Le choix de la période reste affiché ; les montants des chiffres clés affichent « 0,00 € », le rendement et les performances « — ».
 
 #### Scenario: Période entre deux détentions
 - **WHEN** la seule ligne a été vendue le 01/03/2024 et rachetée le 01/06/2026, et la période va du 01/01/2025 au 31/12/2025
@@ -160,14 +160,14 @@ Sur une période choisie, dans la liste et le panneau, « Rendement total » SHA
 - **THEN** la liste a les colonnes « Valeur au 30/06/2026 » et « Rendement de la période » à la place de « Valeur actuelle » et « Rendement total »
 
 ### Requirement: RG-294 Période rappelée dans le panneau
-Sur une période choisie, le panneau SHALL afficher juste au-dessus de ses chiffres clés « Chiffres du <début> au <fin>. La frise, les périodes de détention et les opérations importées portent sur toute la durée. » La période ne se modifie pas dans le panneau.
+Sur une période choisie, le panneau SHALL afficher juste au-dessus de ses chiffres clés « Chiffres du <début> au <fin>. La frise, les périodes de détention et les opérations importées portent sur toute la durée. », sauf pour une ligne masquée (RG-295). La période ne se modifie pas dans le panneau.
 
 #### Scenario: Ouverture d'un panneau
 - **WHEN** la période « 1 an » est en cours le 01/12/2026 et l'utilisateur ouvre le panneau d'Alpha
 - **THEN** « Chiffres du 01/12/2025 au 01/12/2026. La frise, les périodes de détention et les opérations importées portent sur toute la durée. » est affiché et son gain est celui de la liste
 
 ### Requirement: RG-295 Panneau d'une ligne masquée par la période
-Le panneau d'une ligne masquée par la période (RG-290) SHALL afficher, à la place de ses chiffres clés, « Ligne ni détenue, ni concernée par une opération du <début> au <fin> : aucun chiffre pour cette période. » ; le reste du panneau est utilisable. À sa fermeture, la sélection clavier passe sur le champ « Rechercher une ligne », ou sur « Début » s'il est absent (RG-291), sauf retour dans le message de RG-248.
+Le panneau d'une ligne masquée par la période (RG-290) SHALL afficher, à la place de ses chiffres clés et du rappel de RG-294, « Ligne ni détenue, ni concernée par une opération du <début> au <fin> : aucun chiffre pour cette période. » ; le reste du panneau est utilisable. À sa fermeture, la sélection clavier passe sur le champ « Rechercher une ligne », ou sur « Début » s'il est absent (RG-291), sauf retour dans le message de RG-248.
 
 #### Scenario: Ligne ouverte depuis le message
 - **WHEN** Sanofi est masquée par la période et l'utilisateur clique sur son nom dans le message des lignes à corriger

@@ -138,6 +138,7 @@ Liste et panneau :
 - RG-290 — ligne dont toutes les opérations sont exclues : masquée.
 - RG-290, RG-74 — 10 lignes, 3 masquées par la période, recherche qui en trouve 2 : « 2 lignes sur 7 ».
 - RG-290, RG-75 — recherche d'une ligne masquée par la période : « Aucune ligne ne correspond à votre recherche. », nombre de lignes masquées toujours affiché.
+- RG-291, RG-290 — toutes les lignes masquées : seul « Aucune ligne détenue ni opération du <début> au <fin>. » est affiché, sans « <n> lignes masquées : […] », même avec une seule ligne.
 - RG-291 — retour à « Depuis le début » : tableau et recherche de nouveau affichés.
 - RG-292, RG-26 — ligne détenue à la fin et soldée depuis : rangée avec les lignes détenues.
 - RG-292 — ligne détenue aujourd'hui, mais pas à la fin : « Soldée » dans la liste, sans « Cours au <fin> » ; l'en-tête du panneau garde la situation d'aujourd'hui.
@@ -146,6 +147,7 @@ Liste et panneau :
 - RG-64 — fin passée, cours de NVIDIA Corp. retenu plus ancien que celui de LVMH : « Cours du <date> » sous la valeur de NVIDIA Corp.
 - RG-86, RG-283 — fin passée et valeur inconnue à cette date : « Cours au <fin> » affiche « — », sans date.
 - RG-86, RG-282 — fin passée, action en dollars : le cours en devise est recalé comme le cours en euros.
+- RG-295, RG-294 — ligne masquée : le rappel « Chiffres du <début> au <fin>. […] » n'est pas affiché, sur la page de secours non plus.
 - RG-295, RG-286 — ligne masquée : « Flux retenus pour le calcul » affiche « Aucun flux retenu pour le calcul. »
 - RG-295 — ligne masquée ouverte par son adresse : panneau affiché avec le texte, sans erreur.
 - RG-295 — toutes les opérations de la période exclues depuis le panneau : la ligne devient masquée, le texte remplace les chiffres clés.
@@ -199,3 +201,5 @@ Aucune.
 - 01/01/2027 — durée nulle : libellé actuel « moins d'un jour » conservé, RG-292 (analyste)
 - 01/01/2027 — autres règles et choix par défaut ci-dessus (analyste)
 - 01/01/2027 — proposition validée, choix par défaut compris (donneur d'ordre)
+- 01/01/2027 — toutes les lignes masquées : leur nombre n'est pas affiché, RG-291 (analyste)
+- 01/01/2027 — panneau d'une ligne masquée : rappel de la période non affiché, son texte donnant déjà les dates, RG-294 et RG-295 (analyste)

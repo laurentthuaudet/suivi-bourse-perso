@@ -252,7 +252,13 @@ Aucune migration, aucune reprise de données. Retour arrière : annuler le merge
 
 ## Open Questions
 
-Aucune ne bloque les lots 1 à 4. À trancher par l'analyste avant les écrans :
+Aucune. Tranché par l'analyste après la rédaction de ce document :
 
-1. **Niveau 2 — Comparaison au CW8 quand la performance annualisée est « — »** (période d'un jour, calcul annualisé sans solution). RG-289 et ses cas limites n'excluent que trois causes, donc l'écart entre rendements s'affiche. RG-112 renvoie à RG-104, qui exige une performance annualisée, donc « — ». Le design permet les deux ; il faut aligner les textes.
-2. **Niveau 3 — Durée nulle** : la proposition écrit « 0 jour » (RG-292, RG-88), l'application affiche « moins d'un jour », vérifié par ses tests. Garder le libellé actuel ne demande aucun code ; « 0 jour » changerait aussi « Depuis le début », ce que RG-277 interdit.
+1. **Comparaison au CW8 quand la performance annualisée est « — »** (période d'un jour, calcul annualisé sans solution) : l'écart avec le CW8 s'affiche dès que les deux rendements sont calculables ; seule la partie annualisée reste bloquée (RG-289, RG-112).
+2. **Durée nulle** : « moins d'un jour », libellé actuel (RG-292).
+
+Précisions :
+
+- **D2** — le cours en devise affiché à côté du « Cours au <fin> » est recalé comme le cours en euros ; valeur inconnue à la fin : « — », sans date (RG-86).
+- **D4** — ligne masquée par la période : la section « Flux retenus pour le calcul » affiche « Aucun flux retenu pour le calcul. » (RG-295, RG-286).
+- **D7** — « Effacer la recherche » et « Rétablir l'ordre par défaut » gardent la période (RG-298) ; le balayage des liens le vérifie.
