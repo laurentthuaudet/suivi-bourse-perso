@@ -492,8 +492,8 @@ La performance CW8 à flux identiques d'une ligne SHALL être le XIRR (année de
 L'écart avec le CW8 SHALL être la performance annualisée de la ligne (RG-12) moins sa performance CW8 à flux identiques (RG-102), en points avec 1 décimale, affiché « Écart : <écart> pts » : précédé de « + » et en vert s'il est positif, en rouge s'il est négatif, sans signe ni couleur s'il est nul une fois arrondi.
 
 #### Scenario: Ligne plus performante que le CW8
-- **WHEN** la ligne Sumitomo Corp. a une performance annualisée de 86,13 % et une performance CW8 à flux identiques de 16,74 %
-- **THEN** « Écart : +69,4 pts » est affiché en vert
+- **WHEN** la ligne Alpha a une performance annualisée de 42,18 % et une performance CW8 à flux identiques de 12,79 %
+- **THEN** « Écart : +29,4 pts » est affiché en vert
 
 ### Requirement: RG-104 Comparaison au CW8 non calculable
 La performance CW8 à flux identiques d'une ligne SHALL afficher « — », sans écart, si la performance annualisée de la ligne est « — » (RG-13), s'il n'existe aucun cours du CW8 conservé à la date d'un flux retenu ou avant, ou si le calcul n'a pas de solution. Dans le deuxième cas, « — » est suivi de « Cours du CW8 inconnu au <date> », <date> étant celle du plus ancien flux retenu sans cours.

@@ -28,7 +28,7 @@ final class EcartCw8Test extends TestCase
      */
     public static function ecarts(): iterable
     {
-        yield 'RG-103 — ligne plus performante (86,13 % et 16,74 %)' => [0.8613, 0.1674, '+69,4', 'positif'];
+        yield 'RG-103 — ligne plus performante (42,18 % et 12,79 %)' => [0.4218, 0.1279, '+29,4', 'positif'];
         yield 'RG-105 — portefeuille moins performant (6,00 % et 8,00 %)' => [0.06, 0.08, '-2,0', 'negatif'];
         yield 'RG-103 — écart nul' => [0.1, 0.1, '0,0', ''];
         yield 'RG-103 — écart de 0,04 point arrondi à 0,0 : ni signe ni couleur' => [0.1004, 0.1, '0,0', ''];

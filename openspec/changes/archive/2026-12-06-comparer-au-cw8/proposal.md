@@ -9,7 +9,7 @@ La performance annualisée d'une ligne ne dit pas si choisir cette action a valu
 ## What Changes
 
 - Pour chaque ligne, un **placement CW8 à flux identiques** est simulé : chaque flux retenu (RG-90) achète ou vend des parts de CW8 pour le même montant, à la même date ; les parts restantes sont valorisées à la date de la valeur actuelle de la ligne, ou de son dernier flux si elle est soldée.
-- Le panneau d'une ligne affiche un nouveau chiffre clé « CW8 à flux identiques » : la performance annualisée de ce placement, et en sous-ligne « Écart : <n> pts » avec la performance annualisée de la ligne (maquette : +16,74 %, « Écart : +69,4 pts »).
+- Le panneau d'une ligne affiche un nouveau chiffre clé « CW8 à flux identiques » : la performance annualisée de ce placement, et en sous-ligne « Écart : <n> pts » avec la performance annualisée de la ligne (maquette : +12,79 %, « Écart : +29,4 pts »).
 - La liste des lignes affiche un sixième chiffre clé « CW8 à flux identiques » : la même comparaison sur un seul placement CW8 recevant les flux retenus de toutes les lignes, avec son écart avec le chiffre clé « Performance annualisée ».
 - « Actualiser les cours » récupère et conserve aussi l'historique des cours de clôture quotidiens du CW8, avec un avertissement s'il est indisponible.
 - Les opérations exclues (RG-95) sont aussi ignorées par la comparaison au CW8.
@@ -50,7 +50,7 @@ Aucune.
 - RG-102 — Ligne soldée : parts restantes (positives, nulles ou négatives) valorisées au cours du CW8 à la date du dernier flux retenu.
 - RG-102 — Performance CW8 négative : affichée en rouge ; arrondie à 0,00 % : ni signe ni couleur (RG-62).
 - RG-103 — Écart positif, négatif, nul (« Écart : 0,0 pts », sans couleur).
-- RG-103 — Écart calculé sur les performances non arrondies, puis arrondi à 1 décimale (86,13 % et 16,74 % donnent « +69,4 pts »).
+- RG-103 — Écart calculé sur les performances non arrondies, puis arrondi à 1 décimale (42,18 % et 12,79 % donnent « +29,4 pts »).
 - RG-104 — Ligne détenue sans valeur actuelle : « — », sans écart.
 - RG-104 — Ligne avec une division d'actions sans ratio : « — », sans écart.
 - RG-104 — Ligne dont toutes les opérations sont exclues : « — », sans écart.

@@ -16,7 +16,7 @@ Scénarios : 20/20 ; cas limites : 46/46.
 Aucun manque.
 
 Points vérifiés à la lecture des tests :
-- RG-112 « +69,4 pts » (Sumitomo, 86,13 % / 16,74 %) : la valeur exacte est prouvée par `tests/Unit/Twig/EcartCw8Test` (RG-103, même filtre `ecart` / `tendance_ecart`) ; la liste est prouvée sur « +10,0 pts » en vert, « -5,0 pts », « 0,0 pts », avec égalité au panneau (`ColonnesListeTest::testRG112Ecart`). Accepté : le scénario porte sur le mécanisme, la valeur est déjà couverte.
+- RG-112 « +29,4 pts » (Alpha, 42,18 % / 12,79 %) : la valeur exacte est prouvée par `tests/Unit/Twig/EcartCw8Test` (RG-103, même filtre `ecart` / `tendance_ecart`) ; la liste est prouvée sur « +10,0 pts » en vert, « -5,0 pts », « 0,0 pts », avec égalité au panneau (`ColonnesListeTest::testRG112Ecart`). Accepté : le scénario porte sur le mécanisme, la valeur est déjà couverte.
 - RG-113 : clic sur case chiffrée, pastille, sous-ligne et marges de case, Ctrl/Cmd/clic du milieu (`window.open` intercepté, adresse avec tri), sélection à la souris, en-tête, Tab (3 appuis, 3 noms, `tr.tabIndex = -1`), Entrée puis fermeture, fermeture après clic hors du nom, historique (même nombre d'entrées), page de secours, sans JavaScript (`ClicSurLaLigneTest`, `ColonnesListeTest::testRG113*`).
 - RG-114 : aucune bordure gauche/droite calculée sur `th`/`td`/`#lignes` dans les deux thèmes, traits horizontaux visibles, colonne figée à 360 px sans trait et masquant les cases (`ClicSurLaLigneTest::testRG114*`, `PresentationTest::testRG114SansBordureVerticale`).
 - RG-68 : `.pastille.detenue`, `.pastille.soldee`, `td.rendement.*`, `td.statut .a-renseigner` ajoutés au test de contraste (`Navigateur/PresentationTest`). Contrôle à la main : détenue 9,1:1 (clair) / 8,9:1 (sombre), soldée 11,3:1 / 8,9:1.
