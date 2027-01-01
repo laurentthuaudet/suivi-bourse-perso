@@ -6,7 +6,6 @@ namespace App\Tests\Functional;
 
 use App\Controller\LigneController;
 use App\Entity\Import;
-use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Form\PageExpiree;

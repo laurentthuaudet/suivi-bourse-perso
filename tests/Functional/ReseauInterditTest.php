@@ -23,7 +23,7 @@ final class ReseauInterditTest extends KernelTestCase
         $client = static::getContainer()->get(HttpClientInterface::class);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Appel réseau interdit en test');
+        $this->expectExceptionMessageIsOrContains('Appel réseau interdit en test');
 
         $client->request('GET', 'https://query1.finance.yahoo.com/v8/finance/chart/AI.PA')->getStatusCode();
     }

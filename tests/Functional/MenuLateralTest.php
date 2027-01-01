@@ -108,7 +108,7 @@ final class MenuLateralTest extends TestFonctionnel
     {
         $css = (string) file_get_contents(\dirname(__DIR__, 2).'/assets/styles/app.css');
 
-        self::assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*html,[^}]*\.menu-lateral\s*\{\s*transition: none !important;/s', $css);
+        self::assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*html,[^}]*\.menu-lateral\s*\{\s*transition: none !important;/', $css);
         self::assertStringContainsString('transition: transform .2s ease', $css);
     }
 }

@@ -39,7 +39,7 @@ final class EffaceurBaseNavigateurTest extends TestCase
         $connexion->expects(self::never())->method('executeStatement');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Effacement refusé');
+        $this->expectExceptionMessageIsOrContains('Effacement refusé');
 
         EffaceurBaseNavigateur::effacer($connexion);
     }
