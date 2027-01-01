@@ -13,6 +13,7 @@ use App\Repository\CoursLigneRepository;
 use App\Repository\EtatHistoriqueLigneRepository;
 use App\Tests\Support\Fabrique as F;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Frise des opérations d'une ligne dans un vrai Chrome (RG-166 à RG-176) : dessin, infobulles (survol et toucher), thème, panne de
@@ -499,6 +500,30 @@ final class FriseLigneTest extends NavigateurTestCase
 
         self::assertTrue((bool) $this->script('return document.getElementById("frise-indisponible").hidden'));
         self::assertSame(['argent', 'cw8', 'achat', 'vente', 'dividende'], $this->graphique('c.data.datasets.map((d) => d.cle)'));
+    }
+
+    // Outillage des tests : aucun clic tant que la frise peut encore décaler la page
+
+    #[TestDox('Outillage — Un clic attend que la frise soit dans son état final : $etat')]
+    #[TestWith(['graphique'])]
+    #[TestWith(['indisponible'])]
+    public function testClicApresLaFrise(string $etat): void
+    {
+        $this->portefeuille();
+        $this->ouvrirLaFrise('FR0000000008');
+        // La frise est remise dans son état d'attente, puis passe dans l'état final demandé un peu après le début du clic.
+        $this->script(\sprintf(<<<'JS'
+            const cible = (nom) => document.querySelector(`#frise [data-frise-target="${nom}"]`);
+            cible('graphique').hidden = true;
+            cible('indisponible').hidden = true;
+            document.addEventListener('click', () => { window.__friseAuClic = !cible('%1$s').hidden; }, { once: true, capture: true });
+            setTimeout(() => { cible('%1$s').hidden = false; }, 1500);
+            JS, $etat));
+
+        $this->cliquerOuvreur('dialog.panneau button.ratio');
+        $this->attendreBoiteOuverte();
+
+        self::assertTrue($this->script('return window.__friseAuClic'), 'Le clic est parti avant la fin de la frise.');
     }
 
     // Cycle de vie

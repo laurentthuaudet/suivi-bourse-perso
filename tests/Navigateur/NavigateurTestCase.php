@@ -527,7 +527,28 @@ abstract class NavigateurTestCase extends PantherTestCase
 
     protected function cliquer(string $selecteur): void
     {
+        $this->attendreLesFrises();
         $this->pilote()->findElement(WebDriverBy::cssSelector($selecteur))->click();
+    }
+
+    /**
+     * Attend que chaque frise de la page ou du panneau soit dans son état final : graphique affiché, ou message d'indisponibilité. Le graphique
+     * n'apparaît qu'une fois Chart.js chargé et décale alors ce qui suit : un clic dont la position a été calculée avant tomberait à côté.
+     * Sans frise, rien à attendre. Scripts coupés (Turbo absent d'une page chargée), la frise reste telle quelle : rien à attendre non plus.
+     * La reprise après connexion perdue est suspendue pendant cette attente : elle ne concerne que le résultat du clic, pas encore fait.
+     */
+    private function attendreLesFrises(): void
+    {
+        $reprise = $this->reprise;
+        $this->reprise = null;
+        $this->attendre(fn (): bool => true === $this->script(<<<'JS'
+            if (document.readyState === 'complete' && typeof window.Turbo === 'undefined') {
+                return true;
+            }
+            const affichee = (frise, cible) => frise.querySelector(`[data-frise-target~="${cible}"]`)?.hidden === false;
+            return [...document.querySelectorAll('[data-controller~="frise"]')].every((frise) => affichee(frise, 'graphique') || affichee(frise, 'indisponible'));
+            JS), 'Une frise de la page n\'est ni dessinée ni signalée indisponible.');
+        $this->reprise = $reprise;
     }
 
     /**
