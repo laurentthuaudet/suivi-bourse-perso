@@ -21,7 +21,7 @@ La page d'historique d'une ligne n'affiche aujourd'hui que la performance annual
 
 - Exclusion d'opérations du calcul : lot 2, nouveau changement après la recette de ce lot (Q1). Dans ce lot, les flux retenus sont tous les flux de la ligne.
 - « CW8 à flux identiques » et l'écart avec la ligne : autre besoin (décision du donneur d'ordre).
-- Heure du cours et symbole de recherche du cours (« 8053.T » sur la maquette) : non affichés, l'application ne conserve que la date du cours.
+- Heure du cours et symbole de recherche du cours (« ALPHA.T » sur la maquette) : non affichés, l'application ne conserve que la date du cours.
 - « Rendement total » et « Capital max engagé » dans la liste des lignes ou dans les chiffres clés du portefeuille.
 - Changement de présentation de la page « Imports » et des boîtes de dialogue.
 

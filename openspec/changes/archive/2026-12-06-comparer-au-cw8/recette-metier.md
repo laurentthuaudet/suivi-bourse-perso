@@ -57,7 +57,7 @@ Aucun fichier à importer : vos opérations déjà importées suffisent.
 **Attendu**
 - Six tuiles dans l'ordre : « Performance annualisée », « CW8 à flux identiques », « Rendement total », « Gain », « Capital max engagé », « Dernier cours » (RG-83).
 - La tuile CW8 affiche un pourcentage à 2 décimales, vert s'il est positif, rouge s'il est négatif, sans couleur ni signe s'il vaut « 0,00 % » (RG-102, RG-62).
-- En dessous : « Écart : <n> pts », avec 1 décimale. L'écart vaut à peu près la performance annualisée de la ligne moins celle du CW8 (par exemple 86,13 % et 16,74 % donnent « Écart : +69,4 pts ») (RG-103).
+- En dessous : « Écart : <n> pts », avec 1 décimale. L'écart vaut à peu près la performance annualisée de la ligne moins celle du CW8 (par exemple 42,18 % et 12,79 % donnent « Écart : +29,4 pts ») (RG-103).
 - Ligne qui fait mieux : écart précédé de « + », en vert. Ligne qui fait moins bien : écart précédé de « - », en rouge. Un écart de « 0,0 pts » n'a ni signe ni couleur (RG-103).
 - Pas de mention « moins d'un an » sous la tuile CW8, même pour une ligne récente (RG-102).
 

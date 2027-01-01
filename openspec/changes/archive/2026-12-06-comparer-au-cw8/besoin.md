@@ -8,7 +8,7 @@ Exprimé le 06/12/2026 par le donneur d'ordre, mot pour mot :
 
 Maquette du 05/12/2026, décrite dans `openspec/changes/archive/2026-12-05-refondre-page-ligne/besoin.md` (capture non versionnée). Tuile concernée, dans la grille de six tuiles du panneau d'une ligne :
 
-- « CW8 à flux identiques » : +16,74 %, sous-ligne « Écart : +69,4 pts » (la ligne affichait alors un « Rendement annualisé » de +86,13 %).
+- « CW8 à flux identiques » : +12,79 %, sous-ligne « Écart : +29,4 pts » (la ligne affichait alors un « Rendement annualisé » de +42,18 %).
 
 ## Réponses du donneur d'ordre
 

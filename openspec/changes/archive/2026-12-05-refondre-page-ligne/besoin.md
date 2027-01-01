@@ -7,19 +7,19 @@ Exprimé le 05/12/2026 par le donneur d'ordre, mot pour mot :
 
 ## Maquette jointe
 
-Capture d'écran fournie dans la conversation, non versionnée (montants d'un portefeuille réel). Description de sa structure, de haut en bas, thème sombre :
+Capture d'écran fournie dans la conversation, non versionnée (montants d'un portefeuille réel). Nom, code ISIN, montants, pourcentages et dates remplacés par un exemple fictif le 01/01/2027. Description de sa structure, de haut en bas, thème sombre :
 
-1. En-tête : nom de l'action (« Sumitomo Corp. »), puis ISIN et code de place (« JP3404600003 · 8053:xtks ») ; bouton de fermeture « × » à droite.
+1. En-tête : nom de l'action (« Alpha »), puis ISIN et code de place (« FR0000000008 · ALPHA:xtks ») ; bouton de fermeture « × » à droite.
 2. Six tuiles en grille 3 × 2 :
-   - « Rendement annualisé » : +86,13 % (en vert) ;
-   - « CW8 à flux identiques » : +16,74 %, sous-ligne « Écart : +69,4 pts » (hors périmètre, voir besoin) ;
-   - « Rendement total » : +46,08 % (vert) ;
-   - « +/- value » : 7 479,01 € (vert) ;
-   - « Capital max engagé » : 16 231,50 €, sous-ligne « sur 30 530,41 € d'achats cumulés » ;
-   - « Cours retenu » : 9,39 €, sous-ligne « 8053.T · 1 648 JPY · 05/12/2026 02:29 ».
-3. « PÉRIODES DE DÉTENTION (11 MOIS AU TOTAL) » : une ligne par période, « 17/06/2025 → 27/01/2026 » à gauche, « 7 mois » à droite ; « 18/08/2026 → aujourd'hui », « 4 mois ».
+   - « Rendement annualisé » : +42,18 % (en vert) ;
+   - « CW8 à flux identiques » : +12,79 %, sous-ligne « Écart : +29,4 pts » (hors périmètre, voir besoin) ;
+   - « Rendement total » : +25,00 % (vert) ;
+   - « +/- value » : 2 000,00 € (vert) ;
+   - « Capital max engagé » : 5 000,00 €, sous-ligne « sur 8 000,00 € d'achats cumulés » ;
+   - « Cours retenu » : 20,00 €, sous-ligne « ALPHA.T · 3 200 JPY · 05/12/2026 02:29 ».
+3. « PÉRIODES DE DÉTENTION (11 MOIS AU TOTAL) » : une ligne par période, « 10/03/2025 → 15/10/2025 » à gauche, « 7 mois » à droite ; « 01/08/2026 → aujourd'hui », « 4 mois ».
 4. « FLUX RETENUS POUR LE CALCUL » : tableau date, libellé, montant signé (négatif en rouge, positif en vert) : achats, dividendes en espèces, vente, et une dernière ligne « Valeur actuelle » datée du jour.
-5. « OPÉRATIONS IMPORTÉES » : tableau Date, Opération, Qté, Cours (en devise, ex. « 3 633,5 JPY »), Montant (€), et un lien « Exclure » sur les achats et ventes (pas sur les dividendes).
+5. « OPÉRATIONS IMPORTÉES » : tableau Date, Opération, Qté, Cours (en devise, ex. « 3 500,5 JPY »), Montant (€), et un lien « Exclure » sur les achats et ventes (pas sur les dividendes).
 
 ## Réponses du donneur d'ordre
 

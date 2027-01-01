@@ -33,8 +33,8 @@ La colonne « Durée de détention » SHALL afficher la durée totale des pério
 La colonne « Écart avec le CW8 » SHALL afficher l'écart de la ligne avec le CW8 (RG-103) sous la forme « <écart> pts », signé et coloré comme dans le panneau. Elle affiche « — », sans couleur, lorsque la comparaison de la ligne au CW8 n'est pas calculable (RG-104).
 
 #### Scenario: Ligne plus performante que le CW8
-- **WHEN** la ligne Sumitomo Corp. a une performance annualisée de 86,13 % et une performance CW8 à flux identiques de 16,74 %
-- **THEN** sa colonne « Écart avec le CW8 » affiche « +69,4 pts » en vert
+- **WHEN** la ligne Alpha a une performance annualisée de 42,18 % et une performance CW8 à flux identiques de 12,79 %
+- **THEN** sa colonne « Écart avec le CW8 » affiche « +29,4 pts » en vert
 
 #### Scenario: Ligne détenue jamais valorisée
 - **WHEN** la ligne LVMH est détenue et aucun cours n'a jamais pu être récupéré pour elle
