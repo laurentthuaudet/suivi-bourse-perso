@@ -28,6 +28,12 @@ new Dotenv()->bootEnv(dirname(__DIR__).'/.env');
 
 $arguments = new ArgvInput()->getRawTokens();
 
+// Refusé avant toute préparation : les autres options sont celles de ParaTest, que « --bases » ne lance pas.
+if (in_array('--bases', $arguments, true) && ['--bases'] !== $arguments) {
+    fwrite(\STDERR, sprintf("Option non reconnue : %s. « composer test:bases » n'accepte aucune option.\n", implode(' ', array_diff($arguments, ['--bases']))));
+    exit(1);
+}
+
 for ($numero = 1; $numero <= PROCESSUS; ++$numero) {
     // Même variable que celle donnée par ParaTest à ses processus : elle choisit la base (config/packages/doctrine.yaml).
     $_SERVER['TEST_TOKEN'] = $_ENV['TEST_TOKEN'] = (string) $numero;
