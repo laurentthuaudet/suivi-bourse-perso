@@ -560,8 +560,8 @@ final class HistoriqueLigneTest extends TestFonctionnel
         $this->actualiserLesCours();
 
         self::assertCount($rechargement ? 2 : 1, HistoriqueLigneEnMemoire::demandesDe(self::LVMH));
+        self::assertSame($rechargement ? [['2025-01-20', null]] : [], \array_slice(HistoriqueLigneEnMemoire::demandesDe(self::LVMH), 1));
         if ($rechargement) {
-            self::assertSame(['2025-01-20', null], HistoriqueLigneEnMemoire::demandesDe(self::LVMH)[1]);
             self::assertSame(['2025-02-03' => '61', '2026-12-02' => $obtenu, '2026-12-08' => '71'], $this->cours($ligne));
             self::assertSame('2026-12-08', $this->etat($ligne)->dernierRechargementComplet?->format('Y-m-d'));
         } else {

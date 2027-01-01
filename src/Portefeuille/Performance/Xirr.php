@@ -132,18 +132,16 @@ final class Xirr
         }
 
         $precedent = null;
-        $valeurPrecedente = null;
         foreach ($grille as $taux) {
             $valeur = self::valeurActuelleNette($montants, $annees, $taux);
             if (!is_finite($valeur)) {
                 $precedent = null;
                 continue;
             }
-            if (null !== $precedent && null !== $valeurPrecedente && ($valeurPrecedente < 0) !== ($valeur < 0)) {
-                return [$precedent, $taux];
+            if (null !== $precedent && ($precedent[1] < 0) !== ($valeur < 0)) {
+                return [$precedent[0], $taux];
             }
-            $precedent = $taux;
-            $valeurPrecedente = $valeur;
+            $precedent = [$taux, $valeur];
         }
 
         return null;
