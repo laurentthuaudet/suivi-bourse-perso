@@ -7,7 +7,7 @@ Présenter de la même façon, dans une boîte de dialogue, toutes les demandes 
 ## Requirements
 
 ### Requirement: RG-41 Boîte de dialogue commune
-Toute demande de confirmation et toute saisie de l'application, sauf celle des objectifs de cours, faite directement dans leur tableau (RG-144), SHALL s'afficher dans une boîte de dialogue de même présentation, au-dessus de la page en cours qui reste visible : un titre, un contenu, le bouton de l'action et le bouton « Annuler ». Son ouverture n'enregistre et ne supprime rien.
+Toute demande de confirmation et toute saisie de l'application, sauf celles des objectifs de cours, faite dans leur tableau (RG-144), et de la période de calcul, faite dans la liste des lignes (RG-275), SHALL s'afficher dans une boîte de dialogue de même présentation, au-dessus de la page en cours qui reste visible : un titre, un contenu, le bouton de l'action et le bouton « Annuler ». Son ouverture n'enregistre et ne supprime rien.
 
 #### Scenario: Même présentation partout
 - **WHEN** l'utilisateur ouvre la suppression d'un import, l'import d'un fichier ou la saisie d'un ratio
