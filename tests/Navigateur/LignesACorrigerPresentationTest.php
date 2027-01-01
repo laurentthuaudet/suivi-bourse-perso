@@ -73,6 +73,45 @@ final class LignesACorrigerPresentationTest extends NavigateurTestCase
             JS), 'L\'explication tient dans la fenêtre.');
     }
 
+    #[TestDox('RG-67 / RG-246 — C2 : le « ; » qui sépare deux motifs ne commence jamais une ligne, quelle que soit la largeur ; texte inchangé, sans défilement à 360 pixels')]
+    public function testRG246PointVirguleColleAuMotif(): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'presentation.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $em->persist($import);
+        $ligne = F::ligne('Alpha', 'FR0000000001');
+        $em->persist($ligne);
+        $em->persist(F::vente($ligne, '2023-06-12', '10', '0', $import));
+        $em->flush();
+        $this->cdp('Emulation.setDeviceMetricsOverride', ['width' => 360, 'height' => 900, 'deviceScaleFactor' => 1, 'mobile' => false]);
+
+        $liste = $this->navigateur->request('GET', '/');
+
+        self::assertSame('Alpha : vente à 0,00 € du 12/06/2023 sans achat équivalent ; plus d\'actions vendues que détenues', $liste->filter('#lignes-a-corriger li')->text());
+        self::assertFalse($this->script('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
+        // Toutes les largeurs d'entrée, pixel par pixel : le « ; » reste sur la ligne du dernier caractère du motif qui le précède.
+        self::assertSame([], $this->script(<<<'JS'
+            const li = document.querySelector('#lignes-a-corriger li');
+            const coupures = [];
+            for (let largeur = 120; largeur <= li.clientWidth; largeur += 1) {
+                li.style.width = largeur + 'px';
+                const caracteres = [];
+                const marcheur = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+                for (let noeud = marcheur.nextNode(); noeud; noeud = marcheur.nextNode()) {
+                    for (const trouve of noeud.textContent.matchAll(/\S/g)) {
+                        const plage = document.createRange();
+                        plage.setStart(noeud, trouve.index);
+                        plage.setEnd(noeud, trouve.index + 1);
+                        caracteres.push({ texte: trouve[0], haut: plage.getClientRects()[0].top });
+                    }
+                }
+                caracteres.forEach((c, i) => { if (c.texte === ';' && Math.abs(c.haut - caracteres[i - 1].haut) > 2) { coupures.push(largeur); } });
+            }
+            li.style.width = '';
+            return coupures;
+            JS), 'Largeurs, en pixels, où le « ; » commence une ligne.');
+    }
+
     /**
      * @return iterable<string, array{int, string}>
      */

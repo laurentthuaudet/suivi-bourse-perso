@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Navigateur;
 
+use App\Entity\ActionsRecues;
+use App\Entity\EffetTitres;
 use App\Entity\Import;
 use App\Entity\Ligne;
 use App\Entity\Operation;
@@ -658,6 +660,66 @@ final class PanneauLigneTest extends NavigateurTestCase
             self::assertStringContainsString('Scission ou distribution de BSA - Contre-passation', $this->texteDuPanneau($tableau));
             self::assertTrue((bool) $this->script('const p = document.querySelector("dialog.panneau"); return p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= document.documentElement.clientWidth'), $adresse.' : aucun défilement du panneau ni de la page.');
         }
+    }
+
+    #[TestDox('RG-67 / RG-228 — C16, C17 : à 1280 pixels, plus de 100 000 €, quantités à 6 décimales, « Ancien titre » et « Annuler les actions reçues » : le tableau des opérations tient dans son cadre, rien n\'est coupé, « Ancien titre » fait au moins 13 px et le tableau 14 px')]
+    public function testRG67OperationsImporteesDansLeurCadre(): void
+    {
+        $em = $this->entityManager();
+        $import = new Import(TypeImport::Operations, 'panneau.xlsx', new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $beta = F::ligne('Beta Industries Internationales', 'FR0000000002', '950', '2026-12-01');
+        $alpha = F::ligne('Alpha', 'FR0000000001');
+        $montant = new Operation($beta, $import, 900, TypeOperation::Achat, new \DateTimeImmutable('2025-01-02'), null, F::nombre('1234.567891'), F::nombre('1234.56'), 'USD', F::nombre('-345678.90'), null);
+        $gamma = F::ligne('Gamma', 'FR0000000003');
+        $scission = F::operation($beta, TypeOperation::Scission, '2025-09-01', null, null, $import);
+        $operations = [
+            $montant,
+            $scission,
+            F::achat($alpha, '2021-01-05', '1234.567891', '-123456.78', $import),
+            F::operation($beta, TypeOperation::ContrePassationScission, '2025-03-03', null, '-3.20', $import),
+            F::operation($beta, TypeOperation::Fusion, '2025-06-12', null, null, $import),
+        ];
+        $rattachement = EffetTitres::rattachement($alpha, $beta, new \DateTimeImmutable('2024-06-03'), F::nombre('1234.567891'), F::nombre('1234.567891'));
+        $reception = new ActionsRecues($scission, $gamma, F::nombre('1234.567891'));
+        foreach ([$import, $alpha, $beta, $gamma, ...$operations, $rattachement, $reception] as $entite) {
+            $em->persist($entite);
+        }
+        $em->flush();
+        $this->redimensionner(1280);
+
+        $this->navigateur->request('GET', '/ligne/'.$beta->getId());
+        $this->attendre(fn (): bool => $this->panneauOuvert(), 'Le panneau ne s\'est pas ouvert.');
+
+        $texte = $this->texteDuPanneau('#historique');
+        foreach (['Ancien titre : Alpha · FR0000000001', "1\u{202F}234,567891", "345\u{202F}678,90", 'Annuler les actions reçues'] as $attendu) {
+            self::assertStringContainsString(str_replace("\u{202F}", ' ', $attendu), (string) preg_replace('/[\x{00A0}\x{202F}]/u', ' ', $texte));
+        }
+        $mesures = $this->script(<<<'JS'
+            const tableau = document.getElementById('historique');
+            const cadre = tableau.parentElement;
+            const coupes = [];
+            const marcheur = document.createTreeWalker(tableau.tBodies[0], NodeFilter.SHOW_TEXT);
+            for (let noeud = marcheur.nextNode(); noeud; noeud = marcheur.nextNode()) {
+                const entier = noeud.parentElement.closest('.date, .nombre, button');
+                for (const morceau of noeud.textContent.matchAll(entier ? /\S(.*\S)?/g : /[^\s-]+/g)) {
+                    const plage = document.createRange();
+                    plage.setStart(noeud, morceau.index);
+                    plage.setEnd(noeud, morceau.index + morceau[0].length);
+                    if (plage.getClientRects().length > 1) { coupes.push(morceau[0]); }
+                }
+            }
+            return {
+                debordement: cadre.scrollWidth - cadre.clientWidth,
+                coupes,
+                ancien: parseFloat(getComputedStyle(tableau.querySelector('td.type .ancien')).fontSize),
+                tableau: parseFloat(getComputedStyle(tableau).fontSize),
+            };
+            JS);
+        self::assertIsArray($mesures);
+        self::assertSame(0, $mesures['debordement'], 'Débordement du cadre, en pixels.');
+        self::assertSame([], $mesures['coupes'], 'Textes coupés.');
+        self::assertGreaterThanOrEqual(13, $mesures['ancien']);
+        self::assertEquals(14, $mesures['tableau']);
     }
 
     /**

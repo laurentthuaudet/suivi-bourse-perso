@@ -5,7 +5,7 @@
     <p>{{ 1 == nombre ? '1 ligne demande votre intervention. Ses chiffres et ceux du portefeuille peuvent être inexacts ou absents.' : nombre ~ ' lignes demandent votre intervention. Leurs chiffres et ceux du portefeuille peuvent être inexacts ou absents.' }}</p>
     <ul>
         {% for entree in aCorriger %}
-            <li><a href="{{ path('ligne_panneau', {id: entree.ligne.id}|merge(etat.parametres)) }}" data-panneau-id="{{ entree.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ entree.ligne.instrument }}</a> : {{ entree.motifs|join(' ; ') }}</li>
+            <li><a href="{{ path('ligne_panneau', {id: entree.ligne.id}|merge(etat.parametres)) }}" data-panneau-id="{{ entree.ligne.id }}" data-panneau-lien data-turbo="false" data-turbo-prefetch="false">{{ entree.ligne.instrument }}</a> : {% for motif in entree.motifs %}{{ motif }}{% if not loop.last %}<span class="separateur"> ;</span> {% endif %}{% endfor %}</li>
         {% endfor %}
     </ul>
     {% if nombre > 5 %}

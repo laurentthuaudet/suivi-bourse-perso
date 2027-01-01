@@ -229,7 +229,8 @@ export default class extends Controller {
                         stackWeight: 6,
                         position: 'left',
                         beginAtZero: true,
-                        ticks: { callback: (valeur) => formaterEuros(valeur), color: texte },
+                        // Graduations en euros entiers : formaterEuros n'a pas de décimale, un pas fractionnaire répéterait des libellés.
+                        ticks: { precision: 0, callback: (valeur) => formaterEuros(valeur), color: texte },
                         grid: {
                             color: (contexte) => (contexte.tick.value === 0 ? this.#couleurs.zero : this.#couleurs.grille),
                             lineWidth: (contexte) => (contexte.tick.value === 0 ? 2 : 1),
