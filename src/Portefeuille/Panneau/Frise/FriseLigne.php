@@ -18,6 +18,7 @@ use App\Portefeuille\Performance\Flux;
 use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Performance\PlacementCw8;
 use App\Portefeuille\Performance\SerieCw8;
+use App\Portefeuille\Valorisation\CoursDeLaLigne;
 use BcMath\Number;
 
 /**

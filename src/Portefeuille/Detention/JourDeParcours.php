@@ -9,7 +9,7 @@ use BcMath\Number;
 
 /**
  * Un jour du parcours des quantités (opérations, effets, rattachements ou actions reçues) : ses opérations et la quantité détenue de la ligne
- * après les achats, actions reçues comprises, puis après les ventes.
+ * avant les achats, divisions et effets du jour compris (RG-280), puis après les achats, actions reçues comprises, puis après les ventes.
  */
 final readonly class JourDeParcours
 {
@@ -19,6 +19,7 @@ final readonly class JourDeParcours
     public function __construct(
         public \DateTimeImmutable $date,
         public array $operations,
+        public Number $avantAchats,
         public Number $apresAchats,
         public Number $apresVentes,
     ) {

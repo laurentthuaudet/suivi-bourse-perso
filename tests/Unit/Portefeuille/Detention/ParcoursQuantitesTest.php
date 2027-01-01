@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Portefeuille\Detention;
 
 use App\Decimal\Decimal;
+use App\Entity\ActionsRecues;
+use App\Entity\EffetTitres;
+use App\Enum\TypeOperation;
 use App\Portefeuille\Detention\JourDeParcours;
 use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Tests\Support\Fabrique as F;
@@ -31,6 +34,33 @@ final class ParcoursQuantitesTest extends TestCase
         );
         self::assertSame('2025-02-03', $parcours->jours['2025-02-03']->date->format('Y-m-d'));
         self::assertSame([$vente, $achat, $division], $parcours->jours['2025-02-03']->operations);
+    }
+
+    #[TestDox('RG-280 / RG-225 — Solde avant les achats d\'un jour : divisions et effets du jour compris, sans les achats, les actions reçues ni les ventes')]
+    public function testRG280SoldeAvantAchats(): void
+    {
+        $ligne = F::ligne();
+        $regroupement = F::operation($ligne, TypeOperation::Regroupement, '2025-03-03', null, null);
+        $emission = F::operation($ligne, TypeOperation::ActionsGratuites, '2025-03-03', null, null);
+
+        $parcours = ParcoursQuantites::parcourir(
+            [
+                F::achat($ligne, '2025-01-02', '10', '-1000'),
+                F::division($ligne, '2025-02-03', '2'),
+                F::achat($ligne, '2025-02-03', '5', '-250'),
+                F::vente($ligne, '2025-02-03', '4', '200'),
+                $regroupement,
+                $emission,
+                F::achat($ligne, '2025-03-03', '1', '-50'),
+            ],
+            [EffetTitres::deLEvenement($regroupement, null, F::nombre('21'), F::nombre('7'))],
+            [new ActionsRecues($emission, $ligne, F::nombre('3'))],
+        );
+
+        self::assertSame(
+            ['2025-01-02' => ['0', '10', '10'], '2025-02-03' => ['20', '25', '21'], '2025-03-03' => ['7', '11', '11']],
+            array_map(static fn (JourDeParcours $j): array => array_map(Decimal::compact(...), [$j->avantAchats, $j->apresAchats, $j->apresVentes]), $parcours->jours),
+        );
     }
 
     #[TestDox('RG-09 — Division sans ratio : ignorée et signalée')]

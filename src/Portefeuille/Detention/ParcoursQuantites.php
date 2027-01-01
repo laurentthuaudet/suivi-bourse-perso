@@ -111,6 +111,7 @@ final readonly class ParcoursQuantites
                 }
             }
 
+            $avantAchats = self::somme($soldes);
             foreach ($operationsDuJour as $operation) {
                 if (FamilleOperation::Acquisition === $operation->type->famille()) {
                     $groupe = $groupes[spl_object_id($operation->ligne)] ?? self::LIGNE;
@@ -130,7 +131,7 @@ final readonly class ParcoursQuantites
             }
 
             $date = $operationsDuJour[0]->date ?? $effetsDuJour[0]->date ?? $receptionsDuJour[0]->operation->date;
-            $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $apresAchats, self::somme($soldes));
+            $jours[$jour] = new JourDeParcours($date, $operationsDuJour, $avantAchats, $apresAchats, self::somme($soldes));
         }
 
         return new self($jours, $appliques, $divisionARenseigner);

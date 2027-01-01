@@ -10,9 +10,9 @@ use App\Entity\Ligne;
 use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
-use App\Portefeuille\Panneau\Frise\CoursDeLaLigne;
 use App\Portefeuille\Performance\SerieCw8;
 use App\Portefeuille\Performance\SerieJournaliere;
+use App\Portefeuille\Valorisation\CoursDeLaLigne;
 use BcMath\Number;
 
 /**

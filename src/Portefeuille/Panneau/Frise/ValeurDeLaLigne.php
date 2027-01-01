@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Panneau\Frise;
 
+use App\Entity\Operation;
 use App\Enum\TypeOperation;
 use App\Portefeuille\Commun\Jours;
 use App\Portefeuille\Commun\OperationsLigne;
 use App\Portefeuille\Detention\ParcoursQuantites;
 use App\Portefeuille\Performance\PerformanceLigne;
+use App\Portefeuille\Valorisation\ConcordanceDivisions;
+use App\Portefeuille\Valorisation\CoursDeLaLigne;
+use App\Portefeuille\Valorisation\ValorisationLigne;
 use BcMath\Number;
 
 /**
@@ -19,8 +23,6 @@ use BcMath\Number;
  */
 final readonly class ValeurDeLaLigne
 {
-    private const int ECHELLE = 12;
-
     /**
      * @param array{j: list<int>, c: list<int|null>}|null $courbe
      */
@@ -66,17 +68,8 @@ final readonly class ValeurDeLaLigne
     private static function controler(PerformanceLigne $performance, OperationsLigne $operations, CoursDeLaLigne $historique): ConcordanceDivisions|CourbeLigneAbsente|null
     {
         // RG-179 : une division sans ratio.
-        $divisionsCourtier = [];
-        foreach ($operations->retenues as $operation) {
-            if (TypeOperation::Division !== $operation->type) {
-                continue;
-            }
-            $ratio = $operation->ratioDivision();
-            if (null === $ratio) {
-                return CourbeLigneAbsente::ratioManquant();
-            }
-            $jour = $operation->date->format('Y-m-d');
-            $divisionsCourtier[$jour] = isset($divisionsCourtier[$jour]) ? $divisionsCourtier[$jour]->mul($ratio) : $ratio;
+        if (array_any($operations->retenues, static fn (Operation $o): bool => TypeOperation::Division === $o->type && null === $o->ratioDivision())) {
+            return CourbeLigneAbsente::ratioManquant();
         }
 
         $periodes = $performance->periodes->periodes;
@@ -103,7 +96,7 @@ final readonly class ValeurDeLaLigne
 
         // RG-188, RG-237 : une division ou un effet sans équivalent chez la source des cours.
         $dernierConserve = $historique->cours->dernierJour();
-        $concordance = ConcordanceDivisions::calculer(self::changements($divisionsCourtier, $operations), $historique->divisions, $dernierConserve?->format('Y-m-d'));
+        $concordance = ConcordanceDivisions::calculer(ValorisationLigne::changements($operations), $historique->divisions, $dernierConserve?->format('Y-m-d'));
         $sansPaire = $concordance->premierSansPaire;
         if (null !== $sansPaire) {
             $jour = new \DateTimeImmutable($sansPaire->jour);
@@ -134,43 +127,6 @@ final readonly class ValeurDeLaLigne
     }
 
     /**
-     * Ce que la source des cours publie comme une division : les divisions du courtier, les effets qui changent le nombre d'actions du même
-     * titre (RG-237) et les actions gratuites reçues un même jour, comparées à la quantité de la veille (RG-269). Un effet au nombre inchangé
-     * n'attend aucune division.
-     *
-     * @param array<string, Number> $divisions ratio par jour « AAAA-MM-JJ »
-     *
-     * @return list<ChangementAttendu>
-     */
-    private static function changements(array $divisions, OperationsLigne $operations): array
-    {
-        $parcours = $operations->parcours;
-        $changements = [];
-        foreach ($divisions as $jour => $ratio) {
-            $changements[] = ChangementAttendu::division($jour, $ratio);
-        }
-        foreach ($parcours->effets as $applique) {
-            $evenement = $applique->effet->operation;
-            if (null !== $evenement && null === $applique->effet->ligneCible && 0 !== $applique->avant->round(6)->compare($applique->apres)) {
-                $changements[] = ChangementAttendu::effet($evenement->date->format('Y-m-d'), $evenement->type->libelle(), $applique->avant, $applique->apres);
-            }
-        }
-        $gratuites = [];
-        foreach ($operations->distributions as $distribution) {
-            if (TypeOperation::ActionsGratuites === $distribution->operation->type) {
-                $jour = $distribution->operation->date->format('Y-m-d');
-                $gratuites[$jour] = ($gratuites[$jour] ?? new Number(0))->add($distribution->quantite());
-            }
-        }
-        foreach ($gratuites as $jour => $recues) {
-            $veille = $parcours->quantiteLaVeille($jour);
-            $changements[] = ChangementAttendu::actionsGratuites($jour, $veille, $veille->add($recues));
-        }
-
-        return $changements;
-    }
-
-    /**
      * Dernier jour de la période en cours : date de la valeur actuelle de la ligne (RG-11), à défaut le plus tardif du dernier cours conservé
      * et du dernier flux retenu.
      */
@@ -190,20 +146,7 @@ final readonly class ValeurDeLaLigne
     {
         $quantites = $parcours->quantitesParJour();
 
-        // RG-187 : intervalles où le cours coté est ramené à l'unité de la quantité détenue ce jour-là.
-        $intervalles = [];
-        foreach ($concordance->paires as $paire) {
-            if ($paire['courtier'] === $paire['source']) {
-                continue;
-            }
-            $sourcePlusTot = $paire['source'] < $paire['courtier'];
-            $intervalles[] = [
-                min($paire['courtier'], $paire['source']),
-                max($paire['courtier'], $paire['source']),
-                $paire['ratio'],
-                $sourcePlusTot,
-            ];
-        }
+        $valorisation = new ValorisationLigne($historique, $concordance);
 
         $jours = [];
         $centimes = [];
@@ -214,7 +157,7 @@ final readonly class ValeurDeLaLigne
             }
             $enCours = null === $periode->fin;
             $fin = $periode->fin ?? self::finEnCours($performance, $historique, $dernierFlux, $periode->debut);
-            $points = self::periode($periode->debut, $fin, $enCours ? null : $parcours->jours[$fin->format('Y-m-d')]->apresAchats, $quantites, $historique, $intervalles);
+            $points = self::periode($periode->debut, $fin, $enCours ? null : $parcours->jours[$fin->format('Y-m-d')]->apresAchats, $quantites, $historique, $valorisation);
 
             // RG-177 : le dernier jour d'une ligne détenue vaut exactement sa valeur actuelle (RG-11).
             if ($enCours && null !== $performance->valeurActuelle && null !== $performance->dateValeurActuelle) {
@@ -233,12 +176,11 @@ final readonly class ValeurDeLaLigne
      * Points d'une période : premier jour, jours cotés, jours où la quantité change, bornes de recalage, dernier jour. Le dernier jour d'une
      * période close vaut la quantité détenue avant les ventes de ce jour × le cours de clôture (RG-192).
      *
-     * @param array<string, Number>                     $quantites
-     * @param list<array{string, string, Number, bool}> $intervalles
+     * @param array<string, Number> $quantites
      *
      * @return array<string, Number> valeur en euros par jour « AAAA-MM-JJ », par ordre croissant
      */
-    private static function periode(\DateTimeImmutable $debut, \DateTimeImmutable $fin, ?Number $quantiteDeFin, array $quantites, CoursDeLaLigne $historique, array $intervalles): array
+    private static function periode(\DateTimeImmutable $debut, \DateTimeImmutable $fin, ?Number $quantiteDeFin, array $quantites, CoursDeLaLigne $historique, ValorisationLigne $valorisation): array
     {
         $premier = $debut->format('Y-m-d');
         $dernier = $fin->format('Y-m-d');
@@ -251,7 +193,7 @@ final readonly class ValeurDeLaLigne
             }
             $precedente = $quantite;
         }
-        foreach ($intervalles as [$de, $a]) {
+        foreach ($valorisation->intervalles as [$de, $a]) {
             foreach ([$de, $a] as $borne) {
                 if ($borne >= $premier && $borne <= $dernier) {
                     $jours[$borne] = true;
@@ -265,33 +207,10 @@ final readonly class ValeurDeLaLigne
         $points = [];
         foreach ($toutes as $jour) {
             $quantite = null !== $quantiteDeFin && $jour === $dernier ? $quantiteDeFin : $quantiteDuJour($jour);
-            $points[$jour] = self::valeur($quantite, $jour, $historique, $intervalles);
+            $points[$jour] = $valorisation->valeur($quantite, $jour);
         }
 
         return $points;
-    }
-
-    /**
-     * Valeur en euros d'une quantité un jour donné : cours du dernier jour coté au plus tard ce jour, recalé (RG-187), converti au taux (RG-184).
-     *
-     * @param list<array{string, string, Number, bool}> $intervalles
-     */
-    private static function valeur(Number $quantite, string $jour, CoursDeLaLigne $historique, array $intervalles): Number
-    {
-        $date = new \DateTimeImmutable($jour);
-        $valeur = $quantite->mul($historique->cours->valeurAu($date) ?? throw new \LogicException('Le premier jour de détention a un cours.'));
-        foreach ($intervalles as [$de, $a, $ratio, $sourcePlusTot]) {
-            if ($jour >= $de && $jour < $a) {
-                $valeur = $sourcePlusTot ? $valeur->mul($ratio) : $valeur->div($ratio, self::ECHELLE);
-            }
-        }
-        if ($historique->convertit()) {
-            // RG-184 : le taux est celui du jour du cours retenu, pas du jour du point.
-            $jourCours = $historique->cours->jourAu($date) ?? throw new \LogicException('Le premier jour de détention a un cours.');
-            $valeur = $valeur->div($historique->taux?->valeurAu($jourCours) ?? throw new \LogicException('Le premier jour de détention a un taux.'), self::ECHELLE);
-        }
-
-        return $valeur;
     }
 
     /**
