@@ -28,9 +28,4 @@ class CoursCw8
         public readonly string $cloture,
     ) {
     }
-
-    public function getId(): ?int
-    {
-        return $this->id;
-    }
 }

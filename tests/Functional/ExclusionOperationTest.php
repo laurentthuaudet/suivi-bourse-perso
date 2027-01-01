@@ -11,6 +11,7 @@ use App\Entity\Operation;
 use App\Enum\TypeImport;
 use App\Enum\TypeOperation;
 use App\Form\PageExpiree;
+use App\Portefeuille\Performance\PerformanceLigne;
 use App\Portefeuille\Portefeuille;
 use App\Tests\Support\ClasseurExport as Classeur;
 use App\Tests\Support\Fabrique as F;
@@ -424,7 +425,7 @@ final class ExclusionOperationTest extends TestFonctionnel
         $ligne = F::ligne('Sans cours', 'FR0000000011');
         $import = self::nouvelImport();
         $this->enregistrer($ligne, [F::achat($ligne, '2025-01-01', '10', '-1000', $import), F::vente($ligne, '2025-06-01', '10', '1100', $import)]);
-        self::assertCount(0, static::getContainer()->get(Portefeuille::class)->lignesDetenues());
+        self::assertCount(0, self::lignesDetenuesDuPortefeuille());
 
         $page = $this->cliquer($this->panneau($ligne), 'Exclure : Vente du 01/06/2025');
 
@@ -435,7 +436,7 @@ final class ExclusionOperationTest extends TestFonctionnel
         foreach (['valeur-actuelle', 'gain-total', 'performance'] as $chiffre) {
             self::assertSame('—', self::chiffre($page, $chiffre));
         }
-        self::assertCount(1, static::getContainer()->get(Portefeuille::class)->lignesDetenues());
+        self::assertCount(1, self::lignesDetenuesDuPortefeuille());
         self::assertSame(['Achat', 'Valeur actuelle'], array_column(self::flux($page), 1));
     }
 
@@ -465,7 +466,7 @@ final class ExclusionOperationTest extends TestFonctionnel
         self::assertSame('Soldée', self::cellule($page, Jeu::LVMH, 'statut'));
         self::assertSame('', self::cellule($page, Jeu::LVMH, 'valeur-actuelle'));
         self::assertCount(0, $page->filter('#ligne-dernier-cours'));
-        self::assertCount(0, static::getContainer()->get(Portefeuille::class)->lignesDetenues());
+        self::assertCount(0, self::lignesDetenuesDuPortefeuille());
     }
 
     #[TestDox('RG-95 — Achat exclu mais vente conservée : quantité négative affichée à sa valeur, statut « Soldée »')]
@@ -835,6 +836,14 @@ final class ExclusionOperationTest extends TestFonctionnel
         $this->enregistrer($ligne, [F::achat($ligne, '2023-01-10', '5', '-925.30', $import), $division]);
 
         return [$ligne, $division];
+    }
+
+    /**
+     * @return array<int, PerformanceLigne>
+     */
+    private static function lignesDetenuesDuPortefeuille(): array
+    {
+        return array_filter(static::getContainer()->get(Portefeuille::class)->lignes(), static fn (PerformanceLigne $p): bool => $p->estDetenue());
     }
 
     /**

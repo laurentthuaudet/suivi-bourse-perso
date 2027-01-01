@@ -65,6 +65,6 @@ final class OrdreParValeur
      */
     public static function centimes(?Number $valeur): int
     {
-        return null === $valeur ? 0 : (int) $valeur->mul(100)->round(0)->value;
+        return (int) $valeur?->mul(100)->round(0)->value;
     }
 }

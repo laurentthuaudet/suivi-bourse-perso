@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Portefeuille\Liste;
 
-use App\Portefeuille\Performance\RendementTotal;
-
 /**
  * Les neuf colonnes triables de la liste des lignes (RG-69), dans l'ordre du tableau ; la valeur est celle de l'adresse de la page.
  */

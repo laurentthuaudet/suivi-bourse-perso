@@ -170,17 +170,6 @@ final readonly class Portefeuille
     }
 
     /**
-     * @return list<Ligne>
-     */
-    public function lignesDetenues(): array
-    {
-        return array_values(array_map(
-            static fn (PerformanceLigne $p): Ligne => $p->ligne,
-            array_filter($this->lignes(), static fn (PerformanceLigne $p): bool => $p->estDetenue()),
-        ));
-    }
-
-    /**
      * Lignes données qui sont détenues (RG-10, RG-153), calculées comme sur les pages (exclusions RG-95, divisions RG-09, anciens titres
      * RG-229, actions reçues RG-255) ; une ligne sans opération ni action reçue n'est pas détenue. Un titre rattaché n'est pas une ligne : il est absent du résultat, ses
      * objectifs sont donc conservés (RG-241). Lit les seules opérations de ces lignes, relues en base.
