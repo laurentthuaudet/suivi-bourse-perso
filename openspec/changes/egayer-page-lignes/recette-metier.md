@@ -91,6 +91,6 @@ Tableau :
 
 | Scénario | OK / KO | Commentaire du donneur d'ordre |
 |----------|---------|--------------------------------|
-| 1. Savoir d'un coup d'œil où en est le portefeuille | | |
-| 2. Repérer les meilleures et les moins bonnes lignes | | |
-| 3. Lire la page sur un écran étroit et en thème sombre | | |
+| 1. Savoir d'un coup d'œil où en est le portefeuille | OK | « Tout OK », le 02/01/2027 |
+| 2. Repérer les meilleures et les moins bonnes lignes | OK | « Tout OK », le 02/01/2027 |
+| 3. Lire la page sur un écran étroit et en thème sombre | OK | « Tout OK », le 02/01/2027 |
