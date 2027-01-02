@@ -34,9 +34,9 @@ final class LignesACorrigerPresentationTest extends NavigateurTestCase
         self::assertFalse($this->script('return document.documentElement.scrollWidth > document.documentElement.clientWidth'), 'La page ne défile pas horizontalement.');
         self::assertTrue($this->script(<<<'JS'
             const dedans = (e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth && e.scrollWidth <= e.clientWidth; };
-            return [...document.querySelectorAll('#lignes-a-corriger, #chiffres-cles > div')].every(dedans);
+            return [...document.querySelectorAll('#lignes-a-corriger, #chiffres-cles .chiffre')].every(dedans);
             JS), 'Le message et les chiffres tiennent dans la fenêtre.');
-        self::assertSame(7, $this->script('return document.querySelectorAll("#chiffres-cles > div").length'));
+        self::assertSame(7, $this->script('return document.querySelectorAll("#chiffres-cles .chiffre").length'));
         self::assertSame([], $this->contrastesInsuffisants(['#lignes-a-corriger p', '#lignes-a-corriger li', '#lignes-a-corriger li a', '#lignes-a-corriger button']));
         self::assertSame([], $this->contrastesInsuffisantsAuSurvol(['#lignes-a-corriger li a', '#lignes-a-corriger button']));
         $capture = getenv('CAPTURES');

@@ -90,7 +90,7 @@ final class ListeLignesTest extends TestFonctionnel
         self::assertSame('Sanofi', $crawler->filter('tr.ligne:not([hidden]) td.instrument a')->text());
     }
 
-    #[TestDox('RG-61 — Sept chiffres clés au-dessus du tableau, dans l\'ordre : investi, perçu, argent net engagé, valeur actuelle, gain total, performance, CW8 à flux identiques')]
+    #[TestDox('RG-61 — Sept chiffres clés au-dessus du tableau, dans l\'ordre : valeur actuelle, gain total, performance, CW8 à flux identiques, investi, perçu, argent net engagé')]
     public function testRG61ChiffresCles(): void
     {
         $this->sanofiSoldee();
@@ -99,7 +99,7 @@ final class ListeLignesTest extends TestFonctionnel
         $crawler = $this->client->request('GET', '/');
 
         self::assertSame(
-            ['Total investi', 'Total perçu', 'Argent net engagé', 'Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques'],
+            ['Valeur actuelle', 'Gain total', 'Performance annualisée', 'CW8 à flux identiques', 'Total investi', 'Total perçu', 'Argent net engagé'],
             $crawler->filter('#chiffres-cles dt')->each(static fn (Crawler $dt): string => $dt->text()),
         );
         self::assertSame('3 700,00 €', self::chiffre($crawler, 'total-investi'));

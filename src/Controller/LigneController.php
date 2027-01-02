@@ -13,6 +13,7 @@ use App\Form\BoutonPanneauType;
 use App\Form\ErreursFormulaire;
 use App\Form\RatioDivisionType;
 use App\Portefeuille\EcritureOperations;
+use App\Portefeuille\Liste\BarresPerformance;
 use App\Portefeuille\Liste\ColonneTri;
 use App\Portefeuille\Liste\EtatListe;
 use App\Portefeuille\Liste\ListeLignes;
@@ -244,6 +245,7 @@ final class LigneController extends AbstractController
             'dateCoursCompares' => $liste->dateCoursCompares,
             'masquees' => $liste->nombreMasquees,
             'cw8' => $liste->cw8,
+            'barres' => BarresPerformance::composer($liste->chiffres->performance, $liste->cw8->performance),
             'resolue' => $liste->periode,
             'lignesEcartees' => $liste->messageLignesEcartees(),
             'totalAuDebut' => $liste->totalAuDebut,

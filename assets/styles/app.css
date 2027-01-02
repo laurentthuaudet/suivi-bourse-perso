@@ -74,6 +74,20 @@
     --frise-vente: #0b6b34;
     --frise-dividende: #0b6b34;
     --frise-division: #7b8794;
+
+    /* Pastilles d'initiales (RG-305) : six couleurs sans vert ni rouge, ni celles des pastilles de statut, et leur texte. */
+    --initiales-1: #6d28d9;
+    --initiales-1-texte: #fff;
+    --initiales-2: #a21caf;
+    --initiales-2-texte: #fff;
+    --initiales-3: #fb923c;
+    --initiales-3-texte: #431407;
+    --initiales-4: #facc15;
+    --initiales-4-texte: #3f2d00;
+    --initiales-5: #0e7490;
+    --initiales-5-texte: #fff;
+    --initiales-6: #78350f;
+    --initiales-6-texte: #fff;
 }
 
 /* Thème sombre choisi (RG-91). */
@@ -141,6 +155,18 @@
     --frise-vente: #4ade80;
     --frise-dividende: #4ade80;
     --frise-division: #8b98a8;
+    --initiales-1: #a78bfa;
+    --initiales-1-texte: #0b1220;
+    --initiales-2: #e879f9;
+    --initiales-2-texte: #0b1220;
+    --initiales-3: #fb923c;
+    --initiales-3-texte: #0b1220;
+    --initiales-4: #fde047;
+    --initiales-4-texte: #0b1220;
+    --initiales-5: #67e8f9;
+    --initiales-5-texte: #0b1220;
+    --initiales-6: #c4a484;
+    --initiales-6-texte: #0b1220;
 }
 
 /* Thème clair choisi (RG-91) : les éléments dessinés par le navigateur suivent le choix, pas l'appareil. */
@@ -212,6 +238,18 @@
         --frise-vente: #4ade80;
         --frise-dividende: #4ade80;
         --frise-division: #8b98a8;
+        --initiales-1: #a78bfa;
+        --initiales-1-texte: #0b1220;
+        --initiales-2: #e879f9;
+        --initiales-2-texte: #0b1220;
+        --initiales-3: #fb923c;
+        --initiales-3-texte: #0b1220;
+        --initiales-4: #fde047;
+        --initiales-4-texte: #0b1220;
+        --initiales-5: #67e8f9;
+        --initiales-5-texte: #0b1220;
+        --initiales-6: #c4a484;
+        --initiales-6-texte: #0b1220;
     }
 }
 
@@ -643,7 +681,7 @@ label {
     margin: -.75rem 0 1rem;
 }
 
-/* L'écart avec le CW8 sous le rendement de la période (RG-289) ne se coupe pas. */
+/* L'écart avec le CW8 sous un rendement de période (RG-289) ne se coupe pas. */
 .rendement-cw8 .ecart {
     white-space: nowrap;
 }
@@ -681,6 +719,124 @@ label {
 
 .chiffre dd.moins-d-un-an {
     margin-top: .1rem;
+}
+
+/* Bloc des chiffres clés de la liste (RG-61, RG-299) : la valeur et le gain à gauche, les performances à droite, les totaux en petit sous un
+   trait. Ses règles ne touchent pas aux chiffres clés du panneau ni des objectifs. */
+.bilan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 2.5rem;
+    margin: 0 0 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--bordure);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--ombre);
+}
+
+.bilan dl {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.bilan .chiffre {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
+/* La taille de la valeur suit la largeur de sa colonne : un très grand montant reste entier sur une ligne (RG-307). */
+.bilan .bilan-principal {
+    flex: 1 1 17rem;
+    container-type: inline-size;
+}
+
+.bilan .bilan-performances {
+    flex: 1 1 17rem;
+    justify-content: center;
+}
+
+.bilan .bilan-totaux {
+    flex: 1 0 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: .75rem 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--bordure);
+}
+
+.bilan .chiffre dd:not(.sous-ligne, .moins-d-un-an) {
+    white-space: nowrap;
+}
+
+.bilan #chiffre-valeur-actuelle dd {
+    font-size: clamp(1.75rem, 11.5cqi, 3.25rem);
+    line-height: 1.15;
+}
+
+.bilan .pastille-gain {
+    display: inline-block;
+    padding: .15rem .8rem;
+    border-radius: 999px;
+    background: var(--bordure);
+    color: var(--texte);
+    font-size: 1.25rem;
+}
+
+.bilan dd.positif .pastille-gain {
+    background: var(--succes-fond);
+    color: var(--positif);
+}
+
+.bilan dd.negatif .pastille-gain {
+    background: var(--erreur-fond);
+    color: var(--negatif);
+}
+
+.bilan .bilan-totaux dd:not(.sous-ligne) {
+    font-size: 1.05rem;
+}
+
+.bilan .chiffre dd.piste {
+    margin: .35rem 0 .15rem;
+}
+
+/* La piste rogne ses barres à ses bouts arrondis ; une barre très courte y garde assez de largeur pour rester visible. */
+.bilan .piste {
+    overflow: hidden;
+    height: .625rem;
+    border-radius: 999px;
+    background: var(--bordure);
+}
+
+.bilan .barre {
+    min-width: .5rem;
+}
+
+/* RG-300 : entre les deux sens, le zéro reste à la largeur minimale d'une barre de chaque bord, sans quoi la piste rognerait une très petite
+   performance. */
+.bilan .piste:not(.zero-au-bord) {
+    --origine: clamp(.5rem, var(--zero), 100% - .5rem);
+}
+
+/* RG-300 : le trait ne marque le zéro que s'il sépare les deux sens ; au bord, la piste le marque déjà. */
+.bilan .piste::before {
+    background: var(--texte);
+}
+
+.bilan .piste.zero-au-bord::before {
+    display: none;
+}
+
+.bilan .insecable,
+.bilan .ecart {
+    white-space: nowrap;
 }
 
 /* Gains et performances (RG-62) */
@@ -860,8 +1016,6 @@ td.fichier {
     position: sticky;
     left: 0;
     z-index: 1;
-    min-width: 9rem;
-    max-width: min(16rem, 55vw);
     background: var(--surface);
 }
 
@@ -871,6 +1025,140 @@ td.fichier {
 
 #lignes td.performance {
     font-style: italic;
+}
+
+/* Pastille d'initiales et nom (RG-304, RG-306) : le bloc fixe la largeur de la colonne, au plus 55 % d'un écran étroit, marges de la case
+   comprises ; un nom trop long passe à la ligne. */
+.identite {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+    min-width: 9rem;
+    max-width: min(18rem, 55vw - 1.4rem);
+}
+
+.identite-texte {
+    min-width: 0;
+}
+
+/* RG-306 : la colonne fait au moins 256 pixels, marges de la case comprises ; les marges resserrées laissent plus de colonnes visibles. */
+@media (min-width: 1024px) {
+    #lignes th,
+    #lignes td {
+        padding-inline: .5rem;
+    }
+
+    .identite {
+        min-width: 15rem;
+    }
+}
+
+.initiales {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--pastille);
+    color: var(--sur-pastille);
+    font-size: .8125rem;
+    font-weight: 700;
+    line-height: 1;
+    /* Décorative : ni copiée avec le nom, ni prise dans une sélection de texte. */
+    user-select: none;
+}
+
+.initiales-1 {
+    --pastille: var(--initiales-1);
+    --sur-pastille: var(--initiales-1-texte);
+}
+
+.initiales-2 {
+    --pastille: var(--initiales-2);
+    --sur-pastille: var(--initiales-2-texte);
+}
+
+.initiales-3 {
+    --pastille: var(--initiales-3);
+    --sur-pastille: var(--initiales-3-texte);
+}
+
+.initiales-4 {
+    --pastille: var(--initiales-4);
+    --sur-pastille: var(--initiales-4-texte);
+}
+
+.initiales-5 {
+    --pastille: var(--initiales-5);
+    --sur-pastille: var(--initiales-5-texte);
+}
+
+.initiales-6 {
+    --pastille: var(--initiales-6);
+    --sur-pastille: var(--initiales-6-texte);
+}
+
+/* Barres (RG-300, RG-302, RG-309) : elles partent du zéro de leur piste (« --zero ») et gardent une largeur visible, même très courtes. */
+.piste {
+    --origine: var(--zero);
+    position: relative;
+    display: block;
+    height: .5rem;
+}
+
+.barre {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--origine);
+    width: var(--longueur);
+    min-width: 3px;
+    max-width: calc(100% - var(--origine));
+    border-radius: 0 999px 999px 0;
+}
+
+.barre.vers-la-gauche {
+    right: calc(100% - var(--origine));
+    left: auto;
+    max-width: var(--origine);
+    border-radius: 999px 0 0 999px;
+}
+
+.barre-positive {
+    background: var(--positif);
+}
+
+.barre-negative {
+    background: var(--negatif);
+}
+
+.barre-cw8 {
+    background: var(--discret);
+}
+
+/* Trait du zéro, de la hauteur de la barre : pas une bordure de colonne (RG-114). */
+.piste::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--origine);
+    z-index: 1;
+    width: 2px;
+    background: var(--discret);
+    transform: translateX(-50%);
+}
+
+.piste-rendement {
+    min-width: 5rem;
+    margin-top: .35rem;
+}
+
+/* RG-303 : une barre très courte dépasse du trait central qui la recouvre en partie. */
+.piste-rendement .barre {
+    min-width: 4px;
 }
 
 /* Un clic n'importe où sur la ligne ouvre le panneau (RG-113) : le curseur n'y invite qu'avec JavaScript. */
@@ -1384,6 +1672,26 @@ body > turbo-frame#boite {
 
     .chiffre dd {
         font-size: 1.25rem;
+    }
+
+    /* RG-299 : sur téléphone, le bloc de la liste tient en une colonne, les trois totaux l'un sous l'autre. */
+    .bilan {
+        padding: 1rem;
+    }
+
+    .bilan .bilan-totaux {
+        flex-direction: column;
+    }
+
+    #lignes .identite {
+        gap: .45rem;
+        min-width: 10rem;
+    }
+
+    .initiales {
+        width: 1.75rem;
+        height: 1.75rem;
+        font-size: .6875rem;
     }
 
     /* Les deux dates de la période l'une sous l'autre, alignées. */

@@ -26,8 +26,8 @@ final class ListePeriodeTest extends TestEcranPeriode
         $page = $this->client->click($this->page('/')->selectLink('1 an')->link());
 
         self::assertSame([
-            'Total investi', 'Total perçu', 'Argent net engagé', 'Valeur actuelle', 'Gain de la période', 'Rendement de la période',
-            'Performance annualisée', 'CW8 à flux identiques',
+            'Valeur actuelle', 'Gain de la période', 'Rendement de la période', 'Performance annualisée', 'CW8 à flux identiques',
+            'Total investi', 'Total perçu', 'Argent net engagé',
         ], self::textes($page, '#chiffres-cles dt'));
         self::assertSame('20,00 %', self::chiffre($page, 'chiffre-rendement-periode'));
     }
@@ -169,7 +169,7 @@ final class ListePeriodeTest extends TestEcranPeriode
         $page = $this->page('/'.self::UN_AN);
 
         self::assertCount(1, $page->filter('.rendement-cw8'));
-        self::assertSame('ecart positif', $page->filter('.rendement-cw8 span')->attr('class'));
+        self::assertSame('ecart positif', $page->filter('.rendement-cw8 .ecart')->attr('class'));
         self::assertStringStartsWith('Écart : ', $page->filter('#chiffre-cw8 .sous-ligne')->text());
     }
 

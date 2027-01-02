@@ -238,7 +238,7 @@ final class TemoinDepuisLeDebutTest extends TestFonctionnel
 
         $page = $this->client->request('GET', '/');
         self::assertResponseIsSuccessful();
-        $textes = ['liste' => self::blocs($page, ['#derniers-cours', '#lignes-a-corriger', '#chiffres-cles', '#lignes'])];
+        $textes = ['liste' => self::textesDeLaListe($page)];
         foreach ($ids as $isin => $id) {
             $panneau = $this->client->request('GET', '/ligne/'.$id, server: ['HTTP_TURBO_FRAME' => 'panneau']);
             self::assertResponseIsSuccessful();
@@ -246,6 +246,34 @@ final class TemoinDepuisLeDebutTest extends TestFonctionnel
         }
 
         return ['liste' => $serialisee, 'panneaux' => $panneaux, 'textes' => $textes];
+    }
+
+    /**
+     * Le témoin porte sur les textes et les valeurs, non sur leur place : les chiffres clés y restent dans l'ordre qu'ils avaient quand il a été
+     * écrit (RG-61 les a réordonnés depuis), et les pastilles d'initiales, repères ignorés des lecteurs d'écran (RG-308), n'en font pas partie.
+     *
+     * @return array<string, string|null>
+     */
+    private static function textesDeLaListe(Crawler $page): array
+    {
+        foreach ($page->filter('#lignes .initiales[aria-hidden="true"]') as $pastille) {
+            $pastille->parentNode?->removeChild($pastille);
+        }
+        $textes = self::blocs($page, ['#derniers-cours', '#lignes-a-corriger', '#chiffres-cles', '#lignes']);
+        if (null === $textes['#chiffres-cles']) {
+            return $textes;
+        }
+
+        $chiffres = [];
+        foreach (['total-investi', 'total-percu', 'argent-net-engage', 'valeur-actuelle', 'gain-total', 'performance', 'cw8'] as $nom) {
+            $chiffres[] = $page->filter('#chiffre-'.$nom)->text();
+        }
+        $reordonnes = implode(' ', $chiffres);
+        // Rien d'autre que ces chiffres dans le bloc : aucun texte n'échappe au témoin.
+        self::assertSame(mb_strlen($textes['#chiffres-cles']), mb_strlen($reordonnes), 'Texte hors des chiffres clés dans le bloc.');
+        $textes['#chiffres-cles'] = $reordonnes;
+
+        return $textes;
     }
 
     /**
